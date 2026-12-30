@@ -16,7 +16,8 @@
       "close": "Close",
       "moreOptions": "More options",
       "transferOwnership": "Transfer Ownership",
-      "returnHome": "Return Home"
+      "returnHome": "Return Home",
+      "send": "Send"
     },
     "pending": {
       "loading": "Loading…",
@@ -81,7 +82,7 @@
     "footer": {
       "label": "Footer",
       "about": "About",
-      "contact": "Contact",
+      "contact": "Contact and reports",
       "gettingStarted": "Getting Started",
       "faq": "FAQ",
       "allRightsReserved": "© {currentDate, date, ::yyyy} Playground. All rights reserved."
@@ -918,7 +919,6 @@
     },
     "message": {
       "placeholder": "Type a message…",
-      "send": "Send",
       "reply": "Reply",
       "edited": "(edited)",
       "deleted": "This message was deleted",
@@ -1060,13 +1060,43 @@
     "blockUser": "Block User",
     "unblockUser": "Unblock",
     "unblockPerson": "Unblock {name}",
+    "blockPerson": "Block {name}",
+    "blocked": "You blocked {name}.",
     "confirmTitle": "Block {name}?",
-    "confirmDescription": "Blocking this user will prevent them from seeing your profile or contacting you.",
+    "confirmDescription": "They can’t open your profile or write to you alone. They can still see public games you join.",
     "list": {
       "title": "Blocked users",
-      "description": "Users you have blocked won't be able to see your profile or contact you.",
+      "description": "People you block can’t open your profile or write to you alone. They can still see public games you join.",
       "empty": "You haven't blocked anyone"
     }
+  },
+  "report": {
+    "report": "Report",
+    "title": {
+      "person": "Report this person",
+      "game": "Report this game",
+      "message": "Report this message",
+      "picture": "Report this picture",
+      "video": "Report this video",
+      "link": "Report this link"
+    },
+    "reason": {
+      "label": "What is wrong?",
+      "DANGER": "Someone is in danger or being threatened, or a person under 18 is at risk",
+      "INTIMATE_IMAGE": "An intimate picture",
+      "OTHER": "Something else that breaks the rules",
+      "otherExamples": "such as abuse, spam or a fake account"
+    },
+    "emergency": "In an emergency, call 911 first.",
+    "note": "Anything we should know? (optional)",
+    "whatWeSee": {
+      "message": "We will see this message and the five before it.",
+      "other": "We will see it as it is now."
+    },
+    "notTold": "We don’t tell them who reported it.",
+    "mayGuess": "If we remove it, they may guess.",
+    "askOrganizer": "A wrong score or time? Ask the organizer.",
+    "thanks": "Thank you. We look at every report, and at urgent ones within a day."
   },
   "settings": {
     "display": {
@@ -1245,11 +1275,39 @@
     },
     "contact": {
       "hero": {
-        "title": "Say Hi",
-        "subtitle": "We\u2019d love to hear from you. Unless you\u2019re here to complain about losing \u2014 that\u2019s between you and the scoreboard."
+        "subtitle": "Write to us about the app, or report something that breaks <rules>our rules</rules>."
       },
       "email": "playgroundsocool@gmail.com",
-      "phone": "(Mr.)-Telephone-Man"
+      "report": {
+        "title": "Report something",
+        "inTheApp": "Are you signed in? Press Report on the message, picture, game or profile.",
+        "byEmail": "Without an account, write to us. Send the link to the game or profile, and say which picture you mean. <strong>Do not send us the picture.</strong>",
+        "inAChat": "Is it in a chat? Press Report on the message, on the phone of the person who received it.",
+        "noAccess": "Were you removed from the chat, or blocked? Write to us with the name of the person and what happened.",
+        "intimatePicture": "An intimate picture shown without consent is removed within 48 hours."
+      }
+    },
+    "rules": {
+      "hero": {
+        "title": "Our rules",
+        "subtitle": "Playground is for playing together. These rules keep it safe for everybody."
+      },
+      "list": {
+        "title": "What is not allowed",
+        "threats": "Threatening or harming somebody, or calling on others to do it.",
+        "minors": "Anything that puts a person under 18 at risk, or shows them in a sexual way.",
+        "intimatePictures": "Intimate pictures.",
+        "abuse": "Insulting, harassing or excluding people for who they are.",
+        "privateDetails": "Sharing somebody’s address, phone number or other private details without their consent.",
+        "fakeAccounts": "Pretending to be somebody else.",
+        "spam": "Spam and advertising."
+      },
+      "consequences": {
+        "title": "What we do",
+        "report": "If you see something that breaks these rules, <contact>report it</contact>. We look at every report.",
+        "action": "We can remove what breaks these rules, and suspend the account behind it."
+      },
+      "mistake": "Do you think we made a mistake? <mail>Write to us</mail> at {email}."
     }
   }
 }

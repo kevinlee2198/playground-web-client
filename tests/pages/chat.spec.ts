@@ -1717,7 +1717,7 @@ test.describe("Chat Page", () => {
     await waitUntilLive(optionsOf("theirs"));
 
     await optionsOf("theirs").press("Enter");
-    await expect(authenticatedPage.getByRole("menuitem")).toHaveText(["Reply"]);
+    await expect(authenticatedPage.getByRole("menuitem")).toHaveText(["Reply", "Report"]);
     await authenticatedPage.keyboard.press("Escape");
     await expect(authenticatedPage.getByRole("menu")).toHaveCount(0);
 

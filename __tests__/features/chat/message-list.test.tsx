@@ -44,6 +44,7 @@ function list(props: Partial<ComponentProps<typeof MessageList>>) {
       deletedMessageIds={new Set()}
       onReply={vi.fn()}
       onDelete={vi.fn()}
+      onReport={vi.fn()}
       onLoadOlder={vi.fn()}
       hasOlderMessages={false}
       isLoadingOlder={false}

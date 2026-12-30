@@ -44,6 +44,7 @@ interface MessageListProps {
   canModerateMessages: boolean;
   deletedMessageIds: ReadonlySet<string>;
   onReply: (message: UserChatMessage) => void;
+  onReport: (message: UserChatMessage) => void;
   onDelete: (messageId: string) => void;
   onLoadOlder: () => void;
   hasOlderMessages: boolean;
@@ -147,6 +148,7 @@ function MessageListInner({
   canModerateMessages,
   deletedMessageIds,
   onReply,
+  onReport,
   onDelete,
   onLoadOlder,
   hasOlderMessages,
@@ -261,6 +263,7 @@ function MessageListInner({
               onEditChange={(content) => onEditChange(message.id, content)}
               onSaveEdit={(content) => onSaveEdit(message.id, content)}
               onCancelEdit={onCancelEdit}
+              onReport={() => onReport(message)}
               onDelete={() => onDelete(message.id)}
               onScrollToReply={onScrollToReply}
             />

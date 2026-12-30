@@ -27,6 +27,7 @@ const PAGES: Record<string, Needs | { neither: string }> = {
   "[locale]/resource/contact/page.tsx": { neither: "shows nothing personal" },
   "[locale]/resource/frequently-asked-questions/page.tsx": { neither: "shows nothing personal" },
   "[locale]/resource/get-started/page.tsx": { neither: "shows nothing personal" },
+  "[locale]/resource/rules/page.tsx": { neither: "shows nothing personal" },
 };
 
 const ASKS_FOR_ITSELF = ["currentSession", "readToken"];

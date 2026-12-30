@@ -81,7 +81,7 @@ test.describe("Settings: Privacy & Blocked Users", () => {
       authenticatedPage.getByRole("heading", { name: "Blocked users" }),
     ).toBeVisible();
     await expect(
-      authenticatedPage.getByText(/won't be able to see your profile/i),
+      authenticatedPage.getByText(/can’t open your profile/i),
     ).toBeVisible();
   });
 

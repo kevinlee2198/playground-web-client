@@ -1,0 +1,14 @@
+mutation Report($input: ReportInput!) {
+  report(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+    ... on InputError {
+      reference
+    }
+    ... on RateLimitedError {
+      reference
+    }
+  }
+}

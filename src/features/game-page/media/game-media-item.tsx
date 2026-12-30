@@ -8,58 +8,65 @@ import type {
   GameMedia_VideoMedia_Fragment,
   GameMediaFragment,
 } from "@/features/game-page/media/game-media.generated";
-import { Film, Link as LinkIcon, Play, Trash2 } from "lucide-react";
+import { Film, Flag, Link as LinkIcon, Play, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { EmbedPlayer } from "./embed-player";
+import { thingOf } from "./reported-media";
 import { useVideoLabels } from "./use-video-labels";
 
 const cardClass =
   "group relative aspect-square overflow-hidden rounded-xl border touch-manipulation motion-safe:hover:shadow-card-hover transition-shadow";
 
-interface GameMediaItemProps {
+interface MediaButtonsProps {
   media: GameMediaFragment;
   canDelete: boolean;
-  gameVisibility: GameVisibility;
   onDelete: (mediaId: string, opener: HTMLButtonElement) => void;
+  onReport?: () => void;
 }
 
-function DeleteButton({
-  onDelete,
-  mediaId,
-  stopPropagation,
-  ariaLabel,
-}: {
-  onDelete: (mediaId: string, opener: HTMLButtonElement) => void;
-  mediaId: string;
-  stopPropagation?: boolean;
-  ariaLabel: string;
-}) {
+interface GameMediaItemProps extends MediaButtonsProps {
+  gameVisibility: GameVisibility;
+}
+
+function MediaButtons({ media, canDelete, onDelete, onReport }: MediaButtonsProps) {
+  const t = useTranslations();
+
   return (
-    <Button
-      variant="destructive"
-      size="icon"
-      className="absolute right-2 top-2 h-7 w-7 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
-      onClick={(e) => {
-        if (stopPropagation) e.stopPropagation();
-        onDelete(mediaId, e.currentTarget);
-      }}
-      aria-label={ariaLabel}
-    >
-      <Trash2 className="h-4 w-4" />
-    </Button>
+    <div className="absolute right-2 top-2 flex gap-4 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+      {onReport ? (
+        <Button
+          variant="secondary"
+          size="icon"
+          className="relative h-7 w-7 after:absolute after:-inset-2"
+          onClick={onReport}
+          aria-label={t(`report.title.${thingOf(media)}`)}
+        >
+          <Flag className="h-4 w-4" />
+        </Button>
+      ) : null}
+      {canDelete ? (
+        <Button
+          variant="destructive"
+          size="icon"
+          className="relative h-7 w-7 after:absolute after:-inset-2"
+          onClick={(e) => onDelete(media.id, e.currentTarget)}
+          aria-label={t("media.delete.title")}
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      ) : null}
+    </div>
   );
 }
 
 function VideoMediaItem({
   media,
-  canDelete,
   gameVisibility,
-  onDelete,
+  ...buttons
 }: GameMediaItemProps & {
   media: GameMedia_VideoMedia_Fragment;
 }) {
-  const t = useTranslations("media");
   const tCommon = useTranslations("common");
   const labels = useVideoLabels(media.title, media.source);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -120,27 +127,12 @@ function VideoMediaItem({
     <div className={cardClass}>
       {renderPlayback()}
 
-      {canDelete && !isPlaying && (
-        <DeleteButton
-          onDelete={onDelete}
-          mediaId={media.id}
-          stopPropagation
-          ariaLabel={t("delete.title")}
-        />
-      )}
+      {isPlaying ? null : <MediaButtons media={media} {...buttons} />}
     </div>
   );
 }
 
-function LinkCardFallback({
-  media,
-  canDelete,
-  onDelete,
-}: {
-  media: GameMediaFragment;
-  canDelete: boolean;
-  onDelete: (mediaId: string, opener: HTMLButtonElement) => void;
-}) {
+function LinkCardFallback({ media, ...buttons }: MediaButtonsProps) {
   const t = useTranslations("media");
   const provider = getMediaSiteName(media.source);
   const openText = provider ? t("openInProvider", { provider }) : t("openOnAnotherSite");
@@ -179,39 +171,19 @@ function LinkCardFallback({
         )}
       </a>
 
-      {canDelete && (
-        <DeleteButton onDelete={onDelete} mediaId={media.id} ariaLabel={t("delete.title")} />
-      )}
+      <MediaButtons media={media} {...buttons} />
     </div>
   );
 }
 
-export function GameMediaItem({
-  media,
-  canDelete,
-  gameVisibility,
-  onDelete,
-}: GameMediaItemProps) {
+export function GameMediaItem({ media, gameVisibility, ...buttons }: GameMediaItemProps) {
   const t = useTranslations("media");
 
   if (media.__typename === "VideoMedia") {
     if (media.embedUrl && !isEmbeddable(media.embedUrl)) {
-      return (
-        <LinkCardFallback
-          media={media}
-          canDelete={canDelete}
-          onDelete={onDelete}
-        />
-      );
+      return <LinkCardFallback media={media} {...buttons} />;
     }
-    return (
-      <VideoMediaItem
-        media={media}
-        canDelete={canDelete}
-        gameVisibility={gameVisibility}
-        onDelete={onDelete}
-      />
-    );
+    return <VideoMediaItem media={media} gameVisibility={gameVisibility} {...buttons} />;
   }
 
   if (media.__typename === "LinkMedia") {
@@ -241,9 +213,7 @@ export function GameMediaItem({
           )}
         </a>
 
-        {canDelete && (
-          <DeleteButton onDelete={onDelete} mediaId={media.id} ariaLabel={t("delete.title")} />
-        )}
+        <MediaButtons media={media} {...buttons} />
       </div>
     );
   }
@@ -267,9 +237,7 @@ export function GameMediaItem({
         />
       </a>
 
-      {canDelete && (
-        <DeleteButton onDelete={onDelete} mediaId={media.id} ariaLabel={t("delete.title")} />
-      )}
+      <MediaButtons media={media} {...buttons} />
     </div>
   );
 }

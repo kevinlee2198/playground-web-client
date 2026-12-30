@@ -13,6 +13,7 @@ vi.mock("@/lib/upload/actions", () => ({
   confirmGameMediaUpload: vi.fn(),
   requestGameMediaUpload: vi.fn(),
 }));
+vi.mock("@/features/report/actions", () => ({ report: vi.fn() }));
 vi.mock("@/lib/upload/s3-upload", () => ({ uploadToS3: vi.fn() }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
@@ -21,10 +22,12 @@ vi.mock("@/features/game-page/media/game-media-item", () => ({
     media,
     canDelete,
     onDelete,
+    onReport,
   }: {
     media: { id: string };
     canDelete: boolean;
     onDelete: (mediaId: string, opener: HTMLButtonElement) => void;
+    onReport?: () => void;
   }) => (
     <div data-testid={`item-${media.id}`}>
       {canDelete && (
@@ -32,11 +35,17 @@ vi.mock("@/features/game-page/media/game-media-item", () => ({
           delete-{media.id}
         </button>
       )}
+      {onReport && (
+        <button type="button" onClick={onReport}>
+          report-{media.id}
+        </button>
+      )}
     </div>
   ),
 }));
 
 import { deleteGameMedia } from "@/features/game-page/media/media-actions";
+import { report } from "@/features/report/actions";
 import { confirmGameMediaUpload, requestGameMediaUpload } from "@/lib/upload/actions";
 import { readGameMedia } from "@/features/game-page/reads/read-game-media";
 import { GameVisibility } from "@/graphql/enums.generated";
@@ -114,6 +123,45 @@ describe("GameMediaSection delete rule", () => {
   });
 });
 
+describe("GameMediaSection reporting", () => {
+  const reportButtons = () => screen.queryAllByText(/^report-/).map((button) => button.textContent);
+
+  it("offers it on everything but the viewer's own", () => {
+    renderWithMessages(section());
+
+    expect(reportButtons()).toEqual(["report-other"]);
+  });
+
+  it("does not offer it to a visitor", () => {
+    renderWithMessages(section({ currentUserId: null, canContribute: false }));
+
+    expect(reportButtons()).toEqual([]);
+  });
+
+  it.each([
+    ["ImageMedia", "picture"],
+    ["VideoMedia", "video"],
+    ["LinkMedia", "link"],
+  ] as const)("reports a %s as a %s, and offers no block, because nobody is named", async (typename, thing) => {
+    vi.mocked(report).mockResolvedValue({ kind: "worked", data: { __typename: "ReportResponse" } });
+    const { cursor, node } = edge("other", "8");
+    const shown = { ...node, __typename: typename, embedUrl: null } as GameMediaFragment;
+    renderWithMessages(section({ initialMedia: [{ cursor, node: shown }] }));
+
+    fireEvent.click(screen.getByText("report-other"));
+    expect(screen.getByRole("dialog", { name: `Report this ${thing}` })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "An intimate picture" }));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Send" })));
+
+    expect(report).toHaveBeenLastCalledWith(
+      "alice",
+      expect.objectContaining({ subject: { gameMediaId: "other" } }),
+    );
+    expect(screen.getByText(/^Thank you\./)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Block/ })).not.toBeInTheDocument();
+  });
+});
+
 describe("GameMediaSection when the page is read again", () => {
   async function loadMore() {
     vi.mocked(readGameMedia).mockResolvedValueOnce(loaded("later"));
@@ -181,6 +229,22 @@ describe("GameMediaSection when the page is read again", () => {
     await waitFor(() => expect(shownItems()).toEqual(["item-own", "item-other"]));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(screen.getByRole("button", { name: "Load More" })).toBeInTheDocument();
+  });
+
+  it("drops what was loaded later when a report is refused, and closes the dialog", async () => {
+    vi.mocked(report).mockResolvedValue({
+      kind: "refused",
+      error: { __typename: "RefusedError", reference: "reference-1" },
+    });
+    renderWithMessages(section({ initialPageInfo: firstPage }));
+    await loadMore();
+
+    fireEvent.click(screen.getByText("report-other"));
+    fireEvent.click(screen.getByRole("radio", { name: "An intimate picture" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    await waitFor(() => expect(shownItems()).toEqual(["item-own", "item-other"]));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   it("closes the add-link dialog for good when media can no longer be added", async () => {

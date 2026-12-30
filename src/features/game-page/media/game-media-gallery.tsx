@@ -18,6 +18,7 @@ import {
 import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
 import type { GameVisibility } from "@/graphql/enums.generated";
 import type { GameMediaFragment } from "@/features/game-page/media/game-media.generated";
+import { ReportDialog } from "@/features/report/report-dialog";
 import { outcomeOf, useChange } from "@/hooks/use-change";
 import { uploadFailureMessage, uploadFile } from "@/lib/upload/upload-file";
 import {
@@ -35,6 +36,7 @@ import { DeleteMediaDialog } from "./delete-media-dialog";
 import { GameMediaItem } from "./game-media-item";
 import type { MediaPages } from "./game-media-pages";
 import { GameMediaUploadPlaceholder } from "./game-media-upload-placeholder";
+import { thingOf } from "./reported-media";
 
 interface GameMediaGalleryProps {
   gameId: string;
@@ -87,6 +89,8 @@ export function GameMediaGallery({
     Map<string, UploadingFile>
   >(new Map());
   const [mediaToDelete, setMediaToDelete] = useState<string | null>(null);
+  const [mediaToReport, setMediaToReport] = useState<GameMediaFragment | null>(null);
+  const [reportDialogOpen, setReportDialogOpen] = useState(false);
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
   const [isDeleting, sendDelete] = useChange();
 
@@ -218,6 +222,15 @@ export function GameMediaGallery({
     );
   }
 
+  function openReportDialog(mediaNode: GameMediaFragment): void {
+    setMediaToReport(mediaNode);
+    setReportDialogOpen(true);
+  }
+
+  function canReportMedia(mediaNode: GameMediaFragment): boolean {
+    return currentUserId != null && mediaNode.addedBy.id !== currentUserId;
+  }
+
   const isEmpty =
     media.length === 0 && uploadingFiles.size === 0 && !pageInfo.hasNextPage;
 
@@ -282,6 +295,9 @@ export function GameMediaGallery({
               canDelete={canDeleteMedia(edge.node)}
               gameVisibility={gameVisibility}
               onDelete={handleDeleteClick}
+              onReport={
+                canReportMedia(edge.node) ? () => openReportDialog(edge.node) : undefined
+              }
             />
           </div>
         ))}
@@ -333,6 +349,15 @@ export function GameMediaGallery({
         onConfirm={handleDeleteConfirm}
         isDeleting={isDeleting}
       />
+
+      {mediaToReport ? (
+        <ReportDialog
+          open={reportDialogOpen}
+          onOpenChange={setReportDialogOpen}
+          reported={{ thing: thingOf(mediaToReport), subject: { gameMediaId: mediaToReport.id } }}
+          onReadAgain={onReadAgain}
+        />
+      ) : null}
     </>
   );
 }

@@ -78,6 +78,7 @@ interface MessageBubbleProps {
   onEditChange: (content: string) => void;
   onSaveEdit: (content: string) => void;
   onCancelEdit: () => void;
+  onReport: () => void;
   onDelete: () => void;
   onScrollToReply: (messageId: string) => void;
 }
@@ -96,6 +97,7 @@ export function MessageBubble({
   onEditChange,
   onSaveEdit,
   onCancelEdit,
+  onReport,
   onDelete,
   onScrollToReply,
 }: MessageBubbleProps) {
@@ -270,6 +272,7 @@ export function MessageBubble({
                   ? () => onEditChange(editContent)
                   : undefined
               }
+              onReport={isOwn ? undefined : onReport}
               onDelete={isOwn || canModerateMessages ? onDelete : undefined}
               className={cn(
                 "absolute top-0 -translate-y-1/2",

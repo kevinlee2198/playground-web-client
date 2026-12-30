@@ -17,6 +17,7 @@ vi.mock("next-intl", () => ({
       "game.actions.finalizeResults": "Confirm Results",
       "game.actions.unfinalizeResults": "Reopen Results",
       "invitations.inviteUsers": "Invite Users",
+      "report.report": "Report",
       refused: "That's no longer possible.",
     };
     return map[key] ?? key;
@@ -40,6 +41,11 @@ vi.mock("@/components/ui/toast", () => ({
 vi.mock("@/features/game-page/delete-game-dialog", () => ({
   DeleteGameDialog: ({ open }: { open: boolean }) =>
     open ? <div data-testid="delete-dialog">Delete Dialog</div> : null,
+}));
+
+vi.mock("@/features/report/report-dialog", () => ({
+  ReportDialog: ({ open, reported }: { open: boolean; reported: Reported }) =>
+    open ? <div data-testid="report-dialog">{JSON.stringify(reported)}</div> : null,
 }));
 
 vi.mock("@/features/game-page/manage-editors-dialog", () => ({
@@ -79,6 +85,7 @@ import {
 } from "@/features/game-page/actions";
 import { GameDetailActions } from "@/features/game-page/game-detail-actions";
 import type { UpdateGameForm } from "@/features/game-page/form/update-game-form";
+import type { Reported } from "@/features/report/report-form";
 import { toast } from "@/components/ui/toast";
 import {
   GameKind,
@@ -123,25 +130,36 @@ function openMenu() {
 }
 
 describe("GameDetailActions", () => {
-  it("renders nothing when every flag is false", () => {
-    const { container } = render(<GameDetailActions game={makeGame()} />);
+  it("shows a visitor nothing", () => {
+    const { container } = render(<GameDetailActions isSignedIn={false} game={makeGame()} />);
     expect(container.firstChild).toBeNull();
   });
 
+  it("lets everybody signed in report the game", () => {
+    render(<GameDetailActions isSignedIn game={makeGame()} />);
+    openMenu();
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Report"]);
+
+    fireEvent.click(screen.getByRole("menuitem", { name: "Report" }));
+
+    expect(screen.getByTestId("report-dialog")).toHaveTextContent(
+      JSON.stringify({ thing: "game", subject: { gameId: "1" } }),
+    );
+  });
+
   it("keeps an open dialog mounted when the flags flip to all false", () => {
-    const { rerender } = render(<GameDetailActions game={makeGame({ canUpdate: true })} />);
+    const { rerender } = render(<GameDetailActions isSignedIn game={makeGame({ canUpdate: true })} />);
     openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
     expect(screen.getByTestId("update-form")).toBeInTheDocument();
-    rerender(<GameDetailActions game={makeGame()} />);
+    rerender(<GameDetailActions isSignedIn game={makeGame()} />);
     expect(screen.getByTestId("update-form")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /More options/i })).not.toBeInTheDocument();
   });
 
   it("keeps the edit dialog open while it is saving, and closes it on Escape after a failure", async () => {
     const answer = Promise.withResolvers<Awaited<ReturnType<typeof updateGame>>>();
     vi.mocked(updateGame).mockReturnValue(answer.promise);
-    render(<GameDetailActions game={makeGame({ canUpdate: true })} />);
+    render(<GameDetailActions isSignedIn game={makeGame({ canUpdate: true })} />);
     openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -155,15 +173,10 @@ describe("GameDetailActions", () => {
     await waitFor(() => expect(screen.queryByTestId("update-form")).not.toBeInTheDocument());
   });
 
-  it("hides the overflow trigger when no menu item is allowed", () => {
-    render(<GameDetailActions game={makeGame({ canStart: true })} />);
-    expect(screen.getByRole("button", { name: /Start Game/i })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /More options/i })).not.toBeInTheDocument();
-  });
-
   it("renders End button only when canEnd", () => {
     render(
       <GameDetailActions
+        isSignedIn
         game={makeGame({
           gameStatus: GameStatus.IN_PROGRESS,
           canEnd: true,
@@ -175,10 +188,11 @@ describe("GameDetailActions", () => {
   });
 
   it("swaps Start for End when flags change", () => {
-    const { rerender } = render(<GameDetailActions game={makeGame({ canStart: true })} />);
+    const { rerender } = render(<GameDetailActions isSignedIn game={makeGame({ canStart: true })} />);
     expect(screen.getByRole("button", { name: /Start Game/i })).toBeInTheDocument();
     rerender(
       <GameDetailActions
+        isSignedIn
         game={makeGame({
           gameStatus: GameStatus.IN_PROGRESS,
           canEnd: true,
@@ -190,7 +204,7 @@ describe("GameDetailActions", () => {
   });
 
   it("shows Edit only when canUpdate", () => {
-    render(<GameDetailActions game={makeGame({ canUpdate: true })} />);
+    render(<GameDetailActions isSignedIn game={makeGame({ canUpdate: true })} />);
     openMenu();
     expect(screen.getByRole("menuitem", { name: "Edit" })).toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: /Delete/i })).not.toBeInTheDocument();
@@ -198,16 +212,17 @@ describe("GameDetailActions", () => {
   });
 
   it("shows Invite only when canInvite", () => {
-    const { rerender } = render(<GameDetailActions game={makeGame({ canUpdate: true })} />);
+    const { rerender } = render(<GameDetailActions isSignedIn game={makeGame({ canUpdate: true })} />);
     openMenu();
     expect(screen.queryByRole("menuitem", { name: /Invite Users/i })).not.toBeInTheDocument();
-    rerender(<GameDetailActions game={makeGame({ canUpdate: true, canInvite: true })} />);
+    rerender(<GameDetailActions isSignedIn game={makeGame({ canUpdate: true, canInvite: true })} />);
     expect(screen.getByRole("menuitem", { name: /Invite Users/i })).toBeInTheDocument();
   });
 
   it("shows Confirm Results only when canFinalizeResults", () => {
     const { rerender } = render(
       <GameDetailActions
+        isSignedIn
         game={makeGame({
           gameStatus: GameStatus.COMPLETE,
           canUpdate: true,
@@ -218,6 +233,7 @@ describe("GameDetailActions", () => {
     expect(screen.queryByRole("menuitem", { name: /Confirm Results/i })).not.toBeInTheDocument();
     rerender(
       <GameDetailActions
+        isSignedIn
         game={makeGame({
           gameStatus: GameStatus.COMPLETE,
           canFinalizeResults: true,
@@ -231,6 +247,7 @@ describe("GameDetailActions", () => {
   it("shows Reopen Results only when canUnfinalizeResults", () => {
     const { rerender } = render(
       <GameDetailActions
+        isSignedIn
         game={makeGame({
           gameStatus: GameStatus.FINALIZED,
           canUpdate: true,
@@ -241,6 +258,7 @@ describe("GameDetailActions", () => {
     expect(screen.queryByRole("menuitem", { name: /Reopen Results/i })).not.toBeInTheDocument();
     rerender(
       <GameDetailActions
+        isSignedIn
         game={makeGame({
           gameStatus: GameStatus.FINALIZED,
           canUnfinalizeResults: true,
@@ -251,17 +269,18 @@ describe("GameDetailActions", () => {
   });
 
   it("shows Manage Editors and Delete only from their flags", () => {
-    const { rerender } = render(<GameDetailActions game={makeGame({ canManageEditors: true })} />);
+    const { rerender } = render(<GameDetailActions isSignedIn game={makeGame({ canManageEditors: true })} />);
     openMenu();
     expect(screen.getByRole("menuitem", { name: /Manage Editors/i })).toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: /Delete/i })).not.toBeInTheDocument();
-    rerender(<GameDetailActions game={makeGame({ canManageEditors: true, canDelete: true })} />);
+    rerender(<GameDetailActions isSignedIn game={makeGame({ canManageEditors: true, canDelete: true })} />);
     expect(screen.getByRole("menuitem", { name: /Delete/i })).toBeInTheDocument();
   });
 
   it("shows only server-granted controls on a cancelled game", () => {
     render(
       <GameDetailActions
+        isSignedIn
         game={makeGame({
           gameStatus: GameStatus.CANCELLED,
           canManageEditors: true,
@@ -270,32 +289,27 @@ describe("GameDetailActions", () => {
     );
     expect(screen.queryByRole("button", { name: /Start Game/i })).not.toBeInTheDocument();
     openMenu();
-    expect(screen.getAllByRole("menuitem")).toHaveLength(1);
-    expect(screen.getByRole("menuitem", { name: /Manage Editors/i })).toBeInTheDocument();
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      "Manage Editors",
+      "Report",
+    ]);
   });
 
-  it("renders no separator when Delete is the only menu item", () => {
-    render(<GameDetailActions game={makeGame({ canDelete: true })} />);
-    openMenu();
-    expect(screen.getByRole("menuitem", { name: /Delete/i })).toBeInTheDocument();
-    expect(screen.queryByRole("separator")).not.toBeInTheDocument();
-  });
-
-  it("renders a separator before Delete when another item is allowed", () => {
-    render(<GameDetailActions game={makeGame({ canUpdate: true, canDelete: true })} />);
+  it("renders a separator before Delete", () => {
+    render(<GameDetailActions isSignedIn game={makeGame({ canUpdate: true, canDelete: true })} />);
     openMenu();
     expect(screen.getByRole("separator")).toBeInTheDocument();
   });
 
   it("all action buttons have min-h-11 class for 44px touch targets", () => {
-    render(<GameDetailActions game={makeGame({ canStart: true, canUpdate: true })} />);
+    render(<GameDetailActions isSignedIn game={makeGame({ canStart: true, canUpdate: true })} />);
     for (const button of screen.getAllByRole("button")) {
       expect(button).toHaveClass("min-h-11");
     }
   });
 
   it("opens delete dialog when Delete is clicked", () => {
-    render(<GameDetailActions game={makeGame({ canDelete: true })} />);
+    render(<GameDetailActions isSignedIn game={makeGame({ canDelete: true })} />);
     expect(screen.queryByTestId("delete-dialog")).not.toBeInTheDocument();
     openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: /Delete/i }));
@@ -303,7 +317,7 @@ describe("GameDetailActions", () => {
   });
 
   it("opens editors dialog when Manage Editors is clicked", () => {
-    render(<GameDetailActions game={makeGame({ canManageEditors: true })} />);
+    render(<GameDetailActions isSignedIn game={makeGame({ canManageEditors: true })} />);
     expect(screen.queryByTestId("editors-dialog")).not.toBeInTheDocument();
     openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: /Manage Editors/i }));
@@ -311,7 +325,7 @@ describe("GameDetailActions", () => {
   });
 
   it("opens update dialog with form when Edit is clicked", () => {
-    render(<GameDetailActions game={makeGame({ canUpdate: true })} />);
+    render(<GameDetailActions isSignedIn game={makeGame({ canUpdate: true })} />);
     expect(screen.queryByTestId("update-form")).not.toBeInTheDocument();
     openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
@@ -331,7 +345,7 @@ describe("GameDetailActions", () => {
       "Start fixed",
     ],
   ])("keeps the start date %s", (_what, game, shown) => {
-    render(<GameDetailActions game={makeGame({ ...game, canUpdate: true })} />);
+    render(<GameDetailActions isSignedIn game={makeGame({ ...game, canUpdate: true })} />);
     openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
 
@@ -343,7 +357,7 @@ describe("GameDetailActions", () => {
     ["a group game", { group: { id: "7" } }, "Of a league or group"],
     ["an ordinary game", {}, "Of nothing"],
   ])("tells the form about %s", (_what, game, shown) => {
-    render(<GameDetailActions game={makeGame({ ...game, canUpdate: true })} />);
+    render(<GameDetailActions isSignedIn game={makeGame({ ...game, canUpdate: true })} />);
     openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
 
@@ -352,7 +366,7 @@ describe("GameDetailActions", () => {
 
   it("opens the form with the clock time at the place", () => {
     render(
-      <GameDetailActions game={makeGame({ localStart: "2026-07-04T19:00", canUpdate: true })} />,
+      <GameDetailActions isSignedIn game={makeGame({ localStart: "2026-07-04T19:00", canUpdate: true })} />,
     );
     openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
@@ -383,7 +397,7 @@ describe("GameDetailActions", () => {
       async (_name, action, press, startText) => {
         const answer = Promise.withResolvers<never>();
         vi.mocked(action).mockReturnValue(answer.promise);
-        render(<GameDetailActions game={everything} />);
+        render(<GameDetailActions isSignedIn game={everything} />);
 
         press();
         await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
@@ -404,16 +418,16 @@ describe("GameDetailActions", () => {
   });
 
   it("closes the delete question when the person may no longer delete", () => {
-    const { rerender } = render(<GameDetailActions game={makeGame({ canDelete: true })} />);
+    const { rerender } = render(<GameDetailActions isSignedIn game={makeGame({ canDelete: true })} />);
     openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: /Delete/i }));
     expect(screen.getByTestId("delete-dialog")).toBeInTheDocument();
 
-    rerender(<GameDetailActions game={makeGame()} />);
+    rerender(<GameDetailActions isSignedIn game={makeGame()} />);
 
     expect(screen.queryByTestId("delete-dialog")).not.toBeInTheDocument();
 
-    rerender(<GameDetailActions game={makeGame({ canDelete: true })} />);
+    rerender(<GameDetailActions isSignedIn game={makeGame({ canDelete: true })} />);
 
     expect(screen.queryByTestId("delete-dialog")).not.toBeInTheDocument();
   });
@@ -422,6 +436,7 @@ describe("GameDetailActions", () => {
     function pressEnd() {
       render(
         <GameDetailActions
+          isSignedIn
           game={makeGame({
             gameStatus: GameStatus.IN_PROGRESS,
             canEnd: true,
@@ -463,7 +478,7 @@ describe("GameDetailActions", () => {
       const page = (gameStatus: GameStatus, canEnd: boolean) => (
         <main id="main-content">
           <button>Back to Games</button>
-          <GameDetailActions game={makeGame({ gameStatus, canEnd })} />
+          <GameDetailActions isSignedIn game={makeGame({ gameStatus, canEnd })} />
         </main>
       );
       const { rerender } = render(page(GameStatus.IN_PROGRESS, true));

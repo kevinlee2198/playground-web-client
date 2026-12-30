@@ -8,13 +8,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { Edit, MoreHorizontal, Reply, Trash2 } from "lucide-react";
+import { Edit, Flag, MoreHorizontal, Reply, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 interface MessageActionsMenuProps {
   ref: React.Ref<HTMLButtonElement>;
   onReply?: () => void;
   onEdit?: () => void;
+  onReport?: () => void;
   onDelete?: () => void;
   className?: string;
 }
@@ -23,13 +24,13 @@ export function MessageActionsMenu({
   ref,
   onReply,
   onEdit,
+  onReport,
   onDelete,
   className,
 }: MessageActionsMenuProps) {
   const t = useTranslations("chat.message");
+  const tReport = useTranslations("report");
   const tCommon = useTranslations("common");
-
-  if (!onReply && !onEdit && !onDelete) return null;
 
   return (
     <DropdownMenu>
@@ -41,7 +42,7 @@ export function MessageActionsMenu({
             size="icon"
             aria-label={tCommon("actions.moreOptions")}
             className={cn(
-              "size-11 opacity-0 group-hover/message:opacity-100 group-focus-within/message:opacity-100 transition-opacity md:size-6",
+              "size-11 opacity-0 group-hover/message:opacity-100 group-focus-within/message:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity md:[@media(hover:hover)]:size-6",
               className,
             )}
           />
@@ -60,6 +61,12 @@ export function MessageActionsMenu({
           <DropdownMenuItem onClick={onEdit}>
             <Edit className="mr-2 h-4 w-4" />
             {tCommon("actions.edit")}
+          </DropdownMenuItem>
+        )}
+        {onReport && (
+          <DropdownMenuItem onClick={onReport}>
+            <Flag className="mr-2 h-4 w-4" />
+            {tReport("report")}
           </DropdownMenuItem>
         )}
         {onDelete && (

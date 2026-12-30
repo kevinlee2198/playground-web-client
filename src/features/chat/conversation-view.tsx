@@ -15,6 +15,7 @@ import { TypographyMuted } from "@/components/ui/typography";
 import { outcomeOf, useChange } from "@/hooks/use-change";
 import type { ChatRoomEvent } from "@/features/chat/use-chat-events";
 import type { ListRead } from "@/features/chat/use-chat-rooms";
+import { ReportDialog } from "@/features/report/report-dialog";
 import { useConversationRoom } from "@/features/chat/use-conversation-room";
 import { useConversationThread } from "@/features/chat/use-conversation-thread";
 import { useFocusAfterClosing } from "@/hooks/use-focus-after-closing";
@@ -23,7 +24,7 @@ import { useMarkRead } from "@/hooks/use-mark-read";
 import type { ChangeError, Outcome } from "@/lib/graphql/change";
 import type { ReadResult } from "@/lib/graphql/read-for";
 import { failureOf } from "@/lib/read-from";
-import { isUserChatMessage } from "@/features/chat/chat-guards";
+import { isUserChatMessage, type UserChatMessage } from "@/features/chat/chat-guards";
 import { uploadFailureMessage, uploadFile } from "@/lib/upload/upload-file";
 import { useTranslations } from "next-intl";
 import {
@@ -120,6 +121,8 @@ export function ConversationView({
   const [olderFailure, setOlderFailure] = useState<"signIn" | "failed" | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [messageToDelete, setMessageToDelete] = useState<string | null>(null);
+  const [reportDialogOpen, setReportDialogOpen] = useState(false);
+  const [messageToReport, setMessageToReport] = useState<UserChatMessage | null>(null);
   const [isSavingEdit, sendEdit] = useChange();
   const [isDeleting, sendDelete] = useChange();
   const membersChange = useChange();
@@ -373,6 +376,17 @@ export function ConversationView({
     setDeleteDialogOpen(true);
   };
 
+  const openReportDialog = (message: UserChatMessage) => {
+    setMessageToReport(message);
+    setReportDialogOpen(true);
+  };
+
+  const showBlocked = ({ displayName }: UserChatMessage["user"]) => {
+    setReportDialogOpen(false);
+    toast.add({ title: tRoot("block.blocked", { name: displayName }), type: "success" });
+    onReadAgain();
+  };
+
   return (
     <div
       id={id}
@@ -407,6 +421,7 @@ export function ConversationView({
             deletedMessageIds={deletedMessageIds}
             canSendMessage={room.canSendMessage}
             onReply={(replyTo) => unsent.change(roomId, { replyTo })}
+            onReport={openReportDialog}
             onDelete={openDeleteDialog}
             onLoadOlder={handleLoadOlder}
             hasOlderMessages={messagesPageInfo.hasPreviousPage}
@@ -446,6 +461,20 @@ export function ConversationView({
             isDeleting={isDeleting}
             finalFocus={focusAfterDeleting}
           />
+
+          {messageToReport ? (
+            <ReportDialog
+              open={reportDialogOpen}
+              onOpenChange={setReportDialogOpen}
+              reported={{ thing: "message", subject: { chatMessageId: messageToReport.id } }}
+              isChatOfTwo={room.__typename === "DirectMessageChatRoom"}
+              personToBlock={{
+                ...messageToReport.user,
+                onBlocked: () => showBlocked(messageToReport.user),
+              }}
+              onReadAgain={onReadAgain}
+            />
+          ) : null}
         </>
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center">

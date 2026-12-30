@@ -128,7 +128,7 @@ export function GameDetailClient({
         />
       )}
 
-      <GameDetailActions game={game} />
+      <GameDetailActions game={game} isSignedIn={currentUserId !== null} />
 
       <section className="mt-8">
         {currentUserId != null && (
