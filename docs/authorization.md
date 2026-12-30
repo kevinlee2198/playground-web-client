@@ -13,10 +13,9 @@ This document describes every authorization rule enforced by the backend. Use it
 - [User Profile](#user-profile)
 - [Player Profile](#player-profile)
 - [Game](#game)
-- [Game Participants](#game-participants)
-  - [Team Instance](#team-instance)
-  - [Individual Participant](#individual-participant)
-  - [Players on a Team](#players-on-a-team)
+- [Sides and Athletes](#sides-and-athletes)
+  - [Sides](#sides)
+  - [Athletes](#athletes)
 - [Game Results and Statistics](#game-results-and-statistics)
   - [Scores](#scores)
   - [Sport-Specific Statistics](#sport-specific-statistics)
@@ -66,11 +65,11 @@ Derived roles are computed per-request based on the relationship between the aut
 | ----------------------- | ------------------------------------------------------------------------------------------------------ |
 | `game_owner`            | The user has a `GameMember` record with role `OWNER` for the game (`game_owner_id == principal.id`)    |
 | `game_editor`           | The user has a `GameMember` record with role `EDITOR` for the game (`principal.id in game_editor_ids`) |
-| `game_participant`      | The user's player is on any team/individual slot in the game                                           |
+| `game_participant`      | The user is an athlete on one of the game's sides                                                      |
 | `game_pending_invitee`  | The user has a PENDING invitation to the game (`principal.id in game_pending_invitee_ids`)             |
 | `game_accepted_invitee` | The user has an ACCEPTED invitation to the game (`principal.id in game_accepted_invitee_ids`)          |
 | `invitation_invitee`\*  | The user is the invitee on a specific game invitation (`principal.id == invitee_id`)                   |
-| `team_member`           | The user's player is on the specific team instance                                                     |
+| `team_member`           | The user is an athlete on the specific side                                                            |
 | `chat_room_owner`       | The user has the OWNER role in the chat room                                                           |
 | `chat_room_admin`       | The user has the ADMIN role in the chat room                                                           |
 | `chat_room_member`      | The user has any role (OWNER, ADMIN, or MEMBER) in the chat room                                       |
@@ -131,23 +130,23 @@ An admin of the game's league or group may also update, start and end it, and sa
 
 ### Frontend Fields for Game Management
 
-| Field                      | Type                   | Description                                                                                                                                              |
-| -------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Game.can(action)`         | `Boolean!`             | Whether the viewer may do this to the game right now. `false` for a visitor.                                                                             |
-| `TeamInstance.can(action)` | `Boolean!`             | Whether the viewer may do this to the team right now. Only `JOIN` can be asked about a team. `false` for a visitor.                                      |
-| `Game.members(...)`        | `GameMemberConnection` | Paginated list of management members (owner + editors). Use for the editor management screen. Each `GameMember` has `user: User!` and `role: GameRole!`. |
+| Field                  | Type                   | Description                                                                                                                                                     |
+| ---------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Game.can(action)`     | `Boolean!`             | Whether the viewer may do this to the game right now. `false` for a visitor.                                                                                    |
+| `GameSide.can(action)` | `Boolean!`             | Whether the viewer may do this to the side right now. Only `JOIN` can be asked about a side, and it is always `false` in a singles game. `false` for a visitor. |
+| `Game.members(...)`    | `GameMemberConnection` | Paginated list of management members (owner + editors). Use for the editor management screen. Each `GameMember` has `user: User!` and `role: GameRole!`.        |
 
 **Frontend button visibility logic:** the app shows a button when the server answers `can(action: …)` with `true` for it. Nothing is worked out from a role.
 
-| UI Element                  | Asks                                                                          |
-| --------------------------- | ----------------------------------------------------------------------------- |
-| Edit game button            | `Game.can(action: UPDATE)`                                                    |
-| Add Score/Edit Score button | `Game.can(action: UPDATE)`, while the game is in progress or complete         |
-| Delete game button          | `Game.can(action: DELETE)`                                                    |
-| Manage editors button       | `Game.can(action: MANAGE_EDITORS)`                                            |
-| Start/End game button       | `Game.can(action: START)` / `Game.can(action: END)`                           |
-| Finalize/Unfinalize results | `Game.can(action: FINALIZE_RESULTS)` / `Game.can(action: UNFINALIZE_RESULTS)` |
-| Join team button            | `TeamInstance.can(action: JOIN)`, for each team                               |
+| UI Element                  | Asks                                                                                            |
+| --------------------------- | ----------------------------------------------------------------------------------------------- |
+| Edit game button            | `Game.can(action: UPDATE)`                                                                      |
+| Add Score/Edit Score button | `Game.can(action: UPDATE)`, while the game is in progress or complete and has exactly two sides |
+| Delete game button          | `Game.can(action: DELETE)`                                                                      |
+| Manage editors button       | `Game.can(action: MANAGE_EDITORS)`                                                              |
+| Start/End game button       | `Game.can(action: START)` / `Game.can(action: END)`                                             |
+| Finalize/Unfinalize results | `Game.can(action: FINALIZE_RESULTS)` / `Game.can(action: UNFINALIZE_RESULTS)`                   |
+| Join team button            | `GameSide.can(action: JOIN)`, for each team                                                     |
 
 ### Visibility-Based Access
 
@@ -191,7 +190,7 @@ games(filter: { organizedByMe: true }) { ... }
 | Field           | Type                                                   | Description                                                                                                                                                                                                                                                      |
 | --------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `visibility`    | `PUBLIC` / `PROTECTED` / `PRIVATE`                     | Controls who can discover, view, and join the game. `PUBLIC`: anyone can view and self-join. `PROTECTED`: anyone can view, only managers or invited users can join. `PRIVATE`: only managers, participants, and invitees can view or join. Defaults to `PUBLIC`. |
-| `gameStatus`    | `SCHEDULED` / `IN_PROGRESS` / `COMPLETE` / `FINALIZED` | The game's lifecycle state. `FINALIZED` locks the entire game record — scores, statistics, rosters, and participants cannot be modified except by managers (owner/editors). Managers can unfinalize (`FINALIZED` → `COMPLETE`) to allow corrections.             |
+| `gameStatus`    | `SCHEDULED` / `IN_PROGRESS` / `COMPLETE` / `FINALIZED` | The game's lifecycle state. `FINALIZED` locks the entire game record — scores, statistics, sides, and athletes cannot be modified except by managers (owner/editors). Managers can unfinalize (`FINALIZED` → `COMPLETE`) to allow corrections.                  |
 | `statEntryMode` | `OPEN` / `SELF_REPORT` / `MANAGER_ONLY`                | Controls who can enter statistics while the game is not finalized. Defaults to `OPEN`.                                                                                                                                                                           |
 
 **Stat entry modes:**
@@ -202,42 +201,38 @@ games(filter: { organizedByMe: true }) { ... }
 
 The `visibility` and `statEntryMode` properties are orthogonal — visibility controls who can be in the game, while `statEntryMode` controls what participants can do once they're in.
 
-The game owner is the user whose `GameMember` record has role `OWNER`. Ownership can be transferred via `transferGameOwnership` — the previous owner becomes an EDITOR and the target user becomes the new OWNER. Game management roles (`OWNER`, `EDITOR`) are independent from game participation: a user can be an editor without being a player in the game, and vice versa.
+The game owner is the user whose `GameMember` record has role `OWNER`. Ownership can be transferred via `transferGameOwnership` — the previous owner becomes an EDITOR and the target user becomes the new OWNER. Game management roles (`OWNER`, `EDITOR`) are independent from game participation: a user can be an editor without being an athlete in the game, and vice versa.
 
 ---
 
-## Game Participants
+## Sides and Athletes
 
-Game participants are either **TeamInstance** (team sports) or **IndividualParticipant** (individual sports). The participant type is determined by the game's sport subtype.
+A game has sides (`Game.sides`): teams, or single athletes in a singles game. `Game.participationType` says which. The people on a side are its athletes (`GameSide.athletes`): accounts or guests.
 
-### Team Instance
+An admin of the game's league or group may do here what the owner and editors may.
 
-| Operation | Who Can Do It         | GraphQL                                           |
-| --------- | --------------------- | ------------------------------------------------- |
-| Read      | Any user or anonymous | via `game.participants`                           |
-| Create    | Game owner or editor  | `addGameParticipant`, `addGameParticipants`       |
-| Delete    | Game owner or editor  | `removeGameParticipant`, `removeGameParticipants` |
+### Sides
 
-### Individual Participant
+| Operation   | Who Can Do It                | Condition  | GraphQL          |
+| ----------- | ---------------------------- | ---------- | ---------------- |
+| Read        | Anyone who can read the game |            | via `Game.sides` |
+| Add a team  | Game owner or editor         | Team games | `addSide`        |
+| Remove side | Game owner or editor         | Always     | `removeSide`     |
 
-| Operation            | Who Can Do It              | Condition                                   | GraphQL                                     |
-| -------------------- | -------------------------- | ------------------------------------------- | ------------------------------------------- |
-| Read                 | Any user or anonymous      |                                             | via `game.participants`                     |
-| Create (join)        | Game owner or editor       | Always                                      | `addGameParticipant`, `addGameParticipants` |
-| Create (self-join)   | Any authenticated user     | Game visibility is `PUBLIC`                 | `addGameParticipant`                        |
-| Create (self-join)   | Accepted invitee           | Game visibility is `PROTECTED` or `PRIVATE` | `addGameParticipant`                        |
-| Delete (remove)      | Game owner or editor       | Always                                      | `removeGameParticipant`                     |
-| Delete (self-remove) | The participant themselves | Always                                      | `removeGameParticipant`                     |
+A singles side is not added on its own: an athlete added to a singles game gets a side of their own.
 
-### Players on a Team
+### Athletes
 
-| Operation              | Who Can Do It          | Condition                                   | GraphQL                                                         |
-| ---------------------- | ---------------------- | ------------------------------------------- | --------------------------------------------------------------- |
-| Add player             | Game owner or editor   | Always                                      | `addPlayerToTeamInstance`, `addPlayersToTeamInstance`           |
-| Add player (self-join) | Any authenticated user | Game visibility is `PUBLIC`                 | `addPlayerToTeamInstance`                                       |
-| Add player (self-join) | Accepted invitee       | Game visibility is `PROTECTED` or `PRIVATE` | `addPlayerToTeamInstance`                                       |
-| Remove player          | Game owner or editor   | Always                                      | `removePlayerFromTeamInstance`, `removePlayersFromTeamInstance` |
-| Remove player (self)   | The player themselves  | Always (team member)                        | `removePlayerFromTeamInstance`                                  |
+`addAthlete` adds one athlete, to the team named by `sideId` or, in a singles game, to a side of their own. `removeAthletes` takes athletes off; in a singles game the side and its score go with the athlete, except where someone takes themselves off a game whose result was entered after it was played.
+
+| Operation     | Who Can Do It                | Condition                                   | GraphQL                 |
+| ------------- | ---------------------------- | ------------------------------------------- | ----------------------- |
+| Read          | Anyone who can read the game |                                             | via `GameSide.athletes` |
+| Add anyone    | Game owner or editor         | Always                                      | `addAthlete`            |
+| Add (self)    | Any authenticated user       | Game visibility is `PUBLIC`                 | `addAthlete`            |
+| Add (self)    | Accepted invitee             | Game visibility is `PROTECTED` or `PRIVATE` | `addAthlete`            |
+| Remove anyone | Game owner or editor         | Always                                      | `removeAthletes`        |
+| Remove (self) | The athlete themselves       | Always                                      | `removeAthletes`        |
 
 ---
 
@@ -266,8 +261,7 @@ When results are finalized (`gameStatus == FINALIZED`), the game record is froze
 
 - **Scores**: The app offers no change until the results are unfinalized
 - **Statistics**: Only the game owner, an editor, or an admin of the game's league or group can modify
-- **Rosters**: No adding or removing players from teams
-- **Participants**: No adding or removing teams/individuals
+- **Athletes and sides**: Only the game owner, an editor, or an admin of the game's league or group can add or remove them
 - **Reads**: Participants and viewers can still read all data
 - **Reversible**: The game owner or editor can unfinalize at any time with `unfinalizeGameResults` to make corrections
 
@@ -578,10 +572,10 @@ This section documents the **exact behavior** for every query and nested field w
 
 #### Nested Game Fields
 
-**`Game.participants` -> `TeamInstance.players` / `IndividualParticipant.player`** — Players nested inside game participants
+**`Game.sides` -> `GameSide.athletes` -> `GameAthlete.person`** — The people on a game's sides
 
-- **Behavior:** The Player object is returned but with **identifying fields anonymized** (set to `null`).
-- This is the key difference from a direct `player(id)` query — the behavior is the same (anonymization), but the player is never removed from the list. The team roster stays structurally intact.
+- **Behavior:** The athlete is returned but **anonymized**: `person.name` and `person.user` are `null`. The app shows "Athlete".
+- The athlete is never removed from the list. The side stays structurally intact.
 - See [Field-Level Anonymization](#field-level-anonymization) for the exact field list.
 
 **`Game.media`** — All game media (images, videos, links)
@@ -673,29 +667,27 @@ Blocking distinguishes between two layers of content:
 
 | Layer          | Examples                                                                           | Blocking Behavior                                      |
 | -------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| **Structural** | Players in game rosters, teams, scores                                             | **Anonymized** — present but identifying fields nulled |
+| **Structural** | Athletes on a game's sides, teams, scores                                          | **Anonymized** — present but identifying fields nulled |
 | **Social**     | Player profiles, user profiles, game media, search results                         | **Hidden** — filtered from results entirely            |
 
 Structural data preserves game integrity — a team roster stays intact even if members have blocked each other. Social data is personal content that blocked users should not see at all.
 
 ### Field-Level Anonymization
 
-When a blocked user's player appears in a game context (e.g., as a team member or individual participant), the player object is returned with identifying fields set to `null`. Note: direct `player(id)` queries return `null` entirely — anonymization only applies in nested game contexts.
+When a blocked user is on a game's side, their athlete is returned with the person's fields set to `null`.
 
 ```graphql
-# What the viewer sees for a blocked player in a game context
+# What the viewer sees for a blocked user on a side
 {
-  id: "123"           # Preserved — structural data
-  age: null           # Anonymized
-  height: null        # Anonymized
-  weight: null        # Anonymized
-  user: null          # Anonymized — no link to user profile
+  id: "123"           # Preserved — the place in this game, not the person
+  person: {
+    name: null        # Anonymized
+    user: null        # Anonymized — no link to user profile
+  }
 }
 ```
 
-The `id` is always preserved so the frontend can still reference the player structurally (e.g., for positioning on a team roster). The Player type only has `id`, `age`, `height`, `weight`, and `user` — personal fields like `firstName`, `lastName`, and `biography` live on the User type and are controlled by [Profile Visibility](#profile-visibility), not blocking.
-
-**How `user: null` works:** When identifying fields are redacted, the internal `userId` reference is set to `null`. The `Player.user` batch resolver sees `userId == null` and returns `null` — so the blocked player's User profile is unreachable through this path.
+The `GameAthlete.id` is preserved, so the frontend can still reference the place (e.g., in `removeAthletes`). In a game's statistics, a row of such a person has a `HiddenUser` in place of the user; such rows are normally left out.
 
 ### Blocking Summary Table
 
@@ -708,8 +700,7 @@ The `id` is always preserved so the frontend can still reference the player stru
 | `game(id)`                      | **Unaffected** — always returns the game                                                                                                                                                                           |
 | `games(...)`                    | **Unaffected** — all matching games returned                                                                                                                                                                       |
 | `followingActivityFeed`         | **Unaffected** — games with blocked participants still appear                                                                                                                                                      |
-| `TeamInstance.players`          | **Anonymized** — blocked players in list with null identifying fields                                                                                                                                              |
-| `IndividualParticipant.player`  | **Anonymized** — blocked player with null identifying fields                                                                                                                                                       |
+| `GameSide.athletes`             | **Anonymized** — blocked users stay in the list with `person.name` and `person.user` null                                                                                                                          |
 | `Game.media`                    | **Hidden** — blocked users' media excluded                                                                                                                                                                         |
 | `chatRoom(id)`                  | **Unaffected** — returned if viewer is a member                                                                                                                                                                    |
 | `chatRooms`                     | **Unaffected** — all member rooms returned                                                                                                                                                                         |
@@ -916,8 +907,8 @@ Common error scenarios:
 | Delete game                             |           |               | Yes   |        |             |                  |                 |
 | Add/Remove editor                       |           |               | Yes   |        |             |                  |                 |
 | Transfer ownership                      |           |               | Yes   |        |             |                  |                 |
-| Add participant (PROTECTED/PRIVATE)     |           |               | Yes   | Yes    |             |                  |                 |
-| Add participant (PUBLIC)                |           | Yes           | Yes   | Yes    |             |                  |                 |
+| Add a team or another athlete           |           |               | Yes   | Yes    |             |                  |                 |
+| Self-join (PUBLIC)                      |           | Yes           | Yes   | Yes    |             |                  |                 |
 | Self-join (PROTECTED/PRIVATE)           |           |               | Yes   | Yes    |             | Yes              |                 |
 | Self-remove from game                   |           |               |       |        | Yes         |                  |                 |
 | Finalize results (requires COMPLETE)    |           |               | Yes   | Yes    |             |                  |                 |
@@ -944,8 +935,8 @@ Common error scenarios:
 | ----------------------- | --------------- | ------------------ | ------------------------- | -------------------------- | ----------------------- |
 | Update scores           | Yes             | No                 | No                        | No                         | No                      |
 | Save statistics         | Yes             | Yes                | Own only                  | No                         | No                      |
-| Modify rosters          | Yes             | —                  | —                         | —                          | No                      |
-| Add/remove participants | Yes             | —                  | —                         | —                          | No                      |
+| Add/remove athletes     | Yes             | —                  | —                         | —                          | No                      |
+| Add/remove sides        | Yes             | —                  | —                         | —                          | No                      |
 
 ### Chat Operations
 
