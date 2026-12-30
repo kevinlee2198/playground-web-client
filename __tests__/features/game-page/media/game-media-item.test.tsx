@@ -364,12 +364,12 @@ describe("GameMediaItem", () => {
     ["Report this link", createLinkMedia()],
   ])("has a button %s where it may be reported", (name, media) => {
     const onReport = vi.fn();
-    const { rerender } = renderItem({ media, onReport });
+    const { unmount } = renderItem({ media, onReport });
 
     fireEvent.click(screen.getByRole("button", { name }));
     expect(onReport).toHaveBeenCalledOnce();
 
-    rerender(<></>);
+    unmount();
     renderItem({ media });
     expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
   });

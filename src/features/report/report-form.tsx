@@ -38,7 +38,7 @@ export interface Reported {
   subject: ReportSubjectInput;
 }
 
-export interface ReportFormProps {
+interface ReportFormProps {
   change: ReturnType<typeof useChange>;
   reported: Reported;
   isChatOfTwo?: boolean;
