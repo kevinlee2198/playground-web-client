@@ -1,8 +1,9 @@
 import { STAT_CATEGORIES, type StatCategoryKey, type StatsFragment } from "@/features/stats/categories";
+import { attemptedOf } from "@/features/stats/definition";
 import { createListeners } from "./listeners";
 import type { StatsStore } from "./stats-store";
 import {
-  type CellProblem, type CellValue, type Entering, type Entries, type Entry, type RowEntries, type RowRules, type SaveRequest, type StatValues,
+  type CellProblem, type CellValue, type Entering, type Entries, type RowEntries, type RowRules, type SaveRequest, type StatValues,
   nextRequest, NOTHING_ENTERED, onlyOf, possibleOf, problemsOf, shownOf, tapped, unsent, withEntry,
 } from "./entering";
 
@@ -124,10 +125,29 @@ export function createStatEntry(stats: StatsStore, send: SendStats): StatEntry {
     return entry ? entry.shown : (serverRow(category, athleteId)?.[field] ?? null);
   }
 
-  function add(category: StatCategoryKey, athleteId: string, field: string, entry: Entry) {
+  function add(category: StatCategoryKey, athleteId: string, row: RowEntries) {
     const entering = get(category);
-    put(category, { ...entering, unsaved: withEntry(entering.unsaved, athleteId, field, entry) });
+    let { unsaved } = entering;
+    for (const [field, entry] of Object.entries(row)) {
+      unsaved = withEntry(unsaved, athleteId, field, entry);
+    }
+    put(category, { ...entering, unsaved });
     goOn(category);
+  }
+
+  function tappedCell(category: StatCategoryKey, athleteId: string, field: string, by: 1 | -1) {
+    const { inputs }: RowRules = STAT_CATEGORIES[category].definition;
+    const kind = inputs[field];
+    return kind ? tapped(shown(category, athleteId, field), by, kind) : null;
+  }
+
+  function tappedAttempt(category: StatCategoryKey, athleteId: string, made: string, by: 1 | -1): RowEntries {
+    const attempted = attemptedOf(STAT_CATEGORIES[category].definition, made);
+    if (!attempted) return {};
+    const keepsNoAttempts =
+      shown(category, athleteId, attempted) === null && Boolean(shown(category, athleteId, made));
+    const entry = keepsNoAttempts ? null : tappedCell(category, athleteId, attempted, by);
+    return entry ? { [attempted]: entry } : {};
   }
 
   for (const category of CATEGORIES) {
@@ -145,12 +165,14 @@ export function createStatEntry(stats: StatsStore, send: SendStats): StatEntry {
       problemsIn(category, athleteId, get(category).unsaved[athleteId] ?? {}),
     shown,
     enter: (category, athleteId, field, value) =>
-      add(category, athleteId, field, { shown: value, send: { set: value } }),
+      add(category, athleteId, { [field]: { shown: value, send: { set: value } } }),
     tap(category, athleteId, field, by) {
-      const { inputs }: RowRules = STAT_CATEGORIES[category].definition;
-      const kind = inputs[field];
-      const entry = kind && tapped(shown(category, athleteId, field), by, kind);
-      if (entry) add(category, athleteId, field, entry);
+      const entry = tappedCell(category, athleteId, field, by);
+      if (!entry) return;
+      add(category, athleteId, {
+        [field]: entry,
+        ...tappedAttempt(category, athleteId, field, by),
+      });
     },
     goOn,
     keepOnly(athleteIds) {

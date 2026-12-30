@@ -150,6 +150,20 @@ export function inputOf<T>(
   return (inputs[key] as InputKind | undefined) ?? null;
 }
 
+type PairColumn =
+  | { kind: "madeAttempted"; made: string; attempted: string }
+  | { kind: Exclude<StatColumn<never>["kind"], "madeAttempted"> };
+
+export function attemptedOf(
+  { columns }: { columns: readonly PairColumn[] },
+  made: string,
+): string | null {
+  for (const column of columns) {
+    if (column.kind === "madeAttempted" && column.made === made) return column.attempted;
+  }
+  return null;
+}
+
 export function ratio(
   numerator: number | null,
   denominator: number | null,

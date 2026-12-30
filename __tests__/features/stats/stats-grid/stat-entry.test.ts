@@ -273,6 +273,78 @@ describe("what waits", () => {
   );
 });
 
+describe("+ and − on a made shot", () => {
+  const made = "twoPointersMade";
+  const attempted = "twoPointersAttempted";
+  const shots = (values: Partial<Row>) => setUp(row("ann", 1, values));
+
+  it.each([
+    ["the first shot", {}, 1, [1, 1]],
+    ["one more", { [made]: 5, [attempted]: 5 }, 1, [6, 6]],
+    ["one after only misses", { [attempted]: 3 }, 1, [1, 4]],
+    ["one taken back", { [made]: 5, [attempted]: 9 }, -1, [4, 8]],
+  ] as const)("counts the attempt too, both in one save: %s", (_what, values, by, [make, attempt]) => {
+    const grid = shots(values);
+
+    grid.tap(made, by);
+
+    expect(grid.sent()).toEqual([
+      { ann: { [made]: counted(make, by), [attempted]: counted(attempt, by) } },
+    ]);
+  });
+
+  it.each([1, -1] as const)("leaves attempts alone that nobody keeps: %d", (by) => {
+    const grid = shots({ [made]: 5 });
+
+    grid.tap(made, by);
+
+    expect(grid.sent()).toEqual([{ ann: { [made]: counted(5 + by, by) } }]);
+  });
+
+  it("does nothing on − when there is no made shot", () => {
+    const grid = shots({ [made]: 0, [attempted]: 3 });
+
+    grid.tap(made, -1);
+
+    expect(grid.requests).toHaveLength(0);
+  });
+
+  it("does not count a made shot with an attempt", () => {
+    const grid = shots({ [made]: 1, [attempted]: 3 });
+
+    grid.tap(attempted);
+
+    expect(grid.sent()).toEqual([{ ann: { [attempted]: counted(4, 1) } }]);
+  });
+
+  it("goes back to where it was after a + that was a mistake", () => {
+    const grid = shots({ [made]: 5, [attempted]: 9 });
+    grid.enter("ben", "assists", 1);
+
+    grid.tap(made);
+    grid.tap(made, -1);
+
+    expect(grid.entering().unsaved).toEqual({});
+  });
+});
+
+it.each([
+  ["SOCCER", "shotsOnTarget", "shots"],
+  ["FOOTBALL_OFFENSIVE", "completions", "passAttempts"],
+  ["FOOTBALL_SPECIAL_TEAMS", "fieldGoalsMade", "fieldGoalsAttempted"],
+  ["TENNIS", "firstServesIn", "firstServeAttempts"],
+] as const)("a + counts for both halves of a pair in %s", (category, made, attempted) => {
+  const sent: Entries[] = [];
+  const entry = createStatEntry(createStatsStore(null), (_category, _id, entries) => {
+    sent.push(entries);
+    return new Promise(() => {});
+  });
+
+  entry.tap(category, "ann", made, 1);
+
+  expect(sent).toEqual([{ ann: { [made]: counted(1, 1), [attempted]: counted(1, 1) } }]);
+});
+
 describe("a − that someone else's change has made impossible", () => {
   const taken = row("ann", 2, { assists: 0 });
 

@@ -115,12 +115,9 @@ test("someone counts a goal, shots and a red card of a soccer game on a phone", 
 
   await cell("Maya Lee, Shots on target, 4").click();
   await add("Shots on target").click();
-  await expect(main.getByText("Shots on target can't be more than Shots.")).toBeVisible();
-  await expect(cell("Maya Lee, Shots on target, 5, Not saved")).toBeVisible();
-  expect(saves).toHaveLength(1);
-  await cell("Maya Lee, Shots, 4").click();
-  await add("Shots").click();
   await expect(cell("Maya Lee, Shots on target, 5")).toBeVisible();
+  await expect(cell("Maya Lee, Shots, 5")).toBeVisible();
+  await expect(page.getByRole("status").getByText("Saved", { exact: true })).toBeVisible();
 
   await cell("Maya Lee, Red cards, 6").click();
   await expect(cell("Maya Lee, Red cards, 6")).toBeInViewport({ ratio: 0.95 });
