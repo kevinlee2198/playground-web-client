@@ -23,7 +23,6 @@ on:
         required: false
 permissions:
   contents: read
-# A new push to a pull request cancels its older run; a run on main has a group of its own and is never cancelled
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
@@ -33,10 +32,8 @@ jobs:
     timeout-minutes: 35
     runs-on: ubuntu-latest
     env:
-      # Empty at night and by hand, which means every engine
       ENGINE: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && 'chromium' || '' }}
     steps:
-      # The other repository's branch of the same name if there is one, otherwise its main
       - name: Find the commits of the client and the backend
         id: commits
         env:

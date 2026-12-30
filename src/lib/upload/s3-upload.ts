@@ -4,8 +4,6 @@ interface UploadHeader {
 }
 
 /**
- * Upload a file directly to S3 via a presigned PUT URL.
- * This runs client-side since file bytes are in the browser.
  * The server's upload headers are sent verbatim; they are part of the signature.
  */
 export async function uploadToS3(

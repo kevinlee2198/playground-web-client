@@ -500,7 +500,7 @@ export const auth = betterAuth({
   ],
 });
 
-// Better Auth sets no timeout on its calls to Keycloak.
+// Better Auth sets no timeout on the request that refreshes a token.
 export async function withinKeycloakTimeout<T>(work: Promise<T>) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {

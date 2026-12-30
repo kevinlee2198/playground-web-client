@@ -3,10 +3,6 @@ import type { ChatMessageFragment } from "./message-list.generated";
 
 export type DayKey = string;
 
-/**
- * One render row. Day separators are NOT separate items — they render
- * inside the first item of a day (see `isDayStart`).
- */
 export interface MessageThreadItem {
   message: ChatMessageFragment;
   isGroupStart: boolean;
@@ -23,13 +19,6 @@ export function localDayKey(iso: string): DayKey {
   return dayKeyFromDate(new Date(iso));
 }
 
-/**
- * Pure. `messages` MUST be ascending by createdDate. Emits one item per
- * message; the first message of each local day carries isDayStart=true (its
- * item renders the day Marker). A day boundary always forces
- * isGroupStart=true. System notices participate in grouping (they break runs
- * via shouldShowSender) but never get their own separator.
- */
 export function buildThreadItems(
   messages: ChatMessageFragment[],
 ): MessageThreadItem[] {

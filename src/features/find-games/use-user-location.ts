@@ -18,17 +18,6 @@ interface UseUserLocationResult {
   completed: boolean;
 }
 
-/**
- * Detects user location via Browser Geolocation → IP fallback.
- * When a location is detected, calls `onFound` with it.
- *
- * Returns `{ completed }` so the caller can distinguish "still detecting"
- * from "detection finished, no location found".
- *
- * Does NOT run if:
- * - `skip` is true (URL already has location)
- * - Detection has already finished in this component instance
- */
 export function useUserLocation({
   skip,
   onFound,

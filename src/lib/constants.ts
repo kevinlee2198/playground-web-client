@@ -189,11 +189,6 @@ function knownFormat(value: string): SportFormat | null {
   return isValueOf(SportFormat, value) ? value : null;
 }
 
-/**
- * Extract the SportFormat value from a GameMetadata union member.
- * Due to GraphQL field conflict resolution, each metadata type uses
- * an aliased format field (basketballFormat, tennisFormat, etc.).
- */
 export function getFormatFromMetadata(metadata: GameMetadataFragment): SportFormat | null {
   switch (metadata.__typename) {
     case "BaseballGameMetadata":

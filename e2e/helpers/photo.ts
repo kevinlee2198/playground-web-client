@@ -39,7 +39,6 @@ function degrees(...parts: [degrees: number, minutes: number, seconds: number]) 
   return Buffer.concat(parts.flatMap((part) => [uint32(part), uint32(1)]));
 }
 
-/** A picture stored 16 wide and 8 high that is to be shown turned, taken at an invented place in the open Atlantic. */
 export function turnedPhotoWithPosition() {
   const latitude = degrees(30, 12, 34);
   const longitude = degrees(40, 56, 17);

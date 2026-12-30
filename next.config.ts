@@ -26,7 +26,6 @@ const nextConfig: NextConfig = {
         source: `/((?!(?:${knownStarts})(?:/|$)).*)`,
         destination: `/${routing.defaultLocale}/not-found`,
       },
-      // Any escape but one of printable ASCII, which no API address has.
       {
         source: "/api/(.*%(?![2-7][0-9a-f]).*)",
         destination: "/api/not-found",
