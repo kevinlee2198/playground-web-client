@@ -11,6 +11,7 @@ import { GamePageDocument } from "@/features/game-page/game-page.generated";
 import {
   AddAthleteDocument,
   AddSideDocument,
+  MoveAthleteDocument,
   RemoveAthletesDocument,
 } from "@/features/game-page/game-participants.generated";
 import { SaveGameScoreDocument } from "@/features/game-page/game-score.generated";
@@ -1236,6 +1237,95 @@ test.describe("Game Detail Page", () => {
 
     await expect(page.getByText("1 member", { exact: true })).toBeVisible();
     await expect(page.getByText("Gus", { exact: true })).toHaveCount(0);
+  });
+
+  test("authenticated: an organizer moves an athlete to the other team with the keyboard alone", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const [alice, gus] = mockAthletes(
+      mockUserRef("user-alice", "Alice Example"),
+      mockGuest("Gus"),
+    );
+    const teams = (hawks: MockSide["athletes"], owls: MockSide["athletes"]) => [
+      mockTeam({ id: "team-hawks", name: "Hawks", athletes: hawks }),
+      mockTeam({ id: "team-owls", name: "Owls", athletes: owls }),
+    ];
+    answerGamePage(next, { revision: 1, sides: teams([alice, gus], []) });
+    await page.goto("/en/game/game-1");
+    const cardOf = (team: string) =>
+      page.locator(".shadow-card").filter({ has: page.getByText(team, { exact: true }) });
+    const options = page.getByRole("button", { name: "Options for Gus" });
+    const menu = page.getByRole("menu", { name: "Options for Gus" });
+    await expect(cardOf("Hawks").getByText("Gus", { exact: true })).toBeVisible();
+    await waitUntilLive(options);
+
+    await options.focus();
+    await page.keyboard.press("Enter");
+    await expect(menu.getByRole("menuitem")).toHaveText(["Move to the other team", "Remove"]);
+    await expect(menu.getByRole("menuitem", { name: "Move to the other team" })).toBeFocused();
+    await expect(options.locator("..")).toHaveCSS("opacity", "1");
+    await page.keyboard.press("ArrowDown");
+    await expect(menu.getByRole("menuitem", { name: "Remove" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(options).toBeFocused();
+
+    next.onFetch(
+      answer(MoveAthleteDocument, ({ input }) => {
+        expect(input).toEqual({ athleteId: gus.id, sideId: "team-owls" });
+        answerGamePage(next, { revision: 2, sides: teams([alice], [gus]) });
+        return { data: { moveAthlete: { __typename: "MoveAthleteResponse" as const } } };
+      }),
+    );
+    await page.keyboard.press("Enter");
+    await expect(menu.getByRole("menuitem", { name: "Move to the other team" })).toBeFocused();
+    await page.keyboard.press("Enter");
+
+    await expect(cardOf("Owls").getByText("Gus", { exact: true })).toBeVisible();
+    await expect(cardOf("Hawks").getByText("Gus", { exact: true })).toHaveCount(0);
+    await expect(menu).toHaveCount(0);
+    await expectToKeepFocus(page.locator("#participants-title"));
+  });
+
+  test("authenticated: somebody on one team joins the other in one step", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const [me] = mockAthletes(mockUserRef(TEST_BACKEND_USER_ID, "Test Player"));
+    const gameWithMeOn = (mine: string, revision: number): Partial<MockGame> => ({
+      ...nothingAllowed,
+      canLeave: true,
+      revision,
+      sides: ["Hawks", "Owls"].map((name) =>
+        mockTeam({
+          id: `team-${name}`,
+          name,
+          athletes: name === mine ? [me] : [],
+          canJoin: name !== mine,
+        }),
+      ),
+    });
+    answerGamePage(next, gameWithMeOn("Hawks", 1));
+    next.onFetch(
+      answer(MoveAthleteDocument, ({ input }) => {
+        expect(input).toEqual({ athleteId: me.id, sideId: "team-Owls" });
+        answerGamePage(next, gameWithMeOn("Owls", 2));
+        return { data: { moveAthlete: { __typename: "MoveAthleteResponse" as const } } };
+      }),
+    );
+    await page.goto("/en/game/game-1");
+    const cardOf = (team: string) =>
+      page.locator(".shadow-card").filter({ has: page.getByText(team, { exact: true }) });
+    const join = cardOf("Owls").getByRole("button", { name: "Join Team" }).first();
+    await waitUntilLive(join);
+
+    await join.click();
+
+    await expect(cardOf("Owls").getByRole("link", { name: "Test Player" })).toBeVisible();
+    await expect(cardOf("Owls").getByRole("button", { name: "Leave Team" })).toBeVisible();
+    await expect(cardOf("Hawks").getByRole("link", { name: "Test Player" })).toHaveCount(0);
+    await expectToKeepFocus(page.locator("#participants-title"));
   });
 
   for (const width of [375, 1280]) {

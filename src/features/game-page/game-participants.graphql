@@ -22,6 +22,15 @@ mutation AddAthlete($input: AddAthleteInput!) {
   }
 }
 
+mutation MoveAthlete($input: MoveAthleteInput!) {
+  moveAthlete(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
 mutation RemoveAthletes($input: RemoveAthletesInput!) {
   removeAthletes(input: $input) {
     __typename

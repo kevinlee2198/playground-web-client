@@ -1,7 +1,7 @@
 "use client";
 
+import { distinctNames } from "@/features/game-page/distinct-names";
 import { removeAthletes, removeSide } from "@/features/game-page/participant-actions";
-import { removeMemberLabels } from "@/features/game-page/remove-member-labels";
 import { useJoin } from "@/features/game-page/use-join";
 import { sideName } from "@/features/game/score/side-name";
 import { Person } from "@/components/playground/person";
@@ -41,7 +41,7 @@ export function SinglesList({
     .flatMap(({ athletes }) => athletes)
     .find(({ person }) => person.user?.id === currentUserId);
 
-  const removeLabels = removeMemberLabels(
+  const names = distinctNames(
     sides.map((side) => sideName(side, ParticipationType.INDIVIDUAL, t)),
     t,
   );
@@ -126,7 +126,7 @@ export function SinglesList({
                     size="icon"
                     onClick={() => handleRemoveSide(side.id)}
                     disabled={isPending}
-                    aria-label={removeLabels[index]}
+                    aria-label={t("game.participants.removeMemberNamed", { name: names[index] })}
                     className="relative z-10 min-h-11 min-w-11 shrink-0"
                   >
                     <X className="h-4 w-4" />

@@ -7,12 +7,14 @@ vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 import {
   AddAthleteDocument,
   AddSideDocument,
+  MoveAthleteDocument,
   RemoveAthletesDocument,
   RemoveSideDocument,
 } from "@/features/game-page/game-participants.generated";
 import {
   addAthlete,
   addSide,
+  moveAthlete,
   removeAthletes,
   removeSide,
 } from "@/features/game-page/participant-actions";
@@ -34,6 +36,8 @@ const newAthlete = {
   athlete: { userId: "10" },
 };
 
+const newPlace = { athleteId: "55", sideId: "43" };
+
 const leavingAthletes = { gameId: "1", athleteIds: ["55"] };
 
 describeChange("addSide", {
@@ -50,6 +54,13 @@ describeChange("addAthlete", {
   answer: { addAthlete: { __typename: "AddAthleteResponse" } },
   input: newAthlete,
   checksInput: true,
+});
+
+describeChange("moveAthlete", {
+  call: (owner) => moveAthlete(owner, newPlace),
+  document: MoveAthleteDocument,
+  answer: { moveAthlete: { __typename: "MoveAthleteResponse" } },
+  input: newPlace,
 });
 
 describeChange("removeAthletes", {

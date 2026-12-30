@@ -31,6 +31,7 @@ vi.mock("@/features/game-page/add-team-form", () => ({
 vi.mock("@/features/game-page/participant-actions", () => ({
   addAthlete: vi.fn(),
   addSide: vi.fn(),
+  moveAthlete: vi.fn(),
   removeAthletes: vi.fn(),
   removeSide: vi.fn(),
 }));
@@ -53,6 +54,7 @@ vi.mock("@/components/ui/toast", () => ({
 import {
   addAthlete,
   addSide,
+  moveAthlete,
   removeAthletes,
   removeSide,
 } from "@/features/game-page/participant-actions";
@@ -136,24 +138,36 @@ describe("GameParticipants Leave team", () => {
 });
 
 describe("GameParticipants Join team", () => {
-  it("each team shows its own answer", async () => {
-    vi.mocked(addAthlete).mockResolvedValue({ kind: "worked", data: {} } as never);
-    renderParticipants({ canLeave: true }, [myTeam, { ...bobsTeam, id: "8" }]);
-
-    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
-      "Leave Team",
-      "Join Team",
-    ]);
-
-    fireEvent.click(screen.getByRole("button", { name: "Join Team" }));
-    await waitFor(() =>
-      expect(addAthlete).toHaveBeenCalledExactlyOnceWith("alice", {
+  it.each([
+    {
+      who: "somebody on another team",
+      teams: [myTeam, { ...bobsTeam, id: "8" }],
+      offered: ["Leave Team", "Join Team"],
+      action: moveAthlete,
+      input: { athleteId: "athlete-1", sideId: "8" },
+    },
+    {
+      who: "somebody on no team",
+      teams: [teamOf(mockUserRef("3", "Cat")), { ...bobsTeam, id: "8" }],
+      offered: ["Join Team"],
+      action: addAthlete,
+      input: {
         requestId: expect.any(String),
         gameId: "1",
         sideId: "8",
         athlete: { userId: "1" },
-      }),
-    );
+      },
+    },
+  ])("each team shows its own answer to $who", async ({ teams, offered, action, input }) => {
+    vi.mocked(action).mockResolvedValue({ kind: "worked", data: {} } as never);
+    renderParticipants({ canLeave: true }, teams);
+
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(offered);
+
+    fireEvent.click(screen.getByRole("button", { name: "Join Team" }));
+    await waitFor(() => expect(action).toHaveBeenCalledExactlyOnceWith("alice", input));
+    const [otherAction] = [addAthlete, moveAthlete].filter((each) => each !== action);
+    expect(otherAction).not.toHaveBeenCalled();
   });
 
   it("keeps the request id for a retry, and makes a new one for the next time", async () => {
@@ -315,6 +329,106 @@ describe("GameParticipants removing a member", () => {
       gameId: "1",
       athleteIds: [team.athletes[2].id],
     });
+  });
+});
+
+describe("GameParticipants moving a member", () => {
+  const blues = mockTeam({ id: "8", name: "Blues", athletes: mockAthletes(me) });
+  const greens = mockTeam({ id: "9", name: "Greens" });
+  const openMenu = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+  const offered = () => screen.getAllByRole("menuitem").map((item) => item.textContent);
+  const moveBob = () => {
+    openMenu("Options for Bob");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Move to the other team" }));
+  };
+
+  it.each([
+    { teams: [bobsTeam, blues], items: ["Move to the other team", "Remove"] },
+    { teams: [bobsTeam, blues, greens], items: ["Move to Blues", "Move to Greens", "Remove"] },
+  ])("offers $items in a game with $teams.length teams", ({ teams, items }) => {
+    renderParticipants({ canAddParticipants: true }, teams);
+
+    openMenu("Options for Bob");
+
+    expect(screen.getByRole("menu", { name: "Options for Bob" })).toBeInTheDocument();
+    expect(offered()).toEqual(items);
+  });
+
+  it.each([
+    { game: "a game with one team", answers: {}, sides: [bobsTeam] },
+    {
+      game: "a singles game",
+      answers: { participationType: "INDIVIDUAL" as const },
+      sides: [mockSingles(bob, { id: "7" }), mockSingles(me, { id: "8" })],
+    },
+  ])("only removes in $game", ({ answers, sides }) => {
+    renderParticipants({ canAddParticipants: true, ...answers }, sides);
+
+    expect(screen.getByRole("button", { name: "Remove member Bob" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Options for/ })).toBeNull();
+  });
+
+  it("offers nothing when the server does not allow it", () => {
+    renderParticipants({ canAddParticipants: false }, [teamOf(bob), blues]);
+
+    expect(screen.queryAllByRole("button")).toEqual([]);
+  });
+
+  it("tells two people without a name apart by their position", () => {
+    renderParticipants({ canAddParticipants: true }, [teamOf(bob, nameless, nameless), blues]);
+
+    const names = screen
+      .getAllByRole("button", { name: /^Options for/ })
+      .map((button) => button.getAttribute("aria-label"));
+    expect(names).toEqual([
+      "Options for Bob",
+      "Options for Athlete (2 of 3)",
+      "Options for Athlete (3 of 3)",
+      "Options for Me",
+    ]);
+  });
+
+  it("sends the athlete and the team, and takes the focus to the title of the list", async () => {
+    vi.mocked(moveAthlete).mockResolvedValue({ kind: "worked", data: {} } as never);
+    renderParticipants({ canAddParticipants: true }, [bobsTeam, blues]);
+
+    moveBob();
+
+    await waitFor(() => expect(document.activeElement).toHaveTextContent(/^Participants$/));
+    expect(moveAthlete).toHaveBeenCalledExactlyOnceWith("alice", {
+      athleteId: "athlete-2",
+      sideId: "8",
+    });
+    expect(toast.add).not.toHaveBeenCalled();
+  });
+
+  it("says that a refused move is no longer possible", async () => {
+    vi.mocked(moveAthlete).mockResolvedValue({
+      kind: "refused",
+      error: { __typename: "RefusedError", reference: "reference-1" },
+    });
+    renderParticipants({ canAddParticipants: true }, [bobsTeam, blues]);
+
+    moveBob();
+
+    await waitFor(() =>
+      expect(toast.add).toHaveBeenCalledExactlyOnceWith({
+        title: "That's no longer possible. This page now shows the latest.",
+        type: "error",
+      }),
+    );
+  });
+
+  it("asks before it removes", () => {
+    renderParticipants({ canAddParticipants: true }, [bobsTeam, blues]);
+
+    openMenu("Options for Bob");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
+
+    expect(screen.getByRole("alertdialog", { name: "Remove member" })).toHaveTextContent(
+      "Are you sure you want to remove Bob from this team?",
+    );
+    expect(removeAthletes).not.toHaveBeenCalled();
   });
 });
 
