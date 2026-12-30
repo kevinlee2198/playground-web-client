@@ -2,6 +2,7 @@ import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { loadSeasonGames as LoadSeasonGames } from "@/features/league/reads/load-season-games";
 import { GameStatus } from "@/graphql/enums.generated";
+import { askedList } from "../../../tests/fixtures/league-answers";
 import { mockSeasonGame, mockSeasonGames } from "../../../tests/fixtures/mock-data/league";
 import { stubIntersectionObserver } from "../../helpers/intersection-observer";
 import { renderWithMessages } from "../../helpers/render-with-messages";
@@ -37,10 +38,8 @@ function gamesOf(...games: Parameters<typeof mockSeasonGame>[0][]): Read {
 }
 
 function answerLists({ coming = NONE, underWay = NONE, earlier = NONE }: Record<string, Read>) {
-  loadSeasonGames.mockImplementation(async ({ filter }) => {
-    if (filter?.startAfter) return coming;
-    return filter?.statuses?.length === 1 ? underWay : earlier;
-  });
+  const lists = { coming, underWay, earlier };
+  loadSeasonGames.mockImplementation(async (variables) => lists[askedList(variables)]);
 }
 
 async function showGames() {
