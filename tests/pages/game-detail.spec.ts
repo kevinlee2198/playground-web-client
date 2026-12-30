@@ -1244,6 +1244,7 @@ test.describe("Game Detail Page", () => {
     ).toBeVisible();
     await expect(question).toHaveCount(0);
     await expect(leave).toHaveCount(0);
+    await page.getByRole("button", { name: "Team A 1 member" }).click();
     await expect(page.getByRole("gridcell", { name: "Test Player, Points, 4" })).toBeVisible();
   });
 
