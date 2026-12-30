@@ -1,4 +1,4 @@
-# From the backend at 68eb50d4f4d5c3c34f3a2fb23922cb4a03c646fe
+# From the backend at 465e7540b3ec36b1dbfed04b5754d0e1d662de25
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -683,6 +683,14 @@ type MemberConnection implements Connection {
   pageInfo: PageInfo!
 }
 
+extend type GameAnswers {
+  """
+  The members of the game's Group with an account who have no place in the game, in the order in which they joined.
+  Empty for a game without a Group. Null when it is not for the viewer, and when the game is no longer ahead.
+  """
+  notAnswered(first: Int, after: String): MemberConnection
+}
+
 """A Member is listed when they match every field that is given."""
 input MemberFilterInput {
   """Part of the name, in capital or small letters. Does not find somebody whose name is not shown to the viewer."""
@@ -1361,17 +1369,63 @@ type GameSide {
   athletes: [GameAthlete!]!
   """Null until a score is entered."""
   score: SideScore
+  """What the people on this side answered. Somebody who can't come is counted here only in a League's game."""
+  answers: AnswerCount!
   """Whether the viewer may do this to the side right now. False for a visitor."""
   can(action: GameSideAction!): Boolean!
+}
+
+"""What somebody said about coming to a game that has not started."""
+enum GameAnswer {
+  IN
+  """On the waiting list, because no place was free. Never sent: say IN."""
+  WAITING
+  """Can't come."""
+  OUT
+}
+
+"""How many people gave which answer."""
+type AnswerCount {
+  """Said they come, guests included."""
+  in: Int!
+  """
+  Have not answered: who was put on a team by a League and, for a whole game, every member of its Group with an account
+  who has no place in the game. Null when it is not for the viewer, and when the game is no longer ahead.
+  """
+  notAnswered: Int
+  """Said they can't come. Null when it is not for the viewer."""
+  cannot: Int
+}
+
+"""
+The answers to a game. Who waits, who can't come and who has not answered is only for the game's owner and editors, the
+members of its Group and the admins of its League.
+"""
+type GameAnswers {
+  count: AnswerCount!
+  """How many people are on the waiting list."""
+  waitingCount: Int!
+  """Who plays and is on no side yet."""
+  withoutSide: [GameAthlete!]!
+  """The waiting list, first in line first; those without a name come last. Null when it is not for the viewer."""
+  waiting: [GameAthlete!]
+  """Null when it is not for the viewer."""
+  cannot: [GameAthlete!]
 }
 
 """What a person may do about a GameSide."""
 enum GameSideAction {
   """
   Join this team, with addAthlete, or with moveAthlete for a viewer who is on another team of the game. False when it is
-  full, and always in a singles game: ask the game.
+  full, when no place in the game is free for the viewer, and always in a singles game: ask the game.
   """
   JOIN
+  """
+  Say "I'm in" on this team, with answerGame, before the game starts; also for a viewer who is in and on another team or
+  on none. False when the team is full, when no place in the game is free for the viewer, and always in a singles game
+  and a League's game.
+  """
+  ANSWER
 }
 
 """One person's place in one game."""
@@ -1379,6 +1433,13 @@ type GameAthlete {
   """The place's id, not the person's. It means nothing outside this game."""
   id: ID!
   person: Person!
+  """
+  Null when they have not answered, and when it is not for the viewer (see GameAnswers). The viewer always gets their own,
+  and everybody gets IN outside a League's game.
+  """
+  answer: GameAnswer
+  """Where they are on the waiting list, from 1. Null for who does not wait, and when the answer is null."""
+  waitingPosition: Int
 }
 
 """
@@ -1472,6 +1533,11 @@ type Game implements Node {
   LogGameInput.sides in a logged game, and otherwise the order in which they were added.
   """
   sides: [GameSide!]!
+  """How many people can be in. Null means no limit. Always null in a League's game."""
+  places: Int
+  """The viewer's own place, whatever they answered. Null when they have none, and for a visitor."""
+  viewerAthlete: GameAthlete
+  answers: GameAnswers!
   """
   Media (images, videos, links) attached to this game.
   """
@@ -1521,7 +1587,10 @@ type ViewerFollowingUsers {
 }
 
 extend type Game {
-  """Whether the viewer may do this to the game right now. False for a visitor."""
+  """
+  Whether the viewer may do this to the game right now. False for a visitor, except ANSWER: a visitor gets what somebody
+  who signs in and has no place in the game would get.
+  """
   can(action: GameAction!): Boolean!
 }
 
@@ -1548,6 +1617,12 @@ enum GameAction {
   MODERATE_MEDIA
   """Join a singles game. False when it is full, and always in a team game: ask the side."""
   JOIN
+  """
+  Say "I'm in", with answerGame. False for a viewer who said so already, and once the game has started. Stays true when
+  no place is free: the viewer is then put on the waiting list. A viewer who plays, waits or gets true may also say that
+  they can't come.
+  """
+  ANSWER
   LEAVE
 }
 
@@ -1684,7 +1759,10 @@ input AddAthleteInput {
   """
   requestId: ID!
   gameId: ID!
-  """The team. Needed in a team game, refused in a singles game, where the athlete gets a side of their own."""
+  """
+  The team. Refused in a singles game. Needed in a team game, except before the start when it is not a League's: without
+  one the athlete is in and on no team yet.
+  """
   sideId: ID
   athlete: NewAthleteInput!
 }
@@ -1697,8 +1775,25 @@ input NewAthleteInput @oneOf {
 }
 
 type AddAthleteResponse {
-  """The side the athlete is on."""
-  side: GameSide!
+  """The side the athlete is on. Null when they are on none yet."""
+  side: GameSide
+}
+
+"""Your own answer to a game."""
+input AnswerGameInput {
+  gameId: ID!
+  """IN or OUT. WAITING is refused: whether somebody waits follows from the free places."""
+  answer: GameAnswer!
+  """
+  The team to be on, together with IN. Refused in a singles game and in a League's game. Who goes on the waiting list
+  is on no team.
+  """
+  sideId: ID
+}
+
+type AnswerGameResponse {
+  """Game.viewerAthlete says whether the caller is in or waits."""
+  game: Game!
 }
 
 input MoveAthleteInput {
@@ -1840,6 +1935,8 @@ input CreateGameInput {
   Defaults to OPEN if not provided.
   """
   statEntryMode: StatEntryMode
+  """How many people can be in. Omit for no limit."""
+  places: PositiveInt
 }
 
 """When a game was played, at the place."""
@@ -1926,6 +2023,12 @@ input UpdateGameInput {
   visibility: GameVisibility
   """Omit to leave unchanged. Null is refused. Fixed at SELF_REPORT on a game whose result was entered after it was played."""
   statEntryMode: StatEntryMode
+  """
+  How many people can be in. Omit to leave unchanged. Null removes the limit. A number is refused in a League's game.
+  With more places the first ones waiting are in, except on the last day before the start; with fewer, nobody is out.
+  In a singles game with 2 places everybody who is in has a side of their own, with any other number nobody has.
+  """
+  places: PositiveInt
 }
 
 """
@@ -2060,6 +2163,7 @@ union FinalizeGameResultsResult = FinalizeGameResultsResponse | RefusedError
 union UnfinalizeGameResultsResult = UnfinalizeGameResultsResponse | RefusedError
 union CancelGameResult = CancelGameResponse | RefusedError
 union AddSideResult = AddSideResponse | RefusedError | InputError
+union AnswerGameResult = AnswerGameResponse | RefusedError
 union AddAthleteResult = AddAthleteResponse | RefusedError | InputError
 union MoveAthleteResult = MoveAthleteResponse | RefusedError
 union RemoveAthletesResult = RemoveAthletesResponse | RefusedError
@@ -5317,11 +5421,27 @@ type Mutation {
   Refused when the Game is gone, cancelled, forfeited, a singles game or has no room for another team, the caller may
   not add one of the accounts, one of them took itself off a game whose result was entered after it was played, or the
   Game's League or Group is archived.
+  Before the start also refused when there are more new people than free places, or one of the accounts said they can't
+  come and is not the caller. Somebody who is in and on no team yet is put on this one.
   Not accepted when one of the accounts is on another team of the Game, or there are more of them than the team size.
   """
   addSide(input: AddSideInput!): AddSideResult!
   """
-  Add one athlete to a game, an account or a guest. In a singles game the athlete gets a side of their own.
+  Say whether you come to a game that has not started. Who says IN while no place is free, or while others wait for one,
+  is put on the waiting list, which is a success. When a place comes free, the first in line is in, except on the last
+  day before the start: then it goes to whoever says IN first. Before the start this is also how to join a team or to
+  change it (GameSideAction.ANSWER).
+  An open invitation of yours to the game is answered with it.
+  OUT is kept only for who has a place in the game, for a member of its Group and in a League's game. From anybody else
+  it is a success that leaves no place, and gives no right to read the game.
+  Refused when the Game is gone or has started, the caller may not answer it (GameAction.ANSWER), the team is gone or
+  full, or the Game's League or Group is archived.
+  The same answer again changes nothing.
+  """
+  answerGame(input: AnswerGameInput!): AnswerGameResult!
+  """
+  Add one athlete to a game, an account or a guest. They are in without being asked. In a singles game the athlete gets
+  a side of their own, unless Game.places is another number than 2.
   A caller who is not the Game's owner, an editor, or an admin of its League or Group may add only themselves, where the
   Game lets them join (GameAction.JOIN, or GameSideAction.JOIN on a team; for everybody else, guests included,
   GameAction.ADD_PARTICIPANTS).
@@ -5329,28 +5449,36 @@ type Mutation {
   Each account added by someone else to a game whose result was entered after it was played is told with an
   AddedToGameNotification the first time it is added to that game.
   Refused when the Game or the team is gone, the team or the singles game is full, the Game is cancelled or forfeited, a
-  team is named in a singles game or none in a team game, the caller may not add the account, a caller who may add only
+  team is named in a singles game or none where one is needed, before the start when no place is free or the account
+  said they can't come and is not the caller, the caller may not add the account, a caller who may add only
   themselves joins while on another team of the Game, the account took itself off a game whose result was entered after
   it was played, or the Game's League or Group is archived.
   Not accepted when a caller who may add others adds an account that is on another team of the Game, their own
   included, or the guest's name cannot be used.
-  An account that is on the team, or in the singles game, already counts as added.
+  An account that is on the team, or in the singles game, already counts as added. If it is on no side of a singles game
+  that has started, it gets one from a caller who may add others, while there is room for a side and unless Game.places
+  is another number than 2.
   """
   addAthlete(input: AddAthleteInput!): AddAthleteResult!
   """
-  Put an athlete of a team game on another team of that game. They keep their place, so GameAthlete.id and their stats
-  stay, and nobody counts as having left or been added.
+  Put an athlete of a team game, who is on another team of that game or on none yet, on a team. They keep their place,
+  so GameAthlete.id and their stats stay, and nobody counts as having left or been added.
   A caller who is not the Game's owner, an editor, or an admin of its League or Group may move only themselves, where the
   team lets them join (GameSideAction.JOIN; for everybody else, guests included, GameAction.ADD_PARTICIPANTS).
   Only a caller who may move just themselves needs room on the team: with the other right a full team takes one more, so
   that two partners can be exchanged.
-  Refused when the athlete or the team is gone, they are not of one Game, the Game is a singles game, cancelled or
-  forfeited, the team is full, the caller may not move the athlete, or the Game's League or Group is archived.
+  Refused when the athlete or the team is gone, they are not of one Game, the athlete waits for a place or can't come,
+  the Game is a singles game, cancelled or forfeited, the team is full, the caller may not move the athlete, or the
+  Game's League or Group is archived.
   An athlete who is on the team already counts as moved.
   """
   moveAthlete(input: MoveAthleteInput!): MoveAthleteResult!
   """
   Take athletes off a game, all of them or none. In a singles game the side and its score go with the athlete.
+  Before the start the first in line on the waiting list gets the free place (see answerGame), and who keeps a place has
+  the answer OUT: whoever takes themselves off, a member of the Game's Group, and everybody with an account in a
+  League's game. Only that person can say IN again. Everybody else has no place any more, also one who had said OUT, and
+  can be added again.
   A caller who is not the Game's owner, an editor, or an admin of its League or Group may take off only themselves
   (GameAction.LEAVE; for everybody else GameAction.ADD_PARTICIPANTS).
   On a game whose result was entered after it was played, an account taken off it loses its stats for that game; one that
@@ -5362,6 +5490,8 @@ type Mutation {
   removeAthletes(input: RemoveAthletesInput!): RemoveAthletesResult!
   """
   Remove a side of any game with its athletes and its score: a team, a singles side, or one that nobody is on.
+  Before the start of a game that is not a League's, the athletes of a team stay in and are on no team, and the athlete
+  of a singles side is taken off the game as with removeAthletes.
   Only the Game's owner, an editor, or an admin of its League or Group may (GameAction.ADD_PARTICIPANTS).
   On a game whose result was entered after it was played, the accounts on the side lose their stats for that game.
   Refused when the side is gone, the caller may not remove it, the Game is forfeited, or its League or Group is archived.
@@ -5602,7 +5732,8 @@ type Mutation {
     input: SaveSoccerStatsInput!
   ): SaveSoccerStatsResult!
   """
-  Invite people to a game. The answer says who has an open invitation now and who was not invited.
+  Invite people to a game. The answer says who has an open invitation now and who was not invited. Somebody who has a
+  place in the game, also who waits or said they can't come, is not invited and hears nothing.
   Refused, and nothing is sent, when the game is over, cancelled or forfeited, the caller does not manage it, or its
   League or Group is archived.
   """
