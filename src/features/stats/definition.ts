@@ -150,7 +150,7 @@ export function inputOf<T>(
   return (inputs[key] as InputKind | undefined) ?? null;
 }
 
-type PairColumn =
+export type PairColumn =
   | { kind: "madeAttempted"; made: string; attempted: string }
   | { kind: Exclude<StatColumn<never>["kind"], "madeAttempted"> };
 

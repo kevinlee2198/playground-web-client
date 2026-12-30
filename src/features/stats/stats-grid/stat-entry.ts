@@ -60,16 +60,16 @@ export function createStatEntry(stats: StatsStore, send: SendStats): StatEntry {
   }
 
   function possible(category: StatCategoryKey, { unsaved, request }: Entering): Entering {
-    const { inputs }: RowRules = STAT_CATEGORIES[category].definition;
+    const { definition } = STAT_CATEGORIES[category];
     const settled =
       request?.state === "refused"
         ? {
             ...request,
-            entries: possibleOf(request.entries, (athleteId) => serverRow(category, athleteId), inputs),
+            entries: possibleOf(request.entries, (athleteId) => serverRow(category, athleteId), definition),
           }
         : request;
     return {
-      unsaved: possibleOf(unsaved, (athleteId) => rowUnder(category, athleteId, settled), inputs),
+      unsaved: possibleOf(unsaved, (athleteId) => rowUnder(category, athleteId, settled), definition),
       request: settled,
     };
   }
@@ -140,9 +140,9 @@ export function createStatEntry(stats: StatsStore, send: SendStats): StatEntry {
   function tappedAttempt(category: StatCategoryKey, athleteId: string, made: string, by: 1 | -1): RowEntries {
     const attempted = attemptedOf(STAT_CATEGORIES[category].definition, made);
     if (!attempted) return {};
-    const keepsNoAttempts =
-      shown(category, athleteId, attempted) === null && Boolean(shown(category, athleteId, made));
-    if (keepsNoAttempts) return {};
+    const isMissingAttempts =
+      Number(shown(category, athleteId, made)) > Number(shown(category, athleteId, attempted));
+    if (isMissingAttempts) return {};
     const entry = tappedCell(category, athleteId, attempted, by);
     return entry ? { [attempted]: entry } : {};
   }

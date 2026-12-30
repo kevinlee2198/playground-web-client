@@ -326,6 +326,58 @@ describe("+ and − on a made shot", () => {
 
     expect(grid.entering().unsaved).toEqual({});
   });
+
+  it("leaves the attempts alone while more shots are typed than attempts, so that − can put it right", () => {
+    const grid = shots({ [attempted]: 3 });
+    grid.enter("ann", made, 5);
+
+    grid.tap(made, -1);
+    grid.tap(made, -1);
+
+    expect(grid.sent()).toEqual([{ ann: { [made]: typed(3) } }]);
+  });
+
+  it.each([
+    ["alone", 0, 3],
+    ["but not another attempt that was taken back", 1, 2],
+  ])("keeps the attempt when a refused − cannot take the shot: %s", async (_what, taps, attempts) => {
+    const grid = shots({ [made]: 1, [attempted]: 3 });
+    grid.enter("ben", "assists", 1);
+    grid.tap(made, -1);
+    for (let tap = 0; tap < taps; tap += 1) grid.tap(attempted, -1);
+    await grid.answer(saved(row("ben", 1, { assists: 1 })));
+    await grid.answer(REFUSED);
+
+    grid.event(row("ann", 2, { [made]: 0, [attempted]: 3 }), row("ben", 1, { assists: 1 }));
+
+    expect(grid.shown(made)).toBe(0);
+    expect(grid.shown(attempted)).toBe(attempts);
+    expect(grid.state()).toBe(taps === 0 ? undefined : "refused");
+  });
+
+  it("sends no attempt for a waiting − that cannot take the shot any more", async () => {
+    const grid = shots({ [made]: 1, [attempted]: 3 });
+    grid.enter("ben", "assists", 1);
+    grid.tap(made, -1);
+
+    grid.event(row("ann", 2, { [made]: 0, [attempted]: 3 }));
+    await grid.answer(saved(row("ben", 1, { assists: 1 })));
+
+    expect(grid.shown(attempted)).toBe(3);
+    expect(grid.requests).toHaveLength(1);
+  });
+
+  it("keeps attempts that were typed after a − that cannot take the shot", async () => {
+    const grid = shots({ [made]: 1, [attempted]: 3 });
+    grid.enter("ben", "assists", 1);
+    grid.tap(made, -1);
+    grid.enter("ann", attempted, 8);
+
+    grid.event(row("ann", 2, { [made]: 0, [attempted]: 3 }));
+    await grid.answer(saved(row("ben", 1, { assists: 1 })));
+
+    expect(grid.sent()[1]).toEqual({ ann: { [attempted]: typed(8) } });
+  });
 });
 
 it.each([

@@ -1,4 +1,9 @@
-import type { AnyStatRule, InputKind } from "@/features/stats/definition";
+import {
+  type AnyStatRule,
+  attemptedOf,
+  type InputKind,
+  type PairColumn,
+} from "@/features/stats/definition";
 
 export type CellValue = number | boolean | null;
 
@@ -112,18 +117,40 @@ export function applied(
   return { ...row, ...Object.fromEntries(values) };
 }
 
+interface PossibleRules extends Pick<RowRules, "inputs"> {
+  columns: readonly PairColumn[];
+}
+
+function withoutImpossible(
+  row: RowEntries,
+  values: StatValues,
+  { inputs, columns }: PossibleRules,
+): RowEntries {
+  const isPossible = (field: string, { send }: Entry) =>
+    "set" in send || isInRange(Number(values[field]), inputs[field] as NumberKind);
+  const possible = Object.fromEntries(
+    Object.entries(row).filter(([field, entry]) => isPossible(field, entry)),
+  );
+  for (const [made, { send }] of Object.entries(without(row, possible))) {
+    const attempted = attemptedOf({ columns }, made);
+    const attempt = attempted === null ? undefined : possible[attempted];
+    if (attempted === null || !attempt || "set" in send || "set" in attempt.send) continue;
+    const back = -send.add;
+    const others = together(attempt, { shown: Number(attempt.shown) + back, send: { add: back } });
+    if (others) possible[attempted] = others;
+    else delete possible[attempted];
+  }
+  return possible;
+}
+
 export function possibleOf(
   entries: Entries,
   rowOf: (athleteId: string) => StatValues | null,
-  inputs: RowRules["inputs"],
+  rules: PossibleRules,
 ): Entries {
   const rows = Object.entries(entries).map(([athleteId, row]) => {
-    const values = applied(rowOf(athleteId), row, inputs);
-    const possible = Object.entries(row).filter(
-      ([field, { send }]) =>
-        "set" in send || isInRange(Number(values[field]), inputs[field] as NumberKind),
-    );
-    return [athleteId, Object.fromEntries(possible)] as const;
+    const values = applied(rowOf(athleteId), row, rules.inputs);
+    return [athleteId, withoutImpossible(row, values, rules)] as const;
   });
   return Object.fromEntries(rows.filter(([, row]) => Object.keys(row).length > 0));
 }
