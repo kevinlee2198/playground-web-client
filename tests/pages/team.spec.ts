@@ -118,9 +118,16 @@ test.describe("Team Page", () => {
     );
     await page.goto(TEAM);
     await expect(page.getByRole("link", { name: /Reds Blues/ })).toBeVisible();
-    await expect(page.locator("#main-content").getByRole("alert")).toHaveText(
-      "Something went wrong",
-    );
+    const alert = page.locator("#main-content").getByRole("alert");
+    await expect(alert).toHaveText("Something went wrong");
+    const shownAlert = await alert.elementHandle();
+
+    const earlier = page.getByRole("tab", { name: "Earlier games" });
+    await waitUntilLive(earlier);
+    await earlier.click();
+    await expect(page.getByText("No earlier games")).toBeVisible();
+    await expect(page).toHaveURL(/\?when=earlier$/);
+    expect(await shownAlert?.evaluate((element) => element.isConnected)).toBe(true);
 
     isBroken = false;
     const retry = page.getByRole("button", { name: "Try again" });

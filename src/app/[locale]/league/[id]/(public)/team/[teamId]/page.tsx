@@ -109,6 +109,8 @@ async function RecordPart({ leagueId, seasonId, teamId }: RecordPartProps) {
     { leagueId, seasonId },
     ({ league }) => league?.season?.standings,
   );
-  if (standings.kind !== "loaded") return <PageLoadError headingId={HEADING_ID} />;
+  if (standings.kind !== "loaded") {
+    return <PageLoadError headingId={HEADING_ID} changesWith={teamId} />;
+  }
   return <TeamRecord record={standings.data.find(({ team }) => team.id === teamId)} />;
 }
