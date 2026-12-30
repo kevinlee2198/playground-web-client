@@ -7,4 +7,6 @@ export const plannedGameFields = {
   startedAt: null,
   timeZone: "America/New_York",
   recording: null,
+  kind: null,
+  group: null,
 } satisfies Partial<GameDetailFragment>;

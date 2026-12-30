@@ -239,6 +239,7 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
             change={updateChange}
             gameId={game.id}
             isRecorded={game.recording !== null}
+            isOfLeagueOrGroup={game.kind !== null || game.group !== null}
             isStartFixed={game.recording !== null || game.startedAt !== null}
             currentLocalStart={game.localStart}
             metadata={game.metadata}

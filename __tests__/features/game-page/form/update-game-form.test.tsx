@@ -104,6 +104,7 @@ function form(overrides: Partial<FormProps> = {}) {
     <Form
       gameId="1"
       isRecorded={false}
+      isOfLeagueOrGroup={false}
       isStartFixed={false}
       currentLocalStart="2026-07-04T19:00"
       metadata={basketball}
@@ -525,6 +526,29 @@ describe("UpdateGameForm's place and court", () => {
     typePlace("The usual spot");
 
     expect(where()).not.toHaveAccessibleDescription();
+  });
+});
+
+describe("UpdateGameForm's choices of who can see the game", () => {
+  const shown = () =>
+    ["Public", "Protected", "Private"].filter((name) => screen.queryByRole("radio", { name }));
+
+  it.each([
+    ["all three for an ordinary game", {}, ["Public", "Protected", "Private"]],
+    ["no Protected for a game of a league or group", { isOfLeagueOrGroup: true }, ["Public", "Private"]],
+    ["no Protected for a game recorded after it was played", { isRecorded: true }, ["Public", "Private"]],
+  ])("offer %s", (_what, game, offered) => {
+    renderForm(game);
+
+    expect(shown()).toEqual(offered);
+  });
+
+  it("keep a Protected that the game already has, and send nothing about it", async () => {
+    renderForm({ isOfLeagueOrGroup: true, currentVisibility: GameVisibility.PROTECTED });
+    expect(screen.getByRole("radio", { name: "Protected" })).toBeChecked();
+    const localStart = await changeStartTime();
+
+    expect(await savedInput()).toEqual({ id: "1", localStart });
   });
 });
 

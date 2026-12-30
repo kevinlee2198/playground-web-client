@@ -56,14 +56,16 @@ vi.mock("@/features/game-page/manage-editors-dialog", () => ({
 vi.mock("@/features/game-page/form/update-game-form", () => ({
   UpdateGameForm: ({
     isStartFixed,
+    isOfLeagueOrGroup,
     currentLocalStart,
     change: [, send],
   }: Pick<
     Parameters<typeof UpdateGameForm>[0],
-    "isStartFixed" | "currentLocalStart" | "change"
+    "isStartFixed" | "isOfLeagueOrGroup" | "currentLocalStart" | "change"
   >) => (
     <div data-testid="update-form">
-      {isStartFixed ? "Start fixed" : "Start editable"} {currentLocalStart}
+      {isStartFixed ? "Start fixed" : "Start editable"} {currentLocalStart}{" "}
+      {isOfLeagueOrGroup ? "Of a league or group" : "Of nothing"}
       <button
         type="button"
         onClick={() => send((owner) => updateGame(owner, { id: "1" }), { input: vi.fn() })}
@@ -86,6 +88,7 @@ import type { UpdateGameForm } from "@/features/game-page/form/update-game-form"
 import type { Reported } from "@/features/report/report-form";
 import { toast } from "@/components/ui/toast";
 import {
+  GameKind,
   GameStatus,
   GameVisibility,
   SportType,
@@ -343,6 +346,18 @@ describe("GameDetailActions", () => {
     ],
   ])("keeps the start date %s", (_what, game, shown) => {
     render(<GameDetailActions isSignedIn game={makeGame({ ...game, canUpdate: true })} />);
+    openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+
+    expect(screen.getByTestId("update-form")).toHaveTextContent(shown);
+  });
+
+  it.each([
+    ["a league game", { kind: GameKind.REGULAR }, "Of a league or group"],
+    ["a group game", { group: { id: "7" } }, "Of a league or group"],
+    ["an ordinary game", {}, "Of nothing"],
+  ])("tells the form about %s", (_what, game, shown) => {
+    render(<GameDetailActions game={makeGame({ ...game, canUpdate: true })} />);
     openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
 

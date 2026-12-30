@@ -19,6 +19,10 @@ fragment GameDetail on Game {
   canJoin: can(action: JOIN)
   canLeave: can(action: LEAVE)
   visibility
+  kind
+  group {
+    id
+  }
   metadata {
     ...GameMetadata
   }
