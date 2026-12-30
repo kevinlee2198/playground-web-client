@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  categoriesOf,
   STAT_CATEGORIES,
   type StatCategoryKey,
   type StatsFragment,
@@ -8,6 +9,7 @@ import {
 } from "@/features/stats/categories";
 import type { NumberStatKey } from "@/features/stats/definition";
 import type { StatSort } from "@/features/stats/sort";
+import type { SportType } from "@/graphql/enums.generated";
 import {
   createContext,
   useCallback,
@@ -21,6 +23,7 @@ import {
   type GridPlayer,
   type GridRow,
   gridRows,
+  hasRecordedValue,
   orderRows,
   type StatsViewer,
 } from "./rows";
@@ -84,6 +87,24 @@ export function useRecordedCategories(
   return useDerived(categories, (store) =>
     categories.filter((category) => isRecorded(category, store.getServerRows(category))),
   );
+}
+
+function athletesWithNumbers<K extends StatCategoryKey>(store: StatsStore, category: K): string[] {
+  const { definition } = STAT_CATEGORIES[category];
+  return store
+    .getServerRows(category)
+    .flatMap((row) => (hasRecordedValue(definition, row) ? row.athlete.id : []));
+}
+
+export type HasNumbers = (athletes: readonly { id: string }[]) => boolean;
+
+export function useHasNumbers(sportType: SportType): HasNumbers {
+  const categories = categoriesOf(sportType);
+  const isUnknown = useFailedCategories(categories).length > 0;
+  const withNumbers = useDerived(categories, (store) =>
+    categories.flatMap((category) => athletesWithNumbers(store, category)),
+  );
+  return (athletes) => athletes.some(({ id }) => isUnknown || withNumbers.includes(id));
 }
 
 interface GridRowsOptions {

@@ -29,8 +29,10 @@ import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import { Person, personName } from "@/components/playground/person";
 import type { PersonFragment } from "@/components/playground/person.generated";
 import type { GameSideFragment } from "@/features/game/game-detail.generated";
+import { ownAthleteId } from "@/features/game/own-athlete";
 import { sideName } from "@/features/game/score/side-name";
-import { GameStatus, ParticipationType } from "@/graphql/enums.generated";
+import type { HasNumbers } from "@/features/stats/stats-grid/use-stats-store";
+import { ParticipationType } from "@/graphql/enums.generated";
 import { useChange } from "@/hooks/use-change";
 import { cn } from "@/lib/utils";
 import { ArrowRightLeft, ChevronRight, MoreHorizontal, Trash2, X } from "lucide-react";
@@ -48,10 +50,10 @@ interface TeamCardProps {
   team: GameSideFragment;
   otherTeams: GameSideFragment[];
   gameId: string;
-  gameStatus: GameStatus;
   currentUserId: string;
   canLeave: boolean;
   canManageParticipants: boolean;
+  hasNumbers: HasNumbers;
   sideIndex: number;
 }
 
@@ -59,10 +61,10 @@ export function TeamCard({
   team,
   otherTeams,
   gameId,
-  gameStatus,
   currentUserId,
   canLeave,
   canManageParticipants,
+  hasNumbers,
   sideIndex,
 }: TeamCardProps) {
   const { athletes, canJoin } = team;
@@ -79,15 +81,11 @@ export function TeamCard({
   const optionsButtonRef = useRef<HTMLButtonElement>(null);
   const [idToRemove, setIdToRemove] = useState<string | null>(null);
 
-  const isViewer = ({ person }: GameSideFragment["athletes"][number]) =>
-    person.user?.id === currentUserId;
-  const viewer = athletes.find(isViewer);
-  const viewerOnOtherTeam = otherTeams.flatMap(({ athletes }) => athletes).find(isViewer);
+  const viewerId = ownAthleteId([team], currentUserId);
+  const viewerIdOnOtherTeam = ownAthleteId(otherTeams, currentUserId);
   const athleteToRemove = athletes.find(({ id }) => id === idToRemove);
-  const gameHasStarted =
-    gameStatus === GameStatus.IN_PROGRESS || gameStatus === GameStatus.COMPLETE;
 
-  const showLeaveButton = viewer !== undefined && canLeave;
+  const showLeaveButton = viewerId !== null && canLeave;
 
   const borderColor = BORDER_COLORS[sideIndex % BORDER_COLORS.length];
   const teamName = sideName(team, ParticipationType.TEAM, t);
@@ -108,7 +106,7 @@ export function TeamCard({
   }
 
   function handleJoinTeam(): void {
-    if (viewerOnOtherTeam) handleMoveAthlete(viewerOnOtherTeam.id, team.id);
+    if (viewerIdOnOtherTeam) handleMoveAthlete(viewerIdOnOtherTeam, team.id);
     else join();
   }
 
@@ -122,7 +120,7 @@ export function TeamCard({
   }
 
   function handleLeaveTeam(): void {
-    if (viewer) handleRemoveAthlete(viewer.id);
+    if (viewerId) handleRemoveAthlete(viewerId);
   }
 
   function handleRemoveTeam(): void {
@@ -156,7 +154,7 @@ export function TeamCard({
                 variant="outline"
                 size="sm"
                 onClick={
-                  gameHasStarted
+                  viewerId && hasNumbers([{ id: viewerId }])
                     ? () => setShowLeaveDialog(true)
                     : handleLeaveTeam
                 }
@@ -212,7 +210,7 @@ export function TeamCard({
                 <AthleteRow
                   key={id}
                   person={person}
-                  isCurrentUser={id === viewer?.id}
+                  isCurrentUser={id === viewerId}
                   canManage={canManageParticipants}
                   distinctName={names[index]}
                   otherTeams={otherTeams}
@@ -251,7 +249,7 @@ export function TeamCard({
               {t("game.participants.leaveTeam")}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {t("game.participants.leaveTeamStatsWarning")}
+              {t("game.participants.leaveStatsWarning")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -283,9 +281,8 @@ export function TeamCard({
               {t("game.participants.removeTeam")}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {t("game.participants.removeTeamConfirm", {
-                teamName,
-              })}
+              {t("game.participants.removeTeamConfirm", { teamName })}
+              {hasNumbers(athletes) ? ` ${t("game.participants.removeTeamStatsWarning")}` : null}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -321,6 +318,11 @@ export function TeamCard({
                     userName: personName(athleteToRemove.person, t),
                   })
                 : ""}
+              {athleteToRemove && hasNumbers([athleteToRemove])
+                ? ` ${t("game.participants.removeStatsWarning", {
+                    name: personName(athleteToRemove.person, t),
+                  })}`
+                : null}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

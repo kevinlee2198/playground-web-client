@@ -74,6 +74,11 @@ import {
   type MockSide,
 } from "../../../tests/fixtures/mock-data/games";
 
+import type { GameStatsSnapshot } from "@/features/stats/categories";
+import { StatsStoreProvider } from "@/features/stats/stats-grid/use-stats-store";
+import { mockBaseballPitchingStatsRow } from "../../../tests/fixtures/mock-data/game-stats";
+import { storeOf } from "../../helpers/sortable-stats-grid";
+
 const me = mockUserRef("1", "Me");
 
 const bob = mockUserRef("2", "Bob");
@@ -89,16 +94,23 @@ const emptyTeam: MockSide = { ...teamOf(), canJoin: true };
 
 const teamWithNameless = teamOf(me, nameless);
 
+const numbersOf = (...athleteIds: string[]): GameStatsSnapshot => ({
+  BASEBALL_PITCHING: athleteIds.map((id) =>
+    mockBaseballPitchingStatsRow({ id: `row-${id}`, athlete: { id }, strikeouts: 3 }),
+  ),
+});
+
 function participants(
   answers: Partial<GameDetailFragment>,
   teams: MockSide[] = [],
-  gameStatus = "SCHEDULED",
+  stats: GameStatsSnapshot = {},
 ) {
   const game = {
     id: "1",
     sportType: "BASEBALL",
     metadata: { __typename: "BaseballGameMetadata" },
-    gameStatus,
+    gameStatus: "SCHEDULED",
+    recording: null,
     visibility: "PUBLIC",
     viewerInvitation: null,
     participationType: "TEAM",
@@ -106,7 +118,11 @@ function participants(
     ...nothingAllowed,
     ...answers,
   } as unknown as GameDetailFragment;
-  return <GameParticipants game={game} currentUserId="1" />;
+  return (
+    <StatsStoreProvider value={storeOf(stats)}>
+      <GameParticipants game={game} currentUserId="1" />
+    </StatsStoreProvider>
+  );
 }
 
 function renderParticipants(...args: Parameters<typeof participants>) {
@@ -332,6 +348,90 @@ describe("GameParticipants removing a member", () => {
   });
 });
 
+describe("GameParticipants question about numbers", () => {
+  const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+  const question = () => screen.getByRole("alertdialog");
+  const mayAll = { canLeave: true, canAddParticipants: true };
+  const removeTeam = () => {
+    press("Team options");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove Team" }));
+  };
+  const failed: GameStatsSnapshot = { BASEBALL_FIELDING: null };
+
+  it.each([
+    ["they have numbers", numbersOf("athlete-1")],
+    ["a category could not be read", failed],
+  ])("is asked before leaving when %s", (_when, stats) => {
+    renderParticipants(mayAll, [teamOf(me, bob)], stats);
+
+    press("Leave Team");
+
+    expect(question()).toHaveTextContent(
+      "The stats recorded for you in this game will be deleted.",
+    );
+    expect(removeAthletes).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["only somebody else has numbers", numbersOf("athlete-2")],
+    [
+      "all their numbers were cleared",
+      { BASEBALL_PITCHING: [mockBaseballPitchingStatsRow({ athlete: { id: "athlete-1" } })] },
+    ],
+  ])("is not asked before leaving when %s", async (_when, stats) => {
+    vi.mocked(removeAthletes).mockResolvedValue({ kind: "worked", data: {} } as never);
+    renderParticipants(mayAll, [teamOf(me, bob)], stats);
+
+    press("Leave Team");
+
+    await waitFor(() => expect(removeAthletes).toHaveBeenCalledOnce());
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it.each([
+    [numbersOf("athlete-2"), true],
+    [failed, true],
+    [numbersOf("athlete-1"), false],
+  ])("about somebody else names their numbers only when they have some: %#", (stats, isSaid) => {
+    renderParticipants(mayAll, [teamOf(me, bob)], stats);
+
+    press("Remove member Bob");
+
+    const text = question().textContent!;
+    expect(text).toContain("remove Bob from this team?");
+    expect(text.includes("The stats of Bob in this game will be deleted.")).toBe(isSaid);
+  });
+
+  it.each([
+    ["one of its members has some", teamOf(me, bob), numbersOf("athlete-2"), true],
+    ["a category could not be read", teamOf(me, bob), failed, true],
+    ["only another team has some", teamOf(me), numbersOf("athlete-2"), false],
+    ["nobody is on it", teamOf(), failed, false],
+  ])("about a whole team names their numbers when it should: %s", (_when, team, stats, isSaid) => {
+    renderParticipants(mayAll, [team], stats);
+
+    removeTeam();
+
+    const text = question().textContent!;
+    expect(text).toContain("remove Hawks?");
+    expect(text.includes("The stats of its members in this game will be deleted.")).toBe(isSaid);
+  });
+
+  it("is asked in singles too", () => {
+    renderParticipants(
+      { participationType: "INDIVIDUAL", canLeave: true },
+      [mockSingles(me, { id: "7" })],
+      numbersOf("athlete-1"),
+    );
+
+    press("Leave Game");
+
+    expect(question()).toHaveTextContent(
+      "The stats recorded for you in this game will be deleted.",
+    );
+  });
+});
+
 describe("GameParticipants moving a member", () => {
   const blues = mockTeam({ id: "8", name: "Blues", athletes: mockAthletes(me) });
   const greens = mockTeam({ id: "9", name: "Greens" });
@@ -476,7 +576,7 @@ describe("GameParticipants changes", () => {
   ] as const;
 
   function openQuestion({ team, ask, title }: Pick<(typeof questions)[number], "team" | "ask" | "title">) {
-    const { rerender } = renderParticipants(all, [team], "IN_PROGRESS");
+    const { rerender } = renderParticipants(all, [team], numbersOf("athlete-1"));
     const buttons = teamButtons();
     ask();
     const dialog = screen.getByRole("alertdialog", { name: title });
@@ -536,11 +636,11 @@ describe("GameParticipants changes", () => {
       const { rerender } = openQuestion(question);
       const [answers, team] = question.noLongerOffered;
 
-      rerender(participants(answers, [team], "IN_PROGRESS"));
+      rerender(participants(answers, [team], numbersOf("athlete-1")));
       await isGone(question.title);
       await waitFor(() => expect(document.activeElement).toHaveTextContent(/^Participants$/));
 
-      rerender(participants(all, [question.team], "IN_PROGRESS"));
+      rerender(participants(all, [question.team], numbersOf("athlete-1")));
       expect(screen.queryByRole("alertdialog")).toBeNull();
     },
   );
@@ -554,7 +654,7 @@ describe("GameParticipants changes", () => {
     ],
     ["Leave Team", myTeam, removeAthletes, { gameId: "1", athleteIds: ["athlete-1"] }],
   ] as const)(
-    "%s is sent at once before the game starts, and disables every button of the team",
+    "%s is sent at once without numbers, and disables every button of the team",
     async (name, team, action, input) => {
       const answer = Promise.withResolvers<never>();
       vi.mocked(action).mockReturnValue(answer.promise);
@@ -570,6 +670,23 @@ describe("GameParticipants changes", () => {
       expect(toast.add).not.toHaveBeenCalled();
     },
   );
+
+  it("says that a refused leave is no longer possible", async () => {
+    vi.mocked(removeAthletes).mockResolvedValue({
+      kind: "refused",
+      error: { __typename: "RefusedError", reference: "reference-1" },
+    });
+    renderParticipants(all, [myTeam]);
+
+    press("Leave Team");
+
+    await waitFor(() =>
+      expect(toast.add).toHaveBeenCalledExactlyOnceWith({
+        title: "That's no longer possible. This page now shows the latest.",
+        type: "error",
+      }),
+    );
+  });
 
   it("reads the page again when an organizer has joined another team meanwhile", async () => {
     vi.mocked(addAthlete).mockResolvedValue({

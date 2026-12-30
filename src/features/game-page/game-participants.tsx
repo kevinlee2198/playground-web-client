@@ -11,6 +11,7 @@ import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { TypographyH4 } from "@/components/ui/typography";
 import { ParticipationType } from "@/graphql/enums.generated";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
+import { useHasNumbers } from "@/features/stats/stats-grid/use-stats-store";
 import { useChange } from "@/hooks/use-change";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
@@ -33,6 +34,8 @@ export function GameParticipants({
   const [isAddingTeam] = addTeamChange;
   const [showAddTeamDialog, setShowAddTeamDialog] = useState(false);
   const addTeamButtonRef = useRef<HTMLButtonElement>(null);
+
+  const hasNumbers = useHasNumbers(game.sportType);
 
   const { sides } = game;
   const isTeamBased = game.participationType === ParticipationType.TEAM;
@@ -78,10 +81,10 @@ export function GameParticipants({
               team={side}
               otherTeams={sides.filter(({ id }) => id !== side.id)}
               gameId={game.id}
-              gameStatus={game.gameStatus}
               currentUserId={currentUserId}
               canLeave={game.canLeave}
               canManageParticipants={game.canAddParticipants}
+              hasNumbers={hasNumbers}
               sideIndex={index}
             />
           ))}
@@ -96,6 +99,8 @@ export function GameParticipants({
           canJoin={game.canJoin}
           canLeave={game.canLeave}
           canManageParticipants={game.canAddParticipants}
+          isLogged={game.recording !== null}
+          hasNumbers={hasNumbers}
         />
       )}
 
