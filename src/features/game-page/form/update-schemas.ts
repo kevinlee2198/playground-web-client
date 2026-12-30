@@ -1,4 +1,5 @@
 import {
+  GameKind,
   GameVisibility,
   PickleballScoringType,
   StatEntryMode,
@@ -98,6 +99,7 @@ export const updateGameSchema = z.strictObject({
   visibility: z.enum(GameVisibility).optional(),
   statEntryMode: z.enum(StatEntryMode).optional(),
   places: z.int().positive().nullish(),
+  kind: z.enum(GameKind).optional(),
 } satisfies Record<keyof UpdateGameInput, z.ZodType>);
 
 export type GameUpdate = z.infer<typeof updateGameSchema>;

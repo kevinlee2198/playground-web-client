@@ -27,6 +27,7 @@ interface UpdateGameFormProps {
   change: ReturnType<typeof useChange>;
   gameId: string;
   isRecorded: boolean;
+  isOfLeagueOrGroup: boolean;
   isStartFixed: boolean;
   currentLocalStart: string;
   metadata: GameMetadataFragment;
@@ -126,6 +127,7 @@ export function UpdateGameForm({
   change: [isPending, send],
   gameId,
   isRecorded,
+  isOfLeagueOrGroup,
   isStartFixed,
   currentLocalStart,
   metadata,
@@ -152,6 +154,11 @@ export function UpdateGameForm({
   );
 
   const rules = getRules(sportType);
+  const canBeProtected = !isRecorded && !isOfLeagueOrGroup;
+  const visibilityChoices = Object.values(GameVisibility).filter(
+    (choice) =>
+      choice !== GameVisibility.PROTECTED || canBeProtected || opened.visibility === choice,
+  );
 
   const formRef = useRef<HTMLFormElement>(null);
   const form = useForm({
@@ -216,6 +223,7 @@ export function UpdateGameForm({
       <form.Field name="visibility">
         {(field) => (
           <VisibilityRadioGroup
+            choices={visibilityChoices}
             value={field.state.value}
             onChange={field.handleChange}
             disabled={isPending}
