@@ -1,4 +1,4 @@
-# From the backend at 85b8cc41bb49aec5597c24838c2b41c717d5a201
+# From the backend at b7623c889b5e837693e049253fe463fd7c0116a5
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -1137,8 +1137,8 @@ A save is checked in this order. It is refused at the first check that fails, wi
    answered here, so nothing below can refuse it.
 4. This mode allows the save.
 5. The Game's League or Group is not archived.
-6. The Game's sport, its players and the values together. Every player plays on a side of the Game: nobody
-   who waits, can't come or is on no side yet.
+6. The Game's sport, its athletes and the values together. Every athlete named plays on a side of the Game:
+   nobody who waits, can't come or is on no side yet.
 A refused save leaves every value as it was.
 
 Game.can says beforehand whether the viewer may save: ENTER_STATS for anyone in the Game, ENTER_OWN_STATS for themself.
@@ -1639,7 +1639,7 @@ enum GameAction {
   ADD_PARTICIPANTS
   """Add a team to a team game. False when the game has no room for another team."""
   ADD_TEAM
-  """The statistics of every player."""
+  """The statistics of every athlete."""
   ENTER_STATS
   """The viewer's own statistics."""
   ENTER_OWN_STATS
@@ -5966,77 +5966,77 @@ type Mutation {
   """
   readChatRoom(input: ReadChatRoomInput!): ReadChatRoomResult!
   """
-  Save stats for one or more players in a basketball game.
+  Save stats for one or more athletes in a basketball game.
   StatEntryMode says who may save and when, and what is refused.
   """
   saveBasketballStats(
     input: SaveBasketballStatsInput!
   ): SaveBasketballStatsResult!
   """
-  Save offensive stats for one or more players in a football game.
+  Save offensive stats for one or more athletes in a football game.
   StatEntryMode says who may save and when, and what is refused.
   """
   saveFootballOffensiveStats(
     input: SaveFootballOffensiveStatsInput!
   ): SaveFootballOffensiveStatsResult!
   """
-  Save defensive stats for one or more players in a football game.
+  Save defensive stats for one or more athletes in a football game.
   StatEntryMode says who may save and when, and what is refused.
   """
   saveFootballDefensiveStats(
     input: SaveFootballDefensiveStatsInput!
   ): SaveFootballDefensiveStatsResult!
   """
-  Save special teams stats for one or more players in a football game.
+  Save special teams stats for one or more athletes in a football game.
   StatEntryMode says who may save and when, and what is refused.
   """
   saveFootballSpecialTeamsStats(
     input: SaveFootballSpecialTeamsStatsInput!
   ): SaveFootballSpecialTeamsStatsResult!
   """
-  Save stats for one or more players in a pickleball game.
+  Save stats for one or more athletes in a pickleball game.
   StatEntryMode says who may save and when, and what is refused.
   """
   savePickleballStats(
     input: SavePickleballStatsInput!
   ): SavePickleballStatsResult!
   """
-  Save stats for one or more players in a tennis match.
+  Save stats for one or more athletes in a tennis match.
   StatEntryMode says who may save and when, and what is refused.
   """
   saveTennisStats(
     input: SaveTennisStatsInput!
   ): SaveTennisStatsResult!
   """
-  Save batting stats for one or more players in a baseball game.
+  Save batting stats for one or more athletes in a baseball game.
   StatEntryMode says who may save and when, and what is refused.
   """
   saveBaseballBattingStats(
     input: SaveBaseballBattingStatsInput!
   ): SaveBaseballBattingStatsResult!
   """
-  Save pitching stats for one or more players in a baseball game.
+  Save pitching stats for one or more athletes in a baseball game.
   StatEntryMode says who may save and when, and what is refused.
   """
   saveBaseballPitchingStats(
     input: SaveBaseballPitchingStatsInput!
   ): SaveBaseballPitchingStatsResult!
   """
-  Save fielding stats for one or more players in a baseball game.
+  Save fielding stats for one or more athletes in a baseball game.
   StatEntryMode says who may save and when, and what is refused.
   """
   saveBaseballFieldingStats(
     input: SaveBaseballFieldingStatsInput!
   ): SaveBaseballFieldingStatsResult!
   """
-  Save stats for one or more players in a volleyball game.
+  Save stats for one or more athletes in a volleyball game.
   StatEntryMode says who may save and when, and what is refused.
   """
   saveVolleyballStats(
     input: SaveVolleyballStatsInput!
   ): SaveVolleyballStatsResult!
   """
-  Save stats for one or more players in a soccer game.
+  Save stats for one or more athletes in a soccer game.
   StatEntryMode says who may save and when, and what is refused.
   """
   saveSoccerStats(
@@ -6201,7 +6201,7 @@ interface AthleteStats implements Node {
 }
 
 """
-Filter for the statistics of any category by game and/or user.
+Filter for the statistics of any category by game and/or account.
 At least one of gameIds or userIds must be provided.
 """
 input StatsFilterInput {
