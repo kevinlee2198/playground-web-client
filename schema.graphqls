@@ -1,4 +1,4 @@
-# From the backend at 1532a04c12a62f4333060fceb2c3f2abe9be182e
+# From the backend at 45a7966a004a25935f6c14a9bfe368b883956964
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -6346,8 +6346,7 @@ type Subscription {
   parts.
   Do not replace a game with one of a lower Game.revision. Of two versions of the same statistics row, keep the higher.
   An athlete who is taken off the game takes their statistics along, and no GameStatsChangedEvent says so: when a
-  GameChangedEvent no longer lists an athlete, drop their rows. Every other change after the first event is sent as what
-  it changed.
+  GameChangedEvent no longer lists an athlete, drop their rows. No event after the first is left out.
   A subscriber that falls too far behind is ended with an error; subscribe again. Someone who may no longer see the game
   is ended with FORBIDDEN. Someone who loses a role in a league, a group or an organization is sent the game again, alone
   and with the same revision, if they may still see it.
@@ -6401,7 +6400,10 @@ At least one of gameIds or userIds must be provided.
 """
 input StatsFilterInput {
     gameIds: [ID!]
-    """Accounts. Games in which such a person's name is not shown to you are left out."""
+    """
+    Accounts. Somebody whose name is not shown to you is answered like an account without statistics, also together with
+    gameIds.
+    """
     userIds: [ID!]
     """Tokens (Game.shareToken) of LOGGED games to include for a viewer who is not in them. At most 20."""
     shareTokens: [String!]
