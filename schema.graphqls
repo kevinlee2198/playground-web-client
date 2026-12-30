@@ -1,42 +1,4 @@
-# From the backend at a7633bb157968aa3c87d6ca415e53e587d8672f2
-"""
-Something a person may do. can(action) says whether the viewer may do it right now: a hint for showing a button. It
-protects nothing; the check when the action runs does.
-"""
-enum Action {
-  UPDATE
-  DELETE
-  START
-  END
-  FINALIZE_RESULTS
-  UNFINALIZE_RESULTS
-  MANAGE_EDITORS
-  INVITE
-  """Add, move and remove other people, and remove teams. Stays true when the game is full."""
-  ADD_PARTICIPANTS
-  """Add a team to a team game. False when the game has no room for another team."""
-  ADD_TEAM
-  """The statistics of every player."""
-  ENTER_STATS
-  """The viewer's own statistics."""
-  ENTER_OWN_STATS
-  ADD_MEDIA
-  """Delete media that someone else added."""
-  MODERATE_MEDIA
-  """
-  Game: a singles game. GameSide: this team, with addAthlete, or with moveAthlete for a viewer who is on another team of
-  the game. False when it is full.
-  """
-  JOIN
-  LEAVE
-  SEND_MESSAGE
-  ADD_MEMBER
-  """Delete messages that someone else sent."""
-  MODERATE_MESSAGES
-  REMOVE
-  CHANGE_ROLE
-}
-
+# From the backend at f5ae1c2b6300833fde51729fb8dfc07a98c54f56
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -189,10 +151,14 @@ type ChatRoomMember implements HasUser & Node {
     user: User!
     role: ChatRoomRole!
     joinedDate: DateTime!
-    """
-    Whether the viewer may do this to the member right now. Only REMOVE and CHANGE_ROLE can be asked about a member.
-    """
-    can(action: Action!): Boolean!
+    """Whether the viewer may do this to the member right now."""
+    can(action: ChatMemberAction!): Boolean!
+}
+
+"""What a person may do about one member of a chat. True only in a group made in the chat."""
+enum ChatMemberAction {
+    REMOVE
+    CHANGE_ROLE
 }
 
 type ChatRoomMemberEdge implements Edge{
@@ -203,6 +169,17 @@ type ChatRoomMemberEdge implements Edge{
 type ChatRoomMemberConnection implements Connection {
     edges: [ChatRoomMemberEdge!]!
     pageInfo: PageInfo!
+}
+
+"""What a person may do in a chat."""
+enum ChatAction {
+    SEND_MESSAGE
+    """True only in a group made in the chat."""
+    ADD_MEMBER
+    """Delete messages that someone else sent. Never true in a direct chat."""
+    MODERATE_MESSAGES
+    """True only in a group made in the chat."""
+    LEAVE
 }
 
 interface ChatRoom implements Node {
@@ -220,11 +197,8 @@ interface ChatRoom implements Node {
     The newest message, whoever or whatever wrote it. Null in an empty room.
     """
     lastMessage: ChatMessage
-    """
-    Whether the viewer may do this in the chat right now. Only SEND_MESSAGE, ADD_MEMBER, MODERATE_MESSAGES and LEAVE
-    can be asked about a chat.
-    """
-    can(action: Action!): Boolean!
+    """Whether the viewer may do this in the chat right now."""
+    can(action: ChatAction!): Boolean!
     """
     Members of the room
     """
@@ -262,11 +236,8 @@ type DirectMessageChatRoom implements ChatRoom & Node {
     The newest message, whoever or whatever wrote it. Null in an empty room.
     """
     lastMessage: ChatMessage
-    """
-    Whether the viewer may do this in the chat right now. Only SEND_MESSAGE, ADD_MEMBER, MODERATE_MESSAGES and LEAVE
-    can be asked about a chat.
-    """
-    can(action: Action!): Boolean!
+    """Whether the viewer may do this in the chat right now."""
+    can(action: ChatAction!): Boolean!
     members(
         first: Int
         after: String
@@ -301,11 +272,8 @@ type GroupChatRoom implements ChatRoom & Node {
     The newest message, whoever or whatever wrote it. Null in an empty room.
     """
     lastMessage: ChatMessage
-    """
-    Whether the viewer may do this in the chat right now. Only SEND_MESSAGE, ADD_MEMBER, MODERATE_MESSAGES and LEAVE
-    can be asked about a chat.
-    """
-    can(action: Action!): Boolean!
+    """Whether the viewer may do this in the chat right now."""
+    can(action: ChatAction!): Boolean!
     members(
         first: Int
         after: String
@@ -671,13 +639,21 @@ type Member implements Node {
   several, none in a Group or an Organization or when the season is not one of this League.
   """
   teams(seasonId: ID!): [LeagueTeam!]!
+  """Whether the viewer may do this right now."""
+  can(action: MemberAction!): Boolean!
+}
+
+"""What a person may do about a Member. All are for administrators."""
+enum MemberAction {
+  """Change the name of a member without an account. False once the League or Group is archived."""
+  UPDATE
+  """Take this member out. False for the only administrator, except in a League of an Organization."""
+  REMOVE
   """
-  Whether the viewer may do this right now. All are for administrators. REMOVE: take this member out; false for the only
-  administrator. CHANGE_ROLE: give them another role; false for the only administrator, for a member without an account,
-  and in an Organization, where everybody is an administrator. UPDATE: change the name of a member without an account;
-  false once it is archived. Only these can be asked about a Member.
+  Give them another role. False for the only administrator, except in a League of an Organization. Also false for a
+  member without an account, and in an Organization, where everybody is an administrator.
   """
-  can(action: Action!): Boolean!
+  CHANGE_ROLE
 }
 
 """What a member may do in a League, a Group or an Organization."""
@@ -1380,11 +1356,17 @@ type GameSide {
   athletes: [GameAthlete!]!
   """Null until a score is entered."""
   score: SideScore
+  """Whether the viewer may do this to the side right now. False for a visitor."""
+  can(action: GameSideAction!): Boolean!
+}
+
+"""What a person may do about a GameSide."""
+enum GameSideAction {
   """
-  Whether the viewer may do this to the side right now. False for a visitor. Only JOIN can be asked about a side, and it
-  is always false in a singles game: ask the game.
+  Join this team, with addAthlete, or with moveAthlete for a viewer who is on another team of the game. False when it is
+  full, and always in a singles game: ask the game.
   """
-  can(action: Action!): Boolean!
+  JOIN
 }
 
 """One person's place in one game."""
@@ -1535,7 +1517,33 @@ type ViewerFollowingUsers {
 
 extend type Game {
   """Whether the viewer may do this to the game right now. False for a visitor."""
-  can(action: Action!): Boolean!
+  can(action: GameAction!): Boolean!
+}
+
+"""What a person may do about a Game."""
+enum GameAction {
+  UPDATE
+  DELETE
+  START
+  END
+  FINALIZE_RESULTS
+  UNFINALIZE_RESULTS
+  MANAGE_EDITORS
+  INVITE
+  """Add, move and remove other people, and remove teams. Stays true when the game is full."""
+  ADD_PARTICIPANTS
+  """Add a team to a team game. False when the game has no room for another team."""
+  ADD_TEAM
+  """The statistics of every player."""
+  ENTER_STATS
+  """The viewer's own statistics."""
+  ENTER_OWN_STATS
+  ADD_MEDIA
+  """Delete media that someone else added."""
+  MODERATE_MEDIA
+  """Join a singles game. False when it is full, and always in a team game: ask the side."""
+  JOIN
+  LEAVE
 }
 
 type GameEdge implements Edge {
@@ -2622,14 +2630,20 @@ type Group implements Community & Node {
   chatRoom: ChatRoom
   """Who is in this Group now: administrators first, then everybody by when they joined. Empty for who is not in it."""
   members(first: Int, after: String, filter: MemberFilterInput): MemberConnection!
-  """
-  Whether the viewer may do this right now. UPDATE: edit and archive this Group. ADD_MEMBER: add somebody without an
-  account. Both are for administrators, and false once it is archived. LEAVE: false for the only administrator. Only
-  these can be asked about a Group.
-  """
-  can(action: Action!): Boolean!
+  """Whether the viewer may do this right now."""
+  can(action: GroupAction!): Boolean!
   """The viewer's own membership. Null when the viewer is not a member."""
   viewerMember: Member
+}
+
+"""What a person may do about a Group."""
+enum GroupAction {
+  """Edit and archive this Group, for its administrators. False once it is archived."""
+  UPDATE
+  """Add somebody without an account, for its administrators. False once it is archived."""
+  ADD_MEMBER
+  """False for who is not a member, and for the only administrator."""
+  LEAVE
 }
 
 type GroupEdge implements Edge {
@@ -4257,13 +4271,8 @@ type League implements Community & Node {
   administrators of its Organization; empty for everyone else.
   """
   members(first: Int, after: String, filter: MemberFilterInput): MemberConnection!
-  """
-  Whether the viewer may do this right now. UPDATE: edit and archive this League, for its admins and the admins of
-  its Organization. False once it is archived. ADD_MEMBER: add somebody without an account, for the same people. False
-  once it is archived. LEAVE: false for who is not a member, and for the only administrator of a League that belongs to
-  no Organization. Only these can be asked about a League.
-  """
-  can(action: Action!): Boolean!
+  """Whether the viewer may do this right now."""
+  can(action: LeagueAction!): Boolean!
   """
   What archiveLeague would do if it ran now. Null unless the viewer may archive this League
   (a league admin or an admin of its Organization) and it is not archived. Advisory and read
@@ -4276,6 +4285,18 @@ type League implements Community & Node {
   Organization is not a member because of that.
   """
   viewerMember: Member
+}
+
+"""What a person may do about a League."""
+enum LeagueAction {
+  """Edit and archive this League, for its admins and the admins of its Organization. False once it is archived."""
+  UPDATE
+  """
+  Add somebody without an account, for its admins and the admins of its Organization. False once it is archived.
+  """
+  ADD_MEMBER
+  """False for who is not a member, and for the only administrator of a League that belongs to no Organization."""
+  LEAVE
 }
 
 """
@@ -4677,14 +4698,18 @@ type Organization implements Community & Node {
   leagues(first: Int, after: String, last: Int, before: String): LeagueConnection!
   """Its administrators, by when they joined. Empty for everyone else."""
   members(first: Int, after: String, filter: MemberFilterInput): MemberConnection!
-  """
-  Whether the viewer may do this right now. UPDATE: edit and archive this Organization. False once it is archived.
-  LEAVE: false for who is not in it and for the only administrator. ADD_MEMBER: always false, because everybody in it is
-  an administrator and has an account. Only these can be asked about an Organization.
-  """
-  can(action: Action!): Boolean!
+  """Whether the viewer may do this right now."""
+  can(action: OrganizationAction!): Boolean!
   """The viewer's own membership. Null when the viewer is not in it or not signed in."""
   viewerMember: Member
+}
+
+"""What a person may do about an Organization."""
+enum OrganizationAction {
+  """Edit and archive this Organization. False once it is archived."""
+  UPDATE
+  """False for who is not in it and for the only administrator."""
+  LEAVE
 }
 
 type OrganizationEdge implements Edge {
@@ -5076,12 +5101,17 @@ type Season implements Node {
   Bounded by the number of LeagueTeams in the season, so not paginated.
   """
   standings: [StandingRow!]!
+  """Whether the viewer may do this right now."""
+  can(action: SeasonAction!): Boolean!
+}
+
+"""What a person may do about a Season."""
+enum SeasonAction {
   """
-  Whether the viewer may do this right now. DELETE: delete this Season with its Games, for the admins of its League and
-  of that League's Organization. False once one of its Games was started, forfeited or got a score or a result, and once
-  the League is archived. Only this can be asked about a Season.
+  Delete this Season with its Games, for the admins of its League and of that League's Organization. False once one of
+  its Games was started, forfeited or got a score or a result, and once the League is archived.
   """
-  can(action: Action!): Boolean!
+  DELETE
 }
 
 type StandingRow {
@@ -5910,7 +5940,8 @@ type Mutation {
   """
   deleteGame(input: DeleteGameInput!): DeleteGameResult!
   """
-  Add a team to a team game. Only the Game's owner, an editor, or an admin of its League or Group may (Action.ADD_TEAM).
+  Add a team to a team game. Only the Game's owner, an editor, or an admin of its League or Group may
+  (GameAction.ADD_TEAM).
   Each account added by someone else to a game whose result was entered after it was played is told with an
   AddedToGameNotification the first time it is added to that game.
   Refused when the Game is gone, cancelled, forfeited, a singles game or has no room for another team, the caller may
@@ -5922,7 +5953,8 @@ type Mutation {
   """
   Add one athlete to a game, an account or a guest. In a singles game the athlete gets a side of their own.
   A caller who is not the Game's owner, an editor, or an admin of its League or Group may add only themselves, where the
-  Game lets them join (Action.JOIN; for everybody else, guests included, Action.ADD_PARTICIPANTS).
+  Game lets them join (GameAction.JOIN, or GameSideAction.JOIN on a team; for everybody else, guests included,
+  GameAction.ADD_PARTICIPANTS).
   Everybody on a team counts toward its size, guests included.
   Each account added by someone else to a game whose result was entered after it was played is told with an
   AddedToGameNotification the first time it is added to that game.
@@ -5939,7 +5971,7 @@ type Mutation {
   Put an athlete of a team game on another team of that game. They keep their place, so GameAthlete.id and their stats
   stay, and nobody counts as having left or been added.
   A caller who is not the Game's owner, an editor, or an admin of its League or Group may move only themselves, where the
-  team lets them join (Action.JOIN on the GameSide; for everybody else, guests included, Action.ADD_PARTICIPANTS).
+  team lets them join (GameSideAction.JOIN; for everybody else, guests included, GameAction.ADD_PARTICIPANTS).
   Only a caller who may move just themselves needs room on the team: with the other right a full team takes one more, so
   that two partners can be exchanged.
   Refused when the athlete or the team is gone, they are not of one Game, the Game is a singles game, cancelled or
@@ -5950,7 +5982,7 @@ type Mutation {
   """
   Take athletes off a game, all of them or none. In a singles game the side and its score go with the athlete.
   A caller who is not the Game's owner, an editor, or an admin of its League or Group may take off only themselves
-  (Action.LEAVE; for everybody else Action.ADD_PARTICIPANTS).
+  (GameAction.LEAVE; for everybody else GameAction.ADD_PARTICIPANTS).
   On a game whose result was entered after it was played, an account taken off it loses its stats for that game; one that
   takes itself off cannot be added back by others, and in singles its side and score stay.
   Refused when the Game is gone, the caller may not take off one of the athletes, or the Game's League or Group is
@@ -5960,7 +5992,7 @@ type Mutation {
   removeAthletes(input: RemoveAthletesInput!): RemoveAthletesResult!
   """
   Remove a side of any game with its athletes and its score: a team, a singles side, or one that nobody is on.
-  Only the Game's owner, an editor, or an admin of its League or Group may (Action.ADD_PARTICIPANTS).
+  Only the Game's owner, an editor, or an admin of its League or Group may (GameAction.ADD_PARTICIPANTS).
   On a game whose result was entered after it was played, the accounts on the side lose their stats for that game.
   Refused when the side is gone, the caller may not remove it, the Game is forfeited, or its League or Group is archived.
   """
@@ -7773,12 +7805,8 @@ type User implements Node {
     considered.
     """
     profileVisible: Boolean!
-    """
-    Whether you may do this right now. UPDATE: change this profile, true only for your own. SEND_MESSAGE: start a chat
-    with this user or write in the one you have, never true for yourself. False when you are not signed in. Only these
-    two can be asked about a user.
-    """
-    can(action: Action!): Boolean!
+    """Whether you may do this right now. False when you are not signed in."""
+    can(action: UserAction!): Boolean!
     """
     Whether you may see this user's game list: their profile is visible to you (public, or private and you follow them)
     and their Show game history setting is on. Always true for yourself. When false, games filtered by this user's id
@@ -7851,6 +7879,14 @@ type User implements Node {
     Null when the profile is private and viewer is not a follower. Always visible to yourself.
     """
     following(first: Int, after: String, last: Int, before: String): FollowConnection
+}
+
+"""What a person may do about a User."""
+enum UserAction {
+    """Change this profile. True only for your own."""
+    UPDATE
+    """Start a chat with this user or write in the one you have. Never true for yourself."""
+    SEND_MESSAGE
 }
 
 """

@@ -12,6 +12,7 @@ import {
   print,
   validate,
   type GraphQLCompositeType,
+  type GraphQLEnumType,
   type GraphQLOutputType,
   type SelectionSetNode,
 } from "graphql";
@@ -38,6 +39,11 @@ function aliasOf(action: string): string {
 
 function isList(type: GraphQLOutputType): boolean {
   return isListType(isNonNullType(type) ? type.ofType : type);
+}
+
+function actionsAbout(typeName: string): GraphQLEnumType {
+  const type = assertCompositeType(schema.getType(typeName));
+  return assertEnumType(getNamedType(schema.getField(type, "can")!.args[0].type));
 }
 
 const subscriptions = schema.getSubscriptionType()!.getFields();
@@ -127,12 +133,16 @@ describe("generated documents", () => {
     expect(misnamed).toEqual([]);
   });
 
-  it("ask for every action the schema has", () => {
-    const actions = assertEnumType(schema.getType("Action")).getValues();
-    const asked = new Set(questions.map(({ action }) => action));
+  it("ask for every action of each enum they ask an action of", () => {
+    const asked = new Set(
+      questions.map(({ about, action }) => `${actionsAbout(about).name}.${action}`),
+    );
+    const enums = new Set(questions.map(({ about }) => actionsAbout(about)));
 
-    const unasked = actions.filter(({ name }) => !asked.has(name));
-    expect(unasked.map(({ name }) => name)).toEqual([]);
+    const actions = [...enums].flatMap((actionsOfOne) =>
+      actionsOfOne.getValues().map(({ name }) => `${actionsOfOne.name}.${name}`),
+    );
+    expect(actions.filter((action) => !asked.has(action))).toEqual([]);
   });
 
   it("do not ask can(action: …) about a chat or its members in the list of chats or in an event", () => {

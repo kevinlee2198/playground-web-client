@@ -132,7 +132,7 @@ An admin of the game's league or group may also update, start and end it, and sa
 | Field                  | Type                   | Description                                                                                                                                                     |
 | ---------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Game.can(action)`     | `Boolean!`             | Whether the viewer may do this to the game right now. `false` for a visitor.                                                                                    |
-| `GameSide.can(action)` | `Boolean!`             | Whether the viewer may do this to the side right now. Only `JOIN` can be asked about a side, and it is always `false` in a singles game. `false` for a visitor. |
+| `GameSide.can(action)` | `Boolean!`             | Whether the viewer may do this to the side right now. Takes `GameSideAction`; its `JOIN` is always `false` in a singles game. `false` for a visitor.            |
 | `Game.members(...)`    | `GameMemberConnection` | Paginated list of management members (owner + editors). Use for the editor management screen. Each `GameMember` has `user: User!` and `role: GameRole!`.        |
 
 **Frontend button visibility logic:** the app shows a button when the server answers `can(action: …)` with `true` for it. Nothing is worked out from a role.
