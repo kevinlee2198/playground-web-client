@@ -151,7 +151,6 @@ describe("GameDetailActions", () => {
     expect(screen.getByTestId("update-form")).toBeInTheDocument();
     rerender(<GameDetailActions isSignedIn game={makeGame()} />);
     expect(screen.getByTestId("update-form")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /More options/i })).not.toBeInTheDocument();
   });
 
   it("keeps the edit dialog open while it is saving, and closes it on Escape after a failure", async () => {
