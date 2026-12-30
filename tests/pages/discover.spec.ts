@@ -254,6 +254,7 @@ test.describe("Discover Feed", () => {
       await expect(authenticatedPage.getByRole("tab")).toHaveText([
         "Discover",
         "Browse",
+        "Groups & leagues",
         "All Games",
         "My Games",
       ]);
