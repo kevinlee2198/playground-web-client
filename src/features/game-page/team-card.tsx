@@ -8,7 +8,6 @@ import {
   removeAthletes,
   removeSide,
 } from "@/features/game-page/participant-actions";
-import { useJoin } from "@/features/game-page/use-join";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -47,6 +46,8 @@ import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { AthleteRow } from "./athlete-row";
 import { AthleteRows } from "./athlete-rows";
+import { focusParticipantsTitle, participantsTitle } from "./participants-title";
+import { useAddAthlete } from "./use-add-athlete";
 
 const BORDER_COLORS = [
   "border-l-primary",
@@ -80,11 +81,7 @@ export function TeamCard({
   const router = useRouter();
   const change = useChange();
   const [isPending, send] = change;
-  const join = useJoin(send, {
-    gameId,
-    sideId: team.id,
-    athlete: { userId: currentUserId },
-  });
+  const addAthlete = useAddAthlete(send);
   const [showRemoveTeamDialog, setShowRemoveTeamDialog] = useState(false);
   const [showLeaveDialog, setShowLeaveDialog] = useState(false);
   const leaveButtonRef = useRef<HTMLButtonElement>(null);
@@ -99,19 +96,14 @@ export function TeamCard({
   const teamName = sideName(team, ParticipationType.TEAM, t);
   const areAnswersKnown = isComing && team.answers.notAnswered !== null;
   const cannot = (isComing && team.cannot) || [];
-  const joinLabel = t(canAnswer ? "game.answers.joinThisTeam" : "game.participants.joinTeam");
 
   if (showLeaveDialog && !showLeaveButton) setShowLeaveDialog(false);
   if (showRemoveTeamDialog && !canManageParticipants) setShowRemoveTeamDialog(false);
 
-  function focusParticipants(): void {
-    document.getElementById("participants-title")?.focus({ preventScroll: true });
-  }
-
   function handleAnswerOnThisTeam(): void {
     send((owner) => answerGame(owner, { gameId, answer: GameAnswer.IN, sideId: team.id }), {
       worked: () => {
-        focusParticipants();
+        focusParticipantsTitle();
         router.refresh();
       },
     });
@@ -123,10 +115,10 @@ export function TeamCard({
     } else if (viewerOnOtherTeam) {
       send(
         (owner) => moveAthlete(owner, { athleteId: viewerOnOtherTeam.id, sideId: team.id }),
-        { worked: focusParticipants },
+        { worked: focusParticipantsTitle },
       );
     } else {
-      join();
+      addAthlete({ gameId, sideId: team.id, athlete: { userId: currentUserId } });
     }
   }
 
@@ -146,6 +138,13 @@ export function TeamCard({
       worked: () => setShowRemoveTeamDialog(false),
     });
   }
+
+  const joinButton =
+    canAnswer || canJoin ? (
+      <Button variant="outline" size="sm" onClick={handleJoinTeam} disabled={isPending}>
+        {t(canAnswer ? "game.answers.joinThisTeam" : "game.participants.joinTeam")}
+      </Button>
+    ) : null;
 
   return (
     <>
@@ -181,16 +180,7 @@ export function TeamCard({
                 {t("game.participants.leaveTeam")}
               </Button>
             )}
-            {(canAnswer || canJoin) && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleJoinTeam}
-                disabled={isPending}
-              >
-                {joinLabel}
-              </Button>
-            )}
+            {joinButton}
             {canManageParticipants && (
               <DropdownMenu>
                 <DropdownMenuTrigger
@@ -255,16 +245,7 @@ export function TeamCard({
               <TypographyMuted className="text-center">
                 {t("game.participants.noMembersYet")}
               </TypographyMuted>
-              {(canAnswer || canJoin) && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleJoinTeam}
-                  disabled={isPending}
-                >
-                  {joinLabel}
-                </Button>
-              )}
+              {joinButton}
             </div>
           )}
 
@@ -291,7 +272,7 @@ export function TeamCard({
         confirmLabel={t(isPending ? "common.pending.leaving" : "game.participants.leaveTeam")}
         onConfirm={handleLeaveTeam}
         isSending={isPending}
-        finalFocus={() => leaveButtonRef.current ?? document.getElementById("participants-title")}
+        finalFocus={() => leaveButtonRef.current ?? participantsTitle()}
       />
 
       <AlertDialog
@@ -299,7 +280,7 @@ export function TeamCard({
         onOpenChange={isPending ? undefined : setShowRemoveTeamDialog}
       >
         <AlertDialogContent
-          finalFocus={() => optionsButtonRef.current ?? document.getElementById("participants-title")}
+          finalFocus={() => optionsButtonRef.current ?? participantsTitle()}
         >
           <AlertDialogHeader>
             <AlertDialogTitle>

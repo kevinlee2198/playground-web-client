@@ -2,7 +2,7 @@
 
 import { distinctNames } from "@/features/game/distinct-names";
 import { removeAthletes, removeSide } from "@/features/game-page/participant-actions";
-import { useJoin } from "@/features/game-page/use-join";
+import { useAddAthlete } from "@/features/game-page/use-add-athlete";
 import { ownAthlete } from "@/features/game/own-athlete";
 import { sideName } from "@/features/game/score/side-name";
 import type { HasNumbers } from "@/features/stats/stats-grid/use-stats-store";
@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { UserPlus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
+import { participantsTitle } from "./participants-title";
 
 const NOBODY = { name: null, user: null };
 
@@ -42,7 +43,7 @@ export function SinglesList({
 }: SinglesListProps) {
   const t = useTranslations();
   const [isPending, send] = useChange();
-  const handleJoinGame = useJoin(send, { gameId, athlete: { userId: currentUserId } });
+  const addAthlete = useAddAthlete(send);
 
   const [isAskingToLeave, setIsAskingToLeave] = useState(false);
   const [idToRemove, setIdToRemove] = useState<string | null>(null);
@@ -62,6 +63,10 @@ export function SinglesList({
   if (idToRemove && !(canManageParticipants && sideToRemove)) setIdToRemove(null);
 
   const losesScoreOnLeaving = !isLogged && viewerSide?.score != null;
+
+  function handleJoinGame(): void {
+    addAthlete({ gameId, athlete: { userId: currentUserId } });
+  }
 
   function handleLeaveGame(): void {
     if (!viewer) return;
@@ -171,7 +176,7 @@ export function SinglesList({
         confirmLabel={t(isPending ? "common.pending.leaving" : "game.participants.leaveGame")}
         onConfirm={handleLeaveGame}
         isSending={isPending}
-        finalFocus={() => leaveButtonRef.current ?? document.getElementById("participants-title")}
+        finalFocus={() => leaveButtonRef.current ?? participantsTitle()}
       />
       <ChangeQuestion
         open={sideToRemove !== undefined}
@@ -193,7 +198,7 @@ export function SinglesList({
           if (sideToRemove) handleRemoveSide(sideToRemove.id);
         }}
         isSending={isPending}
-        finalFocus={() => document.getElementById("participants-title")}
+        finalFocus={() => participantsTitle()}
       />
     </div>
   );

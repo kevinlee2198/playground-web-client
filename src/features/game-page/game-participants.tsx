@@ -18,6 +18,7 @@ import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { AnswerLists } from "./answer-lists";
 import { AddTeamForm } from "./add-team-form";
+import { PARTICIPANTS_TITLE_ID, participantsTitle } from "./participants-title";
 import { SinglesList } from "./singles-list";
 import { TeamCard } from "./team-card";
 
@@ -47,7 +48,7 @@ export function GameParticipants({
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
-        <div id="participants-title" tabIndex={-1}>
+        <div id={PARTICIPANTS_TITLE_ID} tabIndex={-1}>
           <TypographyH4 as="h2">{t("game.participants.title")}</TypographyH4>
         </div>
         {game.canAddTeam && (
@@ -120,9 +121,7 @@ export function GameParticipants({
         disablePointerDismissal
       >
         <DialogContent
-          finalFocus={() =>
-            addTeamButtonRef.current ?? document.getElementById("participants-title")
-          }
+          finalFocus={() => addTeamButtonRef.current ?? participantsTitle()}
         >
           <DialogHeader>
             <DialogTitle>{t("game.participants.addTeam")}</DialogTitle>

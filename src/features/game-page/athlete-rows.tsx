@@ -21,11 +21,7 @@ import {
 import { distinctNames } from "@/features/game/distinct-names";
 import type { GameAthleteFragment, GameSideFragment } from "@/features/game/game-detail.generated";
 import { sideName } from "@/features/game/score/side-name";
-import {
-  addAthlete,
-  moveAthlete,
-  removeAthletes,
-} from "@/features/game-page/participant-actions";
+import { moveAthlete, removeAthletes } from "@/features/game-page/participant-actions";
 import type { HasNumbers } from "@/features/stats/stats-grid/use-stats-store";
 import { ParticipationType } from "@/graphql/enums.generated";
 import type { useChange } from "@/hooks/use-change";
@@ -33,32 +29,31 @@ import { ArrowRightLeft, MoreHorizontal, UserCheck, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { AthleteRow } from "./athlete-row";
-import { useInputRefusal } from "./use-input-refusal";
-import { useRequestIds } from "./use-request-ids";
+import { focusParticipantsTitle, participantsTitle } from "./participants-title";
+import { useAddAthlete } from "./use-add-athlete";
 
 export interface AthleteOptions {
   teamsToMoveTo?: GameSideFragment[];
   canPutIn?: boolean;
-  canTakeOff: boolean;
+  canTakeOff?: boolean;
 }
 
-type RowAthlete = Pick<GameAthleteFragment, "id" | "person">;
-
-interface AthleteRowsProps<TAthlete extends RowAthlete> {
-  athletes: TAthlete[];
-  optionsOf: (athlete: TAthlete) => AthleteOptions;
-  isSilent?: (athlete: TAthlete) => boolean;
-  isOrdered?: boolean;
+export interface AthleteRowsContext {
   gameId: string;
-  sideId?: string;
   isComing: boolean;
   currentUserId: string;
   hasNumbers: HasNumbers;
   change: ReturnType<typeof useChange>;
 }
 
-function focusParticipants() {
-  document.getElementById("participants-title")?.focus({ preventScroll: true });
+type RowAthlete = Pick<GameAthleteFragment, "id" | "person">;
+
+interface AthleteRowsProps<TAthlete extends RowAthlete> extends AthleteRowsContext {
+  athletes: TAthlete[];
+  optionsOf: (athlete: TAthlete) => AthleteOptions;
+  isSilent?: (athlete: TAthlete) => boolean;
+  isOrdered?: boolean;
+  sideId?: string;
 }
 
 export function AthleteRows<TAthlete extends RowAthlete>({
@@ -74,8 +69,7 @@ export function AthleteRows<TAthlete extends RowAthlete>({
   change: [isPending, send],
 }: AthleteRowsProps<TAthlete>) {
   const t = useTranslations();
-  const showInputRefusal = useInputRefusal();
-  const { requestIdFor, forget } = useRequestIds();
+  const addAthlete = useAddAthlete(send);
   const [idToTakeOff, setIdToTakeOff] = useState<string | null>(null);
 
   const List = isOrdered ? "ol" : "ul";
@@ -83,6 +77,7 @@ export function AthleteRows<TAthlete extends RowAthlete>({
     athletes.map(({ person }) => personName(person, t)),
     t,
   );
+
   function rowOptions(athlete: TAthlete): AthleteOptions {
     const options = optionsOf(athlete);
     const answersForThemselves = isComing && athlete.person.user?.id === currentUserId;
@@ -98,20 +93,12 @@ export function AthleteRows<TAthlete extends RowAthlete>({
 
   function handleMove(athleteId: string, newSideId: string): void {
     send((owner) => moveAthlete(owner, { athleteId, sideId: newSideId }), {
-      worked: focusParticipants,
+      worked: focusParticipantsTitle,
     });
   }
 
   function handlePutIn(userId: string): void {
-    const athlete = { userId };
-    const requestId = requestIdFor(athlete);
-    send((owner) => addAthlete(owner, { requestId, gameId, sideId, athlete }), {
-      worked: () => {
-        forget(athlete);
-        focusParticipants();
-      },
-      input: showInputRefusal,
-    });
+    addAthlete({ gameId, sideId, athlete: { userId } }, focusParticipantsTitle);
   }
 
   function handleTakeOff(athleteId: string): void {
@@ -162,7 +149,7 @@ export function AthleteRows<TAthlete extends RowAthlete>({
         open={athleteToTakeOff !== undefined}
         onOpenChange={isPending ? undefined : () => setIdToTakeOff(null)}
       >
-        <AlertDialogContent finalFocus={() => document.getElementById("participants-title")}>
+        <AlertDialogContent finalFocus={participantsTitle}>
           <AlertDialogHeader>
             <AlertDialogTitle>
               {t(isComing ? "game.answers.takeOff" : "game.participants.removeMember")}
@@ -207,7 +194,7 @@ interface AthleteMenuProps {
 
 function AthleteMenu({
   name,
-  options: { teamsToMoveTo = [], canPutIn = false, canTakeOff },
+  options: { teamsToMoveTo = [], canPutIn = false, canTakeOff = false },
   isOnATeam,
   isComing,
   isPending,
