@@ -1,4 +1,4 @@
-# From the backend at 9bd41ce87bc863b0b6f270929a89b9ffd9b2c688
+# From the backend at a7633bb157968aa3c87d6ca415e53e587d8672f2
 """
 Something a person may do. can(action) says whether the viewer may do it right now: a hint for showing a button. It
 protects nothing; the check when the action runs does.
@@ -658,19 +658,24 @@ interface Community implements Node {
 """Somebody who is in a League, a Group or an Organization."""
 type Member implements Node {
   id: ID!
-  """Who it is. In a block, name and user are null."""
+  """Who it is. In a block, name and user are null. Who was added by name has no account: user is null."""
   person: Person!
   role: MemberRole!
   joinedAt: DateTime!
+  """
+  Only for a member without an account: in how many games of this League or Group they are. Null for a member with one.
+  """
+  gameCount: Int
   """
   The teams of this season that the member plays for, the one joined first at the top. Several when they play for
   several, none in a Group or an Organization or when the season is not one of this League.
   """
   teams(seasonId: ID!): [LeagueTeam!]!
   """
-  Whether the viewer may do this right now. REMOVE: take this member out. CHANGE_ROLE: give them another role, not in an
-  Organization, where everybody is an administrator. Both are for administrators, and false for the only administrator.
-  Only these can be asked about a Member.
+  Whether the viewer may do this right now. All are for administrators. REMOVE: take this member out; false for the only
+  administrator. CHANGE_ROLE: give them another role; false for the only administrator, for a member without an account,
+  and in an Organization, where everybody is an administrator. UPDATE: change the name of a member without an account;
+  false once it is archived. Only these can be asked about a Member.
   """
   can(action: Action!): Boolean!
 }
@@ -712,6 +717,14 @@ input CommunityRefInput @oneOf {
   organizationId: ID
 }
 
+type AddMemberResponse {
+  member: Member!
+}
+
+type RenameMemberResponse {
+  member: Member!
+}
+
 type ChangeMemberRoleResponse {
   member: Member!
 }
@@ -726,6 +739,10 @@ type LeaveCommunityResponse {
   communityId: ID!
 }
 
+union AddMemberResult = AddMemberResponse | InputError | RefusedError
+
+union RenameMemberResult = RenameMemberResponse | InputError | RefusedError
+
 union ChangeMemberRoleResult = ChangeMemberRoleResponse | RefusedError
 
 union RemoveMemberResult = RemoveMemberResponse | RefusedError
@@ -734,19 +751,37 @@ union LeaveCommunityResult = LeaveCommunityResponse | RefusedError
 
 extend type Mutation {
   """
-  Give a member another role. Administrators only. SCOREKEEPER is for a League, and nobody in an Organization can become
-  anything else than ADMIN. The only administrator is refused another role, except in a League of an Organization, which
-  its administrators run too. The role the member already has changes nothing.
+  Add somebody who has no account to a League or a Group, by name. Administrators only. They are a MEMBER like any
+  other: in the list, and in a League on a team. Refused for an Organization and once it is archived.
+  """
+  addMember(
+    in: CommunityRefInput!
+    name: String!
+    """Made by the app when the form opens. Sending it again returns the Member who was added the first time."""
+    requestId: ID!
+  ): AddMemberResult!
+  """
+  Change the name of a member without an account. Administrators only. Refused for a member with an account, whose name
+  is their own, and once it is archived. The name they already have changes nothing.
+  """
+  renameMember(memberId: ID!, name: String!): RenameMemberResult!
+  """
+  Give a member another role. Administrators only. Refused for a member without an account. SCOREKEEPER is for a League,
+  and nobody in an Organization can become anything else than ADMIN. The only administrator is refused another role,
+  except in a League of an Organization, which its administrators run too. The role the member already has changes
+  nothing.
   """
   changeMemberRole(memberId: ID!, role: MemberRole!): ChangeMemberRoleResult!
   """
-  Take a member out. Administrators only. They are told, and can be invited again. In a League they are no longer the
-  captain of a team. The only administrator is refused, except in a League of an Organization.
+  Take a member out. Administrators only. With an account they are told, and can be invited again. In a League they are
+  then on no team of any season, and no longer the captain of one; games they are in keep them. The only
+  administrator is refused, except in a League of an Organization.
   """
   removeMember(memberId: ID!): RemoveMemberResult!
   """
-  Leave. In a League the viewer is then no longer the captain of a team. The only administrator is refused, except in a
-  League of an Organization. Also possible once it is archived.
+  Leave. In a League the viewer is then on no team of any season, and no longer the captain of one; games they are in
+  keep them. The only administrator is refused, except in a League of an Organization. Also
+  possible once it is archived.
   """
   leaveCommunity(in: CommunityRefInput!): LeaveCommunityResult!
 }
@@ -2553,8 +2588,8 @@ enum GroupStatus {
 }
 
 """
-A casual pickup group. Tracks its own membership, player pool, recurring
-game series, and a dedicated chat room. Member-only: the group read check
+A casual pickup group. Tracks its own membership, recurring game series, and a
+dedicated chat room. Member-only: the group read check
 passes only for active members, and every field that returns a Group (or
 a `Community` that is one) either runs that check, returning null when it
 fails, or hangs off a parent that already passed it.
@@ -2587,36 +2622,14 @@ type Group implements Community & Node {
   chatRoom: ChatRoom
   """Who is in this Group now: administrators first, then everybody by when they joined. Empty for who is not in it."""
   members(first: Int, after: String, filter: MemberFilterInput): MemberConnection!
-  """GroupPlayer roster (placeholder + real-user). Filter by `status`."""
-  players(
-    status: PlayerStatus
-    first: Int
-    after: String
-    last: Int
-    before: String
-  ): GroupPlayerConnection!
   """
-  Whether the viewer may do this right now. UPDATE: edit and archive this Group. False once it is archived. LEAVE: false
-  for the only administrator. Only these can be asked about a Group.
+  Whether the viewer may do this right now. UPDATE: edit and archive this Group. ADD_MEMBER: add somebody without an
+  account. Both are for administrators, and false once it is archived. LEAVE: false for the only administrator. Only
+  these can be asked about a Group.
   """
   can(action: Action!): Boolean!
   """The viewer's own membership. Null when the viewer is not a member."""
   viewerMember: Member
-}
-
-"""
-Group-scoped roster entry. Either backed by a real user (`user` non-null)
-or a pure placeholder (`user` null, `displayName` held in the row itself).
-Real-user players are NOT auto-created on invitation accept — Groups create
-placeholders explicitly.
-"""
-type GroupPlayer implements Node {
-  id: ID!
-  group: Group!
-  """Non-null for real-user players; null for placeholders."""
-  user: User
-  displayName: String!
-  status: PlayerStatus!
 }
 
 type GroupEdge implements Edge {
@@ -2626,16 +2639,6 @@ type GroupEdge implements Edge {
 
 type GroupConnection implements Connection {
   edges: [GroupEdge!]!
-  pageInfo: PageInfo!
-}
-
-type GroupPlayerEdge implements Edge {
-  cursor: String!
-  node: GroupPlayer!
-}
-
-type GroupPlayerConnection implements Connection {
-  edges: [GroupPlayerEdge!]!
   pageInfo: PageInfo!
 }
 
@@ -2657,20 +2660,6 @@ input UpdateGroupInput {
   timezone: String
 }
 
-input CreateGroupPlaceholderPlayerInput {
-  groupId: ID!
-  displayName: String!
-}
-
-input UpdateGroupPlaceholderPlayerInput {
-  playerId: ID!
-  displayName: String
-}
-
-input RemoveGroupPlayerInput {
-  playerId: ID!
-}
-
 type CreateGroupResponse {
   group: Group!
 }
@@ -2683,22 +2672,6 @@ type ArchiveGroupResponse {
   group: Group!
 }
 
-type CreateGroupPlaceholderPlayerResponse {
-  player: GroupPlayer!
-}
-
-type UpdateGroupPlaceholderPlayerResponse {
-  player: GroupPlayer!
-}
-
-type DeleteGroupPlaceholderPlayerResponse implements DeleteResponse {
-  id: ID!
-}
-
-type RemoveGroupPlayerResponse {
-  player: GroupPlayer!
-}
-
 type GroupNotFoundError implements Error {
   message: String!
   groupId: ID
@@ -2709,40 +2682,11 @@ type InsufficientGroupRoleError implements Error & AuthorizationError {
   groupId: ID!
 }
 
-type GroupPlayerNotFoundError implements Error {
-  message: String!
-  playerId: ID
-}
-
 union CreateGroupResult = CreateGroupResponse | InputError | RefusedError
 
 union UpdateGroupResult = UpdateGroupResponse | InputError | RefusedError
 
 union ArchiveGroupResult = ArchiveGroupResponse | RefusedError
-
-union CreateGroupPlaceholderPlayerResult =
-    CreateGroupPlaceholderPlayerResponse
-  | GroupNotFoundError
-  | GroupArchivedError
-  | InsufficientGroupRoleError
-
-union UpdateGroupPlaceholderPlayerResult =
-    UpdateGroupPlaceholderPlayerResponse
-  | GroupPlayerNotFoundError
-  | GroupArchivedError
-  | InsufficientGroupRoleError
-
-union DeleteGroupPlaceholderPlayerResult =
-    DeleteGroupPlaceholderPlayerResponse
-  | GroupPlayerNotFoundError
-  | GroupArchivedError
-  | InsufficientGroupRoleError
-
-union RemoveGroupPlayerResult =
-    RemoveGroupPlayerResponse
-  | GroupPlayerNotFoundError
-  | GroupArchivedError
-  | InsufficientGroupRoleError
 
 extend type Query {
   """
@@ -2787,7 +2731,6 @@ extend type Mutation {
   Revokes every pending invitation and active invite link in the same
   transaction; inviters are not notified. Afterwards nobody can be added
   or invited, and no invitation or invite link can be used.
-  Its placeholder players can then no longer be changed.
   Afterwards changes to its games are refused:
   editing, deleting, starting, ending, cancelling, finalizing and reopening
   them, score and stat edits, roster changes and new game invitations. Adding
@@ -2797,39 +2740,13 @@ extend type Mutation {
   Archiving an archived Group changes nothing.
   """
   archiveGroup(groupId: ID!): ArchiveGroupResult!
-  """
-  Creates a placeholder `GroupPlayer` in a Group. Group admins only.
-  Returns GroupArchivedError once the Group is archived.
-  """
-  createGroupPlaceholderPlayer(
-    input: CreateGroupPlaceholderPlayerInput!
-  ): CreateGroupPlaceholderPlayerResult!
-  """
-  Renames a placeholder `GroupPlayer`. Group admins only.
-  Returns GroupArchivedError once the Group is archived.
-  """
-  updateGroupPlaceholderPlayer(
-    input: UpdateGroupPlaceholderPlayerInput!
-  ): UpdateGroupPlaceholderPlayerResult!
-  """
-  Hard-delete a placeholder `GroupPlayer`. Real-user players use
-  `removeGroupPlayer` (which flips status to REMOVED).
-  Returns GroupArchivedError once the Group is archived.
-  """
-  deleteGroupPlaceholderPlayer(playerId: ID!): DeleteGroupPlaceholderPlayerResult!
-  """
-  Flip a `GroupPlayer` status to REMOVED. Idempotent.
-  Returns GroupArchivedError once the Group is archived.
-  """
-  removeGroupPlayer(input: RemoveGroupPlayerInput!): RemoveGroupPlayerResult!
 }
 
 """
 Lifecycle status of an `Invitation`.
 
 - `SENT`: active, awaiting response. Only `SENT` invitations can transition.
-- `ACCEPTED`: invitee accepted; membership (and `LeaguePlayer` for LEAGUE
-  owners) was created in the same transaction.
+- `ACCEPTED`: invitee accepted; membership was created in the same transaction.
 - `DECLINED`: invitee declined. Terminal. Firing `declineInvitation` on a
   direct-add invite sends notification #3 to the inviter; no notification
   is fired for link-based or email-only invites.
@@ -3454,7 +3371,6 @@ extend type Mutation {
   `expiresAt` gets `InvitationOwnerArchivedError`. On success, atomically:
   - sets `status = ACCEPTED` + `acceptedBy`
   - creates the `Member` with the invited role
-  - for LEAGUE owners, creates or re-activates the `LeaguePlayer`
   - emits `MembershipChanged`, which drives the chat-room sync
   - fires notification #2 `INVITATION_ACCEPTED` to the inviter
   """
@@ -3551,11 +3467,8 @@ enum InvitationRole {
 """
 Discriminator for the owning aggregate of an `Invitation` or `InviteLink`.
 
-- `LEAGUE`: the invite grants membership in a `League`. On accept, a
-  `LeaguePlayer` row is auto-created in addition to the `Member`.
-- `GROUP`: the invite grants membership in a `Group`. On accept, only the
-  `Member` is created — Groups do not auto-create `GroupPlayer`
-  rows (placeholders are opt-in).
+- `LEAGUE`: the invite grants membership in a `League`.
+- `GROUP`: the invite grants membership in a `Group`.
 
 Each `Invitation` / `InviteLink` carries this discriminator; the owner
 itself is its read-gated `owner` field.
@@ -3617,33 +3530,13 @@ type StaleWriteError implements Error {
   entityId: ID!
 }
 
-"""
-A LeaguePlayer placeholder cannot be hard-deleted because one or more
-`LeagueTeamRoster` rows still reference it. Remove the player from all
-teams first, then retry.
-"""
-type PlaceholderHasReferencesError implements Error {
-  message: String!
-  playerId: ID!
-  referenceCount: Int!
-}
-
-"""
-A player was passed to a roster / copy operation whose `leagueId` does
-not match the target league. Players are league-scoped and cannot move
-between leagues.
-"""
+"""The two seasons are not of the same League, so its teams cannot be copied from one to the other."""
 type CrossLeaguePlayerError implements Error {
   message: String!
-  playerId: ID
   leagueId: ID!
 }
 
-"""
-The captain user id does not correspond to an active real-user roster
-entry on the target team. Captains must be members of the team's active
-roster.
-"""
+"""The captain must be on the team now, with an account; a member known by a typed name cannot be captain."""
 type CaptainNotRosteredError implements Error {
   message: String!
   teamId: ID!
@@ -3659,12 +3552,10 @@ type LeagueTeamNotFoundError implements Error {
   teamId: ID!
 }
 
-"""
-The target `LeaguePlayer` does not exist (or is not readable).
-"""
+"""There is no such Member in the team's League, or they are not on the team they should be taken off."""
 type LeaguePlayerNotFoundError implements Error {
   message: String!
-  playerId: ID!
+  memberId: ID!
 }
 
 """
@@ -3987,76 +3878,20 @@ union VoidGameResultResult =
   | GameNotReportableError
   | InsufficientLeagueRoleError
 
-"""Lifecycle status of a `LeaguePlayer`."""
-enum PlayerStatus {
-  ACTIVE
-  REMOVED
-}
-
-type LeaguePlayer implements Node {
-  id: ID!
-  league: League!
-  """Non-null for real-user players; null for placeholders."""
-  user: User
-  displayName: String!
-  status: PlayerStatus!
-}
-
-type LeaguePlayerEdge implements Edge {
-  cursor: String!
-  node: LeaguePlayer!
-}
-
-type LeaguePlayerConnection implements Connection {
-  edges: [LeaguePlayerEdge!]!
-  pageInfo: PageInfo!
-}
-
-extend type League {
-  """Active LeaguePlayer roster (placeholder + real-user) for this League."""
-  players(first: Int, after: String, last: Int, before: String): LeaguePlayerConnection!
-}
-
-input CreateLeaguePlaceholderPlayerInput {
-  leagueId: ID!
-  displayName: String!
-}
-
-input UpdateLeaguePlaceholderPlayerInput {
-  playerId: ID!
-  displayName: String
-}
-
 input AddLeaguePlayerToTeamInput {
   teamId: ID!
-  playerId: ID!
+  memberId: ID!
 }
 
 input RemoveLeaguePlayerFromTeamInput {
   teamId: ID!
-  playerId: ID!
+  memberId: ID!
 }
 
 input SwapLeagueTeamPlayerInput {
   teamId: ID!
-  fromPlayerId: ID!
-  toPlayerId: ID!
-}
-
-input RemoveLeaguePlayerInput {
-  playerId: ID!
-}
-
-type CreateLeaguePlaceholderPlayerResponse {
-  player: LeaguePlayer!
-}
-
-type UpdateLeaguePlaceholderPlayerResponse {
-  player: LeaguePlayer!
-}
-
-type DeleteLeaguePlaceholderPlayerResponse implements DeleteResponse {
-  id: ID!
+  fromMemberId: ID!
+  toMemberId: ID!
 }
 
 type AddLeaguePlayerToTeamResponse {
@@ -4073,41 +3908,18 @@ type SwapLeagueTeamPlayerResponse {
   addedEntry: LeagueTeamRoster!
 }
 
-type RemoveLeaguePlayerResponse {
-  player: LeaguePlayer!
-}
-
-union CreateLeaguePlaceholderPlayerResult =
-    CreateLeaguePlaceholderPlayerResponse
-  | LeagueNotFoundError
-  | LeagueArchivedError
-  | InsufficientLeagueRoleError
-
-union UpdateLeaguePlaceholderPlayerResult =
-    UpdateLeaguePlaceholderPlayerResponse
-  | LeaguePlayerNotFoundError
-  | LeagueArchivedError
-  | InsufficientLeagueRoleError
-
-union DeleteLeaguePlaceholderPlayerResult =
-    DeleteLeaguePlaceholderPlayerResponse
-  | LeaguePlayerNotFoundError
-  | LeagueArchivedError
-  | InsufficientLeagueRoleError
-  | PlaceholderHasReferencesError
-
 union AddLeaguePlayerToTeamResult =
     AddLeaguePlayerToTeamResponse
   | LeagueTeamNotFoundError
   | LeaguePlayerNotFoundError
   | LeagueArchivedError
   | InsufficientLeagueRoleError
-  | CrossLeaguePlayerError
   | ArchivedLeagueTeamError
 
 union RemoveLeaguePlayerFromTeamResult =
     RemoveLeaguePlayerFromTeamResponse
   | LeagueTeamNotFoundError
+  | LeaguePlayerNotFoundError
   | LeagueArchivedError
   | InsufficientLeagueRoleError
   | ArchivedLeagueTeamError
@@ -4118,61 +3930,28 @@ union SwapLeagueTeamPlayerResult =
   | LeaguePlayerNotFoundError
   | LeagueArchivedError
   | InsufficientLeagueRoleError
-  | CrossLeaguePlayerError
   | ArchivedLeagueTeamError
-
-union RemoveLeaguePlayerResult =
-    RemoveLeaguePlayerResponse
-  | LeaguePlayerNotFoundError
-  | LeagueArchivedError
-  | InsufficientLeagueRoleError
 
 extend type Mutation {
   """
-  Creates a placeholder `LeaguePlayer` in a League. League admins only.
-  Returns LeagueArchivedError once the League is archived.
-  """
-  createLeaguePlaceholderPlayer(
-    input: CreateLeaguePlaceholderPlayerInput!
-  ): CreateLeaguePlaceholderPlayerResult!
-  """
-  Renames a placeholder `LeaguePlayer`. League admins only.
-  Returns LeagueArchivedError once the League is archived.
-  """
-  updateLeaguePlaceholderPlayer(
-    input: UpdateLeaguePlaceholderPlayerInput!
-  ): UpdateLeaguePlaceholderPlayerResult!
-  """
-  Hard-delete a placeholder `LeaguePlayer`. Fails with
-  `PlaceholderHasReferencesError` when any `LeagueTeamRoster` references it.
-  Real-user players use `removeLeaguePlayer` (which flips status to REMOVED
-  and cascades roster removal).
-  Returns LeagueArchivedError once the League is archived.
-  """
-  deleteLeaguePlaceholderPlayer(playerId: ID!): DeleteLeaguePlaceholderPlayerResult!
-  """
-  Adds a player to a team's roster. League admins only.
+  Puts a member of the League on a team, with or without an account. League admins only.
+  Who is on the team already stays on it.
   Returns LeagueArchivedError once the League is archived.
   """
   addLeaguePlayerToTeam(input: AddLeaguePlayerToTeamInput!): AddLeaguePlayerToTeamResult!
   """
-  Takes a player off a team's roster. League admins only.
+  Takes a member of the League off a team; they stay a member. League admins only.
+  Returns LeaguePlayerNotFoundError when they are not on the team.
   Returns LeagueArchivedError once the League is archived.
   """
   removeLeaguePlayerFromTeam(
     input: RemoveLeaguePlayerFromTeamInput!
   ): RemoveLeaguePlayerFromTeamResult!
   """
-  Atomic soft-remove + insert. Rejects `fromPlayerId == toPlayerId`.
+  Takes one member off a team and puts another on it, both or neither. Rejects `fromMemberId == toMemberId`.
   Returns LeagueArchivedError once the League is archived.
   """
   swapLeagueTeamPlayer(input: SwapLeagueTeamPlayerInput!): SwapLeagueTeamPlayerResult!
-  """
-  Flip a real-user `LeaguePlayer` status to REMOVED and cascade soft-remove
-  of any active `LeagueTeamRoster` entries for the player.
-  Returns LeagueArchivedError once the League is archived.
-  """
-  removeLeaguePlayer(input: RemoveLeaguePlayerInput!): RemoveLeaguePlayerResult!
 }
 
 """
@@ -4185,9 +3964,8 @@ type LeagueTeam implements Node {
   name: String!
   color: String
   """
-  The team's declared captain. Must correspond to a non-removed
-  `LeagueTeamRoster` entry whose backing `LeaguePlayer` is a real user.
-  Null when unset.
+  The team's declared captain, somebody with an account who is on the team when
+  they are made captain. Null when unset.
   """
   captain: User
   """Active roster entries. League admins (membership:list_departed) also see removed entries, identified by removedAt."""
@@ -4209,11 +3987,17 @@ type LeagueTeamConnection implements Connection {
   pageInfo: PageInfo!
 }
 
-"""Join-row between a `LeagueTeam` and a `LeaguePlayer`."""
+"""Somebody's place on a `LeagueTeam`."""
 type LeagueTeamRoster implements Node {
   id: ID!
   team: LeagueTeam!
-  player: LeaguePlayer!
+  """
+  Who it is. In a block, name and user are null. Who was added by name has no account: user is null. A PUBLIC League
+  shows their name to everybody, any other to who may read its list of members.
+  """
+  person: Person!
+  """Them as a member of the League. Null for who may not read its list of members, and when they are no longer in it."""
+  member: Member
   addedAt: DateTime!
   """Set when the player was removed from the team. Removed entries are returned only to league admins, so this is always null for other viewers."""
   removedAt: DateTime
@@ -4309,7 +4093,8 @@ type PlannedTeamCopy {
   color: String
   """Non-null only when `carryCaptains=true` and the source team had a captain."""
   captainUserId: ID
-  rosterPlayerIds: [ID!]!
+  """The ids of the Members who would be on the team."""
+  rosterMemberIds: [ID!]!
 }
 
 """Dry-run result — no rows written."""
@@ -4381,7 +4166,8 @@ extend type Mutation {
   """
   deleteLeagueTeam(teamId: ID!): DeleteLeagueTeamResult!
   """
-  Seeds teams in `targetSeasonId` from `sourceSeasonId`. Both seasons must
+  Seeds teams in `targetSeasonId` from `sourceSeasonId`, with everybody who is
+  on them now; who left the League is not. Both seasons must
   belong to the same League (else `CrossLeaguePlayerError`). With
   `dryRun=true`, returns a planned preview and writes nothing.
   Returns LeagueArchivedError once the League is archived, dry runs included.
@@ -4418,8 +4204,8 @@ enum LeagueStatus {
 }
 
 """
-A competition aggregate, on its own or owned by an `Organization`. Tracks its own membership, player pool, seasons,
-teams, scheduled games, and a dedicated chat room.
+A competition aggregate, on its own or owned by an `Organization`. Tracks its own membership, seasons, teams,
+scheduled games, and a dedicated chat room.
 """
 type League implements Community & Node {
   id: ID!
@@ -4473,8 +4259,9 @@ type League implements Community & Node {
   members(first: Int, after: String, filter: MemberFilterInput): MemberConnection!
   """
   Whether the viewer may do this right now. UPDATE: edit and archive this League, for its admins and the admins of
-  its Organization. False once it is archived. LEAVE: false for who is not a member, and for the only administrator of a
-  League that belongs to no Organization. Only these can be asked about a League.
+  its Organization. False once it is archived. ADD_MEMBER: add somebody without an account, for the same people. False
+  once it is archived. LEAVE: false for who is not a member, and for the only administrator of a League that belongs to
+  no Organization. Only these can be asked about a League.
   """
   can(action: Action!): Boolean!
   """
@@ -4674,7 +4461,8 @@ extend type Mutation {
   and removing game media, answering a game invitation and managing a game's
   editors stay open.
   reportGameIssue, changeMemberRole, removeMember and leaveCommunity stay open;
-  leaving or being removed still clears that person's team captaincies.
+  leaving or being removed still takes that person off their teams and clears
+  their captaincies.
   """
   archiveLeague(leagueId: ID!): ArchiveLeagueResult!
 }
@@ -4891,7 +4679,8 @@ type Organization implements Community & Node {
   members(first: Int, after: String, filter: MemberFilterInput): MemberConnection!
   """
   Whether the viewer may do this right now. UPDATE: edit and archive this Organization. False once it is archived.
-  LEAVE: false for who is not in it and for the only administrator. Only these can be asked about an Organization.
+  LEAVE: false for who is not in it and for the only administrator. ADD_MEMBER: always false, because everybody in it is
+  an administrator and has an account. Only these can be asked about an Organization.
   """
   can(action: Action!): Boolean!
   """The viewer's own membership. Null when the viewer is not in it or not signed in."""
@@ -5076,8 +4865,8 @@ extend type Mutation {
   Schedules a new Game between two LeagueTeams; the home team is the first of
   `Game.sides`, the away team the second. The Game is in the League of the
   Season, and both teams must belong to that Season. Roster is
-  snapshotted from each team's currently-active LeagueTeamRoster (real users
-  only — placeholders are excluded). The caller must be a league admin.
+  snapshotted from each team's currently-active LeagueTeamRoster (only those
+  with an account). The caller must be a league admin.
   Returns LeagueArchivedError once the League is archived.
   """
   createScheduledGame(input: CreateScheduledGameInput!): CreateScheduledGameResult!
@@ -8082,7 +7871,7 @@ union GameUser = User | HiddenUser
 
 """Somebody who takes part: with an account, or a guest known only by a name."""
 type Person {
-    """The account's displayName, or the name typed in for a guest. Null when it is not shown to you: show "Athlete"."""
+    """The account's displayName, or the name typed in for a guest or a member. Null when it is not shown to you: show "Athlete"."""
     name: String
     """Null when there is no account, or when it is not shown to you."""
     user: User
