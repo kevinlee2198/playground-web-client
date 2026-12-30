@@ -7,17 +7,21 @@ import { ChoiceCardRadioGroup } from "./choice-card-radio-group";
 interface VisibilityRadioGroupProps {
   value: GameVisibility;
   onChange: (value: GameVisibility) => void;
+  choices?: GameVisibility[];
   disabled?: boolean;
 }
 
-export function VisibilityRadioGroup(props: VisibilityRadioGroupProps) {
+export function VisibilityRadioGroup({
+  choices = Object.values(GameVisibility),
+  ...props
+}: VisibilityRadioGroupProps) {
   const t = useTranslations("game.visibility");
 
   return (
     <ChoiceCardRadioGroup
       {...props}
       legend={t("label")}
-      options={Object.values(GameVisibility).map((visibility) => ({
+      options={choices.map((visibility) => ({
         value: visibility,
         title: t(`name.${visibility}`),
         description: t(`description.${visibility}`),

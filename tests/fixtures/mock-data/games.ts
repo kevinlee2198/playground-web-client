@@ -109,6 +109,8 @@ export function mockGame(overrides: Partial<MockGame> = {}): MockGame {
     startDay: null,
     startedAt: null,
     recording: null,
+    kind: null,
+    group: null,
     sportType: "BASKETBALL",
     metadata,
     participationType: participationTypeOf(metadata),
