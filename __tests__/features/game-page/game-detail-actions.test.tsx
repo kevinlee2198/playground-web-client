@@ -357,7 +357,7 @@ describe("GameDetailActions", () => {
     ["a group game", { group: { id: "7" } }, "Of a league or group"],
     ["an ordinary game", {}, "Of nothing"],
   ])("tells the form about %s", (_what, game, shown) => {
-    render(<GameDetailActions game={makeGame({ ...game, canUpdate: true })} />);
+    render(<GameDetailActions isSignedIn game={makeGame({ ...game, canUpdate: true })} />);
     openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
 
