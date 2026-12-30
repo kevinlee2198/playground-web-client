@@ -1,10 +1,12 @@
 "use client";
 
 import { CollapsibleStats } from "@/features/stats/collapsible-stats";
-import { accountIds } from "@/features/game/account-ids";
+import { personName } from "@/components/playground/person";
+import { distinctNames } from "@/features/game/distinct-names";
+import { ownAthleteId } from "@/features/game/own-athlete";
 import { enteredNameOf, sideName } from "@/features/game/score/side-name";
-import { hasRecordedValue, type StatsViewer } from "@/features/stats/stats-grid/rows";
-import { NoStats, StatsGrid } from "@/features/stats/stats-grid/stats-grid";
+import { type GridPlayer, hasRecordedValue, type StatsViewer } from "@/features/stats/stats-grid/rows";
+import { StatsGrid } from "@/features/stats/stats-grid/stats-grid";
 import {
   useFailedCategories,
   useRecordedCategories,
@@ -12,16 +14,14 @@ import {
 import { PageLoadError } from "@/components/playground/page-load-error";
 import { TypographyH2, TypographyH3, TypographyMuted } from "@/components/ui/typography";
 import { GameStatus, ParticipationType } from "@/graphql/enums.generated";
-import { isKnownSport } from "@/lib/constants";
 import {
-  SPORT_CATEGORIES,
+  categoriesOf,
   STAT_CATEGORIES,
   type StatCategoryKey,
   type StatsRows,
 } from "@/features/stats/categories";
 import { initialSort, toggleSort } from "@/features/stats/sort";
 import type { Translator } from "@/i18n/translator";
-import type { UserRef } from "@/lib/types/game";
 import { useTranslations } from "next-intl";
 import { useId, useMemo, useState } from "react";
 import type { GameDetailFragment, GameSideFragment } from "@/features/game/game-detail.generated";
@@ -30,22 +30,18 @@ interface StatsGroup {
   id: string;
   name: string;
   isEnteredName: boolean;
-  memberCount: number;
-  players: UserRef[];
-  onlyGuests: boolean;
+  players: GridPlayer[];
 }
 
-type Athletes = GameSideFragment["athletes"];
-
-function playersOf(athletes: Athletes): UserRef[] {
-  return athletes.flatMap(({ person }) => person.user ?? []);
-}
-
-function areOnlyGuests(athletes: Athletes): boolean {
-  return (
-    athletes.length > 0 &&
-    athletes.every(({ person }) => person.name !== null && person.user === null)
-  );
+function playersOf(athletes: GameSideFragment["athletes"], t: Translator): GridPlayer[] {
+  const names = athletes.map(({ person }) => personName(person, t));
+  const distinct = distinctNames(names, t);
+  return athletes.map(({ id, person }, index) => ({
+    id,
+    person,
+    name: names[index],
+    distinctName: distinct[index],
+  }));
 }
 
 function statsGroups(
@@ -57,25 +53,16 @@ function statsGroups(
       id: team.id,
       name: sideName(team, participationType, t),
       isEnteredName: enteredNameOf(team) !== null,
-      memberCount: team.athletes.length,
-      players: playersOf(team.athletes),
-      onlyGuests: areOnlyGuests(team.athletes),
+      players: playersOf(team.athletes, t),
     }));
   }
 
-  const athletes = sides.flatMap((side) => side.athletes);
-  const players = playersOf(athletes);
+  const players = playersOf(
+    sides.flatMap((side) => side.athletes),
+    t,
+  );
   return players.length > 0
-    ? [
-        {
-          id: "sides",
-          name: t("stats.players"),
-          isEnteredName: false,
-          memberCount: athletes.length,
-          players,
-          onlyGuests: false,
-        },
-      ]
+    ? [{ id: "sides", name: t("stats.players"), isEnteredName: false, players }]
     : [];
 }
 
@@ -124,7 +111,7 @@ function TeamGrid<K extends StatCategoryKey>({
       teamName={group.name}
       isEnteredName={group.isEnteredName}
       teamNameId={teamNameId}
-      memberCount={group.memberCount}
+      memberCount={group.players.length}
       open={openGroups.isOpen(key)}
       onOpenChange={(open) => openGroups.choose(key, open)}
     >
@@ -132,7 +119,6 @@ function TeamGrid<K extends StatCategoryKey>({
         category={category}
         labelledBy={sectionHeadingId === null ? teamNameId : `${sectionHeadingId} ${teamNameId}`}
         players={group.players}
-        onlyGuests={group.onlyGuests}
         viewer={viewer}
         sort={sort}
         onSort={(statKey) => setSort((previous) => toggleSort(previous, statKey))}
@@ -147,10 +133,8 @@ function hasStatsOf<K extends StatCategoryKey>(
   playerIds: ReadonlySet<string>,
 ): boolean {
   const { definition } = STAT_CATEGORIES[category];
-  return rows.some((row) => playerIds.has(row.user.id) && hasRecordedValue(definition, row));
+  return rows.some((row) => playerIds.has(row.athlete.id) && hasRecordedValue(definition, row));
 }
-
-const NO_CATEGORIES: readonly StatCategoryKey[] = [];
 
 interface GameStatsProps {
   game: GameDetailFragment;
@@ -165,19 +149,18 @@ export function GameStats({ game, currentUserId }: GameStatsProps) {
   const [hasReadFailed, setHasReadFailed] = useState(false);
 
   const { canEnterStats: enterStats, canEnterOwnStats: enterOwnStats } = game;
-  const viewer = useMemo(
-    () => ({ userId: currentUserId, enterStats, enterOwnStats }),
-    [currentUserId, enterStats, enterOwnStats],
-  );
   const { sides, participationType } = game;
+  const athleteId = ownAthleteId(sides, currentUserId);
+  const viewer = useMemo(
+    () => ({ athleteId, enterStats, enterOwnStats }),
+    [athleteId, enterStats, enterOwnStats],
+  );
   const groups = useMemo(
     () => statsGroups({ sides, participationType }, t),
     [sides, participationType, t],
   );
-  const categories: readonly StatCategoryKey[] = isKnownSport(game.sportType)
-    ? SPORT_CATEGORIES[game.sportType]
-    : NO_CATEGORIES;
-  const playerIds = accountIds(sides);
+  const categories = categoriesOf(game.sportType);
+  const playerIds = new Set(groups.flatMap(({ players }) => players.map(({ id }) => id)));
   const failed = useFailedCategories(categories);
   const recorded = useRecordedCategories(categories, (category, rows) =>
     hasStatsOf(category, rows, playerIds),
@@ -203,11 +186,7 @@ export function GameStats({ game, currentUserId }: GameStatsProps) {
         {t("stats.title")}
       </TypographyH2>
       {sections.length === 0 && failed.length === 0 ? (
-        <TypographyMuted>
-          <NoStats
-            needsAccounts={enterStats && areOnlyGuests(sides.flatMap((side) => side.athletes))}
-          />
-        </TypographyMuted>
+        <TypographyMuted>{t("stats.noStats")}</TypographyMuted>
       ) : null}
       {sections.map((category) => {
         const { sectionKey } = STAT_CATEGORIES[category];

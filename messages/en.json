@@ -399,9 +399,6 @@
         "innings": "Write outs as .1 or .2.",
         "notMore": "{count, plural, one {{stats} can't be more than {limit}.} other {{stats} together can't be more than {limit}.}}",
         "atMostOne": "Only one of {stats} can be marked."
-      },
-      "empty": {
-        "noAccounts": "Stats can be kept only for players with an account. Guests need an account first."
       }
     },
     "names": {

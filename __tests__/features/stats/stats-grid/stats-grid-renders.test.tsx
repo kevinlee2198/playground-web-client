@@ -5,8 +5,8 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithMessages } from "../../../helpers/render-with-messages";
 import { mockBasketballStatsRow } from "../../../../tests/fixtures/mock-data/game-stats";
-import type { MockUserRef } from "../../../../tests/fixtures/mock-data/games";
 import {
+  gridPlayer,
   SortableStatsGrid,
   statEntryOf,
   StatsProviders,
@@ -18,16 +18,7 @@ vi.mock("@/features/stats/stats-grid/active-cell", async (importOriginal) => {
   return { ...original, useTabIndex: vi.fn(original.useTabIndex) };
 });
 
-const PLAYERS = Array.from(
-  { length: 60 },
-  (_, i): MockUserRef => ({
-    __typename: "User",
-    id: String(i + 1),
-    displayName: `Player ${i + 1}`,
-    username: `player${i + 1}`,
-    profilePicture: null,
-  }),
-);
+const PLAYERS = Array.from({ length: 60 }, (_, i) => gridPlayer(String(i + 1), `Player ${i + 1}`));
 
 function renderedCells(): string[] {
   return vi.mocked(useTabIndex).mock.calls.map(([, row, target]) => `${row} ${target}`);
@@ -45,9 +36,8 @@ it("renders only the cell left and the cell reached when an arrow key moves in 6
       definition={footballOffensiveStatsDefinition}
       labelledBy="team"
       players={PLAYERS}
-      onlyGuests={false}
       stats={[]}
-      viewer={{ userId: null, enterStats: true, enterOwnStats: false }}
+      viewer={{ athleteId: null, enterStats: true, enterOwnStats: false }}
     />,
   );
   act(() => screen.getByRole("rowheader", { name: "Player 1" }).focus());
@@ -66,7 +56,7 @@ it("renders only the cell left and the cell reached when an arrow key moves in 6
 describe("a row that changes live", () => {
   const rowOf = (index: number, points: number, version = 0) => ({
     ...mockBasketballStatsRow({ id: String(index + 1), version, points }),
-    user: PLAYERS[index],
+    athlete: { id: PLAYERS[index].id },
   });
 
   function renderLive() {
@@ -79,8 +69,7 @@ describe("a row that changes live", () => {
           category="BASKETBALL"
           labelledBy="team"
           players={PLAYERS}
-          onlyGuests={false}
-          viewer={{ userId: null, enterStats: false, enterOwnStats: false }}
+          viewer={{ athleteId: null, enterStats: false, enterOwnStats: false }}
           sort={{ key: "points", direction: "descending" }}
           onSort={vi.fn()}
         />

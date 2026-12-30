@@ -5,7 +5,6 @@ import {
   type StatCategoryKey,
   type StatsFragment,
 } from "@/features/stats/categories";
-import type { UserRef } from "@/lib/types/game";
 import { useFormatter, useTranslations } from "next-intl";
 import { memo } from "react";
 import type { ActiveCellStore } from "./active-cell";
@@ -18,6 +17,7 @@ import {
   targetText,
 } from "./grid-layout";
 import type { GridTooltipHandle } from "./grid-tooltip";
+import type { GridPlayer } from "./rows";
 import { StatsGridCell, StatsGridPlayerCell } from "./stats-grid-cell";
 import { useRowEntering, useStatEntry } from "./use-stat-entry";
 import { useStatsRow } from "./use-stats-store";
@@ -44,7 +44,7 @@ export function useShownStats<K extends StatCategoryKey>(category: K, playerId: 
 
 interface StatsGridRowProps<K extends StatCategoryKey> {
   category: K;
-  player: UserRef;
+  player: GridPlayer;
   isYou: boolean;
   canEdit: boolean;
   targets: readonly NamedTarget<StatsFragment<K>>[];
@@ -87,7 +87,7 @@ function Row<K extends StatCategoryKey>({
         const problem = problems[target.id];
         const state = cellState(entering, player.id, target.id, problem);
         const label = t("stats.grid.cell", {
-          player: player.displayName,
+          player: player.distinctName,
           stat: target.name,
           value: spoken(target, text),
         });

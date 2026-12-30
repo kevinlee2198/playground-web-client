@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { TypographyMuted } from "@/components/ui/typography";
 import type { StatCategoryKey, StatsFragment } from "@/features/stats/categories";
 import { formatStat } from "@/features/stats/definition";
-import type { UserRef } from "@/lib/types/game";
 import { cn } from "@/lib/utils";
 import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
@@ -12,6 +11,7 @@ import { type ActiveCellStore, useActiveCell } from "./active-cell";
 import { type CellProblem, isNumberKind, LIMITS, type NumberKind } from "./entering";
 import { type GridMatrix, STATE_TEXT, targetText } from "./grid-layout";
 import { inputAt } from "./grid-navigation";
+import type { GridPlayer } from "./rows";
 import { type NamedTarget, useShownStats, useSpokenValue } from "./stats-grid-row";
 import { useGridEntering, useStatEntry } from "./use-stat-entry";
 
@@ -22,7 +22,7 @@ const COUNT_BUTTONS = [
 
 interface ChosenCellProps<K extends StatCategoryKey> {
   category: K;
-  player: UserRef;
+  player: GridPlayer;
   target: NamedTarget<StatsFragment<K>>;
 }
 
@@ -36,7 +36,7 @@ function ChosenCell<K extends StatCategoryKey>({
   const spoken = useSpokenValue();
   const { statsFor } = useShownStats(category, player.id);
   return t.rich("chosen", {
-    player: player.displayName,
+    player: player.distinctName,
     stat: target.name,
     value: spoken(target, targetText(target, statsFor(target), format)),
     name: (chunks) => (
@@ -54,7 +54,7 @@ function ChosenCell<K extends StatCategoryKey>({
 
 interface StatsEntryBarProps<K extends StatCategoryKey> {
   category: K;
-  players: readonly UserRef[];
+  players: readonly GridPlayer[];
   matrix: GridMatrix;
   targets: readonly NamedTarget<StatsFragment<K>>[];
   activeCell: ActiveCellStore;
@@ -86,7 +86,7 @@ export function StatsEntryBar<K extends StatCategoryKey>({
   if (state !== "saved" && enteredIn !== roster) setEnteredIn(roster);
 
   const shown =
-    problems.find(({ userId, field }) => userId === rowKey && field === targetId) ?? problems[0];
+    problems.find(({ athleteId, field }) => athleteId === rowKey && field === targetId) ?? problems[0];
 
   const targetOf = (field: string) => targets.find(({ id }) => id === field)!;
   const namesOf = (fields: readonly string[]) =>
@@ -168,7 +168,7 @@ export function StatsEntryBar<K extends StatCategoryKey>({
                 player && target
                   ? t(input === "innings" ? outLabel : label, {
                       stat: target.name,
-                      player: player.displayName,
+                      player: player.distinctName,
                     })
                   : undefined
               }
@@ -184,7 +184,7 @@ export function StatsEntryBar<K extends StatCategoryKey>({
       {shown ? (
         <TypographyMuted id={problemId} className="wrap-anywhere text-destructive">
           {t("stats.grid.problem", {
-            player: players.find(({ id }) => id === shown.userId)!.displayName,
+            player: players.find(({ id }) => id === shown.athleteId)!.distinctName,
             stat: targetOf(shown.field).name,
             problem: problemText(shown.field, shown.problem),
           })}

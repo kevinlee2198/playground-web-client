@@ -1,11 +1,8 @@
 fragment VolleyballStatsRow on VolleyballStats {
   id
   version
-  user {
-    __typename
-    ... on User {
-      id
-    }
+  athlete {
+    id
   }
   kills
   attackErrors

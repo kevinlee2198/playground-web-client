@@ -43,6 +43,7 @@ import { mockCurrentUser } from "../fixtures/mock-data/me";
 import { mockVideoMedia } from "../fixtures/mock-data/game-media";
 import { mockBasketballStatsRow } from "../fixtures/mock-data/game-stats";
 import {
+  athleteIdOf,
   mockAthletes,
   mockGame,
   mockGuest,
@@ -419,7 +420,7 @@ test.describe("Game Detail Page", () => {
           ],
           ...nothingAllowed,
         },
-        { BASKETBALL: [mockBasketballStatsRow({ user: alice, points: 12 })] },
+        { BASKETBALL: [mockBasketballStatsRow({ athlete: { id: athleteIdOf(alice) }, points: 12 })] },
       );
       await authenticatedPage.goto("/en/game/game-1");
 
@@ -1101,7 +1102,7 @@ test.describe("Game Detail Page", () => {
         ...nothingAllowed,
         sides: [mockTeam({ athletes: mockAthletes(alice) })],
       },
-      { BASKETBALL: [mockBasketballStatsRow({ user: alice, points: 23 })] },
+      { BASKETBALL: [mockBasketballStatsRow({ athlete: { id: athleteIdOf(alice) }, points: 23 })] },
     );
     await unauthenticatedPage.goto("/en/game/game-1");
 

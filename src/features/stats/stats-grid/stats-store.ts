@@ -4,7 +4,6 @@ import type {
   StatsFragment,
   StatsRows,
 } from "@/features/stats/categories";
-import { isUserStatsRow } from "@/features/stats/base";
 import { createListeners } from "./listeners";
 
 export interface RowView<K extends StatCategoryKey> {
@@ -12,10 +11,10 @@ export interface RowView<K extends StatCategoryKey> {
 }
 
 export interface StatsStore {
-  getRow: <K extends StatCategoryKey>(category: K, userId: string) => RowView<K> | undefined;
+  getRow: <K extends StatCategoryKey>(category: K, athleteId: string) => RowView<K> | undefined;
   getServerRows: <K extends StatCategoryKey>(category: K) => StatsRows<K>;
   isReadFailed: (category: StatCategoryKey) => boolean;
-  subscribeRow: (category: StatCategoryKey, userId: string, listener: () => void) => () => void;
+  subscribeRow: (category: StatCategoryKey, athleteId: string, listener: () => void) => () => void;
   subscribeCategory: (category: StatCategoryKey, listener: () => void) => () => void;
   saved: <K extends StatCategoryKey>(category: K, rows: readonly StatsFragment<K>[]) => void;
   swap: (stats: GameStatsSnapshot) => void;
@@ -44,19 +43,19 @@ export function createStatsStore(initial: GameStatsSnapshot | null): StatsStore 
   ) {
     const held = viewsOf(category);
     const next = new Map(others);
-    for (const row of rows.filter(isUserStatsRow)) {
-      const known = held?.get(row.user.id);
+    for (const row of rows) {
+      const known = held?.get(row.athlete.id);
       const isKnown = known?.server?.id === row.id && row.version <= known.server.version;
-      next.set(row.user.id, isKnown ? known : { server: row });
+      next.set(row.athlete.id, isKnown ? known : { server: row });
     }
     (views as Record<K, RowViews<K>>)[category] = next;
 
-    for (const [userId, { server }] of held ?? []) {
-      if (server && !next.has(userId)) removed.add(rowKey(category, server.id));
+    for (const [athleteId, { server }] of held ?? []) {
+      if (server && !next.has(athleteId)) removed.add(rowKey(category, server.id));
     }
-    const userIds = new Set([...(held?.keys() ?? []), ...next.keys()]);
-    const changed = [...userIds].filter((userId) => held?.get(userId) !== next.get(userId));
-    for (const userId of changed) tell(rowKey(category, userId));
+    const athleteIds = new Set([...(held?.keys() ?? []), ...next.keys()]);
+    const changed = [...athleteIds].filter((athleteId) => held?.get(athleteId) !== next.get(athleteId));
+    for (const athleteId of changed) tell(rowKey(category, athleteId));
     if (!held || changed.length > 0) tell(category);
   }
 
@@ -75,8 +74,7 @@ export function createStatsStore(initial: GameStatsSnapshot | null): StatsStore 
     const held = viewsOf(category);
     const rows: readonly StatsFragment<K>[] = stats[category] ?? [];
     const newer = rows.filter((row) => {
-      if (!isUserStatsRow(row)) return false;
-      const known = held?.get(row.user.id)?.server;
+      const known = held?.get(row.athlete.id)?.server;
       if (!known) return !removed.has(rowKey(category, row.id));
       return known.id === row.id && row.version > known.version;
     });
@@ -84,11 +82,11 @@ export function createStatsStore(initial: GameStatsSnapshot | null): StatsStore 
   }
 
   const store: StatsStore = {
-    getRow: (category, userId) => viewsOf(category)?.get(userId),
+    getRow: (category, athleteId) => viewsOf(category)?.get(athleteId),
     getServerRows: (category) =>
       [...(viewsOf(category)?.values() ?? [])].flatMap(({ server }) => server ?? []),
     isReadFailed,
-    subscribeRow: (category, userId, listener) => subscribe(rowKey(category, userId), listener),
+    subscribeRow: (category, athleteId, listener) => subscribe(rowKey(category, athleteId), listener),
     subscribeCategory: subscribe,
     saved: (category, rows) => putRows(category, rows, viewsOf(category)),
     swap: (stats) => swapWhere(stats, () => true),

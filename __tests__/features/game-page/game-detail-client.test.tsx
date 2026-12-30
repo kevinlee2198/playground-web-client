@@ -26,18 +26,18 @@ vi.mock("@/features/stats/game-stats", async () => {
   return {
     GameStats: ({ game }: { game: GameDetailFragment }) => {
       const failed = useFailedCategories(categories);
-      const aces = useStatsRow("TENNIS", "7")?.server?.aces;
+      const aces = useStatsRow("TENNIS", "athlete-7")?.server?.aces;
       const { enter } = useStatEntry();
-      const entering = useRowEntering("TENNIS", "7");
+      const entering = useRowEntering("TENNIS", "athlete-7");
       return (
         <>
           <p>
             {`${game.gameStatus} at ${game.place?.name}, failed: ${failed}, Alice's aces: ${aces}`}
           </p>
-          <p>{`entry: ${cellState(entering, "7", "aces", undefined)}`}</p>
-          <button onClick={() => enter("TENNIS", "7", "aces", 4)}>Enter aces</button>
-          <button onClick={() => enter("TENNIS", "7", "winners", 2)}>Enter winners</button>
-          <button onClick={() => enter("PICKLEBALL", "7", "dinks", 2)}>Enter dinks</button>
+          <p>{`entry: ${cellState(entering, "athlete-7", "aces", undefined)}`}</p>
+          <button onClick={() => enter("TENNIS", "athlete-7", "aces", 4)}>Enter aces</button>
+          <button onClick={() => enter("TENNIS", "athlete-7", "winners", 2)}>Enter winners</button>
+          <button onClick={() => enter("PICKLEBALL", "athlete-7", "dinks", 2)}>Enter dinks</button>
         </>
       );
     },
@@ -83,6 +83,7 @@ import {
   mockTennisStatsRow,
 } from "../../../tests/fixtures/mock-data/game-stats";
 import {
+  athleteIdOf,
   mockSingles,
   mockTeam,
   mockUserRef,
@@ -263,7 +264,7 @@ describe("GameDetailClient media", () => {
 });
 
 describe("GameDetailClient swaps", () => {
-  const aces = (count: number, version = 0) => [mockTennisStatsRow({ aces: count, version, user: alice })];
+  const aces = (count: number, version = 0) => [mockTennisStatsRow({ aces: count, version, athlete: { id: athleteIdOf(alice) } })];
   const at = (revision: number, gameStatus = "COMPLETE") =>
     ({ ...singlesGame(alice), revision, gameStatus }) as GameDetailFragment;
   const shown = () => screen.getByText(/failed/).textContent;
@@ -367,14 +368,14 @@ describe("GameDetailClient entries", () => {
   });
 
   it("saves for the page's person, and shows the stored row", async () => {
-    const row = mockTennisStatsRow({ aces: 4, version: 1, user: alice });
+    const row = mockTennisStatsRow({ aces: 4, version: 1, athlete: { id: athleteIdOf(alice) } });
     saveStats.mockResolvedValue({ kind: "worked", data: { stats: [row] } });
     render(client(mayEnter, { TENNIS: [] }));
 
     await enter("aces");
 
     expect(saveStats).toHaveBeenCalledExactlyOnceWith("TENNIS", "subject", "1", expect.any(String), {
-      "7": { aces: { shown: 4, send: { set: 4 } } },
+      "athlete-7": { aces: { shown: 4, send: { set: 4 } } },
     });
     expect(screen.getByText(/Alice's aces: 4$/)).toBeInTheDocument();
     expect(entry()).toBe("entry: saved");
@@ -402,6 +403,27 @@ describe("GameDetailClient entries", () => {
     await showGame({ ...mayEnter, ...singlesGame(null), canEnterStats: true });
 
     expect(entry()).toBe("entry: saved");
+    expect(told()).toEqual([]);
+  });
+
+  it.each([
+    ["on its way", () => new Promise(() => {}), "entry: saving"],
+    ["waiting", async () => ({ kind: "failed" }), "entry: notSaved"],
+  ])("keeps a number that is %s when the person changes sides", async (_what, answer, state) => {
+    saveStats.mockImplementation(answer);
+    render(client(mayEnter));
+    await enter("aces");
+
+    const [bea, mine] = mayEnter.sides;
+    await showGame({
+      ...mayEnter,
+      sides: [
+        { ...bea, athletes: [...bea.athletes, ...mine.athletes] },
+        { ...mine, athletes: [] },
+      ],
+    });
+
+    expect(entry()).toBe(state);
     expect(told()).toEqual([]);
   });
 
@@ -478,7 +500,7 @@ describe("GameDetailClient entries", () => {
 
   const storedLate = {
     kind: "worked",
-    data: { stats: [mockTennisStatsRow({ aces: 4, version: 1, user: alice })] },
+    data: { stats: [mockTennisStatsRow({ aces: 4, version: 1, athlete: { id: athleteIdOf(alice) } })] },
   };
   it.each([refused, storedLate])('says "not saved" when no answer comes for 40 seconds, and ignores a later one: $kind', async (late) => {
     vi.useFakeTimers();

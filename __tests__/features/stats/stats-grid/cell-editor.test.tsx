@@ -8,19 +8,15 @@ import { act, fireEvent, screen } from "@testing-library/react";
 import { StrictMode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { mockBasketballStatsRow } from "../../../../tests/fixtures/mock-data/game-stats";
-import type { MockUserRef } from "../../../../tests/fixtures/mock-data/games";
+import type { GridPlayer } from "@/features/stats/stats-grid/rows";
 import { renderWithMessages } from "../../../helpers/render-with-messages";
-import { statEntryOf, StatsProviders, storeOf } from "../../../helpers/sortable-stats-grid";
+import { gridPlayer, statEntryOf, StatsProviders, storeOf } from "../../../helpers/sortable-stats-grid";
 
-function player(id: string, displayName: string): MockUserRef {
-  return { __typename: "User", id, displayName, username: id, profilePicture: null };
-}
-
-const maya = player("1", "Maya Lee");
-const noor = player("2", "Noor Aziz");
+const maya = gridPlayer("1", "Maya Lee");
+const noor = gridPlayer("2", "Noor Aziz");
 
 function assistsOf(assists: number, version = 1) {
-  return { ...mockBasketballStatsRow({ version, assists }), user: maya };
+  return { ...mockBasketballStatsRow({ version, assists }), athlete: { id: maya.id } };
 }
 
 function setUp(category: StatCategoryKey = "BASKETBALL", canEdit = true) {
@@ -57,7 +53,7 @@ function setUp(category: StatCategoryKey = "BASKETBALL", canEdit = true) {
   return {
     activeCell,
     enter,
-    edit: (user: MockUserRef, targetId = "assists", text: string | null = null) =>
+    edit: (user: GridPlayer, targetId = "assists", text: string | null = null) =>
       act(() => activeCell.edit({ rowKey: user.id, targetId }, text)),
     event: (assists: number) => act(() => store.swap({ BASKETBALL: [assistsOf(assists, 2)] })),
     enterElsewhere: (field: string, value: number) =>

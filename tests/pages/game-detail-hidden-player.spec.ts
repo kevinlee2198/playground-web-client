@@ -13,111 +13,81 @@ import {
 import { test, expect } from "../fixtures/test-fixtures";
 
 const alice = mockUserRef("user-alice", "Alice Example");
-const bob = mockUserRef("user-bob", "Bob Example");
 const carol = mockUserRef("user-carol", "Carol Hidden");
-const hidden = { __typename: "HiddenUser" } as const;
 
-const home = mockTeam({
-  id: "team-home",
-  name: "Home",
-  athletes: mockAthletes(alice, nameless),
-});
+const [aliceAthlete, carolAthlete] = mockAthletes(alice, carol);
+const hiddenAthlete = { id: carolAthlete.id, person: nameless };
 
-test("team game: a member without a name shows as Athlete and hidden stat rows are left out", async ({
-  authenticatedPage,
-  next,
-}) => {
-  answerGamePage(
-    next,
-    {
-      id: "game-hidden-team",
-      gameStatus: "COMPLETE",
-      sides: [home, mockTeam({ id: "team-away", name: "Away", athletes: mockAthletes(bob) })],
-    },
-    {
-      BASKETBALL: [alice, bob, carol, hidden].map((user, i) =>
-        mockBasketballStatsRow({ id: String(i + 1), user, points: 10 + i }),
-      ),
-    },
-  );
-  await authenticatedPage.goto("/en/game/game-hidden-team");
+const home = mockTeam({ id: "team-home", name: "Home", athletes: [aliceAthlete, hiddenAthlete] });
 
-  await expect(authenticatedPage.getByText("Athlete", { exact: true })).toBeVisible();
-  await expect(authenticatedPage.getByRole("link", { name: "Athlete" })).toHaveCount(0);
-  await expect(authenticatedPage.getByText("2 members")).toHaveCount(2);
-  await expect(authenticatedPage.locator("main table").first()).toContainText(
-    "Alice Example",
-  );
-  await expect(authenticatedPage.locator("main")).not.toContainText(
-    "Carol Hidden",
-  );
-});
+const HIDDEN_VALUES = [carol.displayName, "Carol", carol.username];
 
-test.describe("what the browser receives", () => {
-  const HIDDEN_VALUES = ["hidden-row-id", "73519", "84627", "hidden-handle"];
-  const hiddenWithHandle = { ...hidden, id: "hidden-handle" };
+function expectNothingHidden(body: string) {
+  const withoutAthleteId = body.replaceAll(carolAthlete.id, "");
+  for (const value of [...HIDDEN_VALUES, carol.id]) expect(withoutAthleteId).not.toContain(value);
+}
+
+function collectFlights(page: Page): Promise<string>[] {
+  const bodies: Promise<string>[] = [];
+  page.on("response", (response) => {
+    if (new URL(response.url()).searchParams.has("_rsc")) {
+      bodies.push(response.text().catch(() => ""));
+    }
+  });
+  return bodies;
+}
+
+test.describe("a team game with a member without a name", () => {
   const game: Partial<MockGame> = {
-    id: "game-hidden-payload",
+    id: "game-hidden-team",
     gameStatus: "COMPLETE",
     sides: [home],
   };
   const rows = [
-    mockBasketballStatsRow({ id: "alice-row-id", user: alice, points: 10 }),
-    mockBasketballStatsRow({
-      id: "hidden-row-id",
-      user: hiddenWithHandle,
-      points: 73519,
-      assists: 84627,
-    }),
+    mockBasketballStatsRow({ id: "alice-row", athlete: { id: aliceAthlete.id }, points: 10 }),
+    mockBasketballStatsRow({ id: "hidden-row", athlete: { id: hiddenAthlete.id }, points: 11 }),
   ];
 
-  function collectFlights(page: Page): Promise<string>[] {
-    const bodies: Promise<string>[] = [];
-    page.on("response", (response) => {
-      if (new URL(response.url()).searchParams.has("_rsc")) {
-        bodies.push(response.text().catch(() => ""));
-      }
-    });
-    return bodies;
-  }
-
-  function expectNothingHidden(body: string) {
-    for (const value of HIDDEN_VALUES) expect(body).not.toContain(value);
-  }
-
-  test("the page has no trace of a hidden player's row", async ({ authenticatedPage, next }) => {
-    const flights = collectFlights(authenticatedPage);
+  test("shows their stats as Athlete's, and has no trace of who it is", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const flights = collectFlights(page);
     answerGamePage(next, game, { BASKETBALL: rows });
 
-    const response = await authenticatedPage.goto("/en/game/game-hidden-payload");
-    await expect(authenticatedPage.getByRole("rowheader", { name: "Alice Example" })).toBeVisible();
+    const response = await page.goto("/en/game/game-hidden-team");
 
+    const grid = page.getByRole("grid", { name: "Home" });
+    await expect(grid.getByRole("rowheader")).toHaveText([/Athlete/, /Alice Example/]);
+    await expect(grid.getByRole("gridcell", { name: "Athlete, Points, 11" })).toHaveText("11");
+    await expect(page.getByRole("link", { name: "Athlete" })).toHaveCount(0);
+    await expect(page.getByText("2 members")).toHaveCount(2);
     const document = await response!.text();
-    expect(document).toContain("alice-row-id");
+    expect(document).toContain("hidden-row");
     expectNothingHidden(document);
     for (const flight of await Promise.all(flights)) expectNothingHidden(flight);
-    expectNothingHidden((await authenticatedPage.getByRole("grid").allTextContents()).join(" "));
+    expectNothingHidden(await page.content());
   });
 
-  test("nor does a later refresh of the page", async ({ authenticatedPage, next }) => {
-    const flights = collectFlights(authenticatedPage);
+  test("nor has a later refresh of the page", async ({ authenticatedPage: page, next }) => {
+    const flights = collectFlights(page);
     answerGamePage(next, game, null);
-    await authenticatedPage.goto("/en/game/game-hidden-payload");
-    const retry = authenticatedPage.getByRole("button", { name: "Try again" });
+    await page.goto("/en/game/game-hidden-team");
+    const retry = page.getByRole("button", { name: "Try again" });
     await expect(retry).toBeVisible();
 
     answerGamePage(next, game, { BASKETBALL: rows });
     await retry.click();
-    await expect(authenticatedPage.getByRole("rowheader", { name: "Alice Example" })).toBeVisible();
+    await expect(page.getByRole("rowheader", { name: "Athlete" })).toBeVisible();
 
     const bodies = await Promise.all(flights);
-    expect(bodies.filter((body) => body.includes("alice-row-id"))).toHaveLength(1);
+    expect(bodies.filter((body) => body.includes("hidden-row"))).toHaveLength(1);
     for (const body of bodies) expectNothingHidden(body);
   });
 });
 
-test("singles game: a side without a name keeps its remove control and the stats show only accounts", async ({
-  authenticatedPage,
+test("a singles side without a name keeps its remove control and has its stats", async ({
+  authenticatedPage: page,
   next,
 }) => {
   answerGamePage(
@@ -126,26 +96,21 @@ test("singles game: a side without a name keeps its remove control and the stats
       id: "game-hidden-singles",
       sides: [
         mockSingles(alice, { id: "side-alice" }),
-        mockSingles(nameless, { id: "side-hidden" }),
+        { ...mockSingles(null, { id: "side-hidden" }), athletes: [hiddenAthlete] },
       ],
     }),
     {
-      TENNIS: [alice, carol].map((user, i) =>
-        mockTennisStatsRow({ id: String(i + 1), user, aces: 3 }),
-      ),
+      TENNIS: [
+        mockTennisStatsRow({ id: "1", athlete: { id: aliceAthlete.id }, aces: 3 }),
+        mockTennisStatsRow({ id: "2", athlete: { id: hiddenAthlete.id }, aces: 5 }),
+      ],
     },
   );
-  await authenticatedPage.goto("/en/game/game-hidden-singles");
+  await page.goto("/en/game/game-hidden-singles");
 
-  await expect(authenticatedPage.getByText("Athlete", { exact: true })).toBeVisible();
-  await expect(
-    authenticatedPage.getByRole("button", { name: "Remove member Athlete" }),
-  ).toBeVisible();
-  await expect(authenticatedPage.getByRole("link", { name: "Athlete" })).toHaveCount(0);
-  await expect(authenticatedPage.locator("main table").first()).toContainText(
-    "Alice Example",
-  );
-  await expect(authenticatedPage.locator("main")).not.toContainText(
-    "Carol Hidden",
-  );
+  const grid = page.getByRole("grid", { name: "Players" });
+  await expect(grid.getByRole("gridcell", { name: "Athlete, Aces, 5" })).toBeVisible();
+  await expect(grid.getByRole("gridcell", { name: "Alice Example, Aces, 3" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove member Athlete" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Athlete" })).toHaveCount(0);
 });

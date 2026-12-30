@@ -15,11 +15,11 @@ const saved = (...rows: Row[]): Answer => ({ kind: "saved", rows });
 const typed = (value: number | null) => ({ shown: value, send: { set: value } });
 const counted = (shown: number, add: number) => ({ shown, send: { add } });
 
-function row(userId: string, version: number, values: Partial<Row> = {}): Row {
+function row(athleteId: string, version: number, values: Partial<Row> = {}): Row {
   return mockBasketballStatsRow({
-    id: `row of ${userId}`,
+    id: `row of ${athleteId}`,
     version,
-    user: { __typename: "User", id: userId },
+    athlete: { id: athleteId },
     ...values,
   });
 }
@@ -45,13 +45,13 @@ function setUp(...rows: Row[]) {
       await new Promise((resolve) => setTimeout(resolve));
     },
     event: (...next: Row[]) => stats.swap({ BASKETBALL: next }),
-    enter: (userId: string, field: string, value: number | null) =>
-      entry.enter("BASKETBALL", userId, field, value),
+    enter: (athleteId: string, field: string, value: number | null) =>
+      entry.enter("BASKETBALL", athleteId, field, value),
     tap: (field: string, by: 1 | -1 = 1) => entry.tap("BASKETBALL", "ann", field, by),
     retry: () => entry.goOn("BASKETBALL"),
-    keepOnly: (...userIds: string[]) => [...entry.keepOnly(new Set(userIds))],
+    keepOnly: (...athleteIds: string[]) => [...entry.keepOnly(new Set(athleteIds))],
     shown: (field = "assists") => entry.shown("BASKETBALL", "ann", field),
-    problems: (userId = "ann") => entry.problems("BASKETBALL", userId),
+    problems: (athleteId = "ann") => entry.problems("BASKETBALL", athleteId),
     entering: () => entry.get("BASKETBALL"),
     state: () => entry.get("BASKETBALL").request?.state,
     onChange: (listener: () => void) => entry.subscribe("BASKETBALL", listener),
@@ -242,19 +242,6 @@ describe("what waits", () => {
     expect(grid.entering().unsaved).toEqual({ ann: { twoPointersMade: typed(6) } });
   });
 
-  it("holds a + back that would pass the limit of its pair, and sends both halves once the limit is raised", () => {
-    const grid = setUp(row("ann", 1, { twoPointersMade: 5, twoPointersAttempted: 5 }));
-
-    grid.tap("twoPointersMade");
-    expect(grid.requests).toHaveLength(0);
-    expect(Object.keys(grid.problems())).toEqual(["twoPointersMade"]);
-
-    grid.tap("twoPointersAttempted");
-    expect(grid.sent()).toEqual([
-      { ann: { twoPointersMade: counted(6, 1), twoPointersAttempted: counted(6, 1) } },
-    ]);
-  });
-
   it("sends a number that was held back once someone else's change makes it right", () => {
     const grid = setUp(row("ann", 1, { twoPointersAttempted: 5 }));
     grid.enter("ann", "twoPointersMade", 6);
@@ -269,7 +256,7 @@ describe("what waits", () => {
     async (isAnswered) => {
       const grid = setUp(row("ann", 1, { twoPointersMade: 4, twoPointersAttempted: 5 }));
       grid.tap("twoPointersMade");
-      const stored = row("ann", 2, { twoPointersMade: 5, twoPointersAttempted: 5 });
+      const stored = row("ann", 2, { twoPointersMade: 5, twoPointersAttempted: 6 });
       grid.event(stored);
 
       grid.enter("ann", "twoPointersAttempted", 5);

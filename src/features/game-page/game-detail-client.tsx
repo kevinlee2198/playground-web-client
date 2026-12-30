@@ -6,7 +6,7 @@ import { GameDetailHero } from "@/features/game-page/game-detail-hero";
 import { GameMediaSection } from "@/features/game-page/media/game-media-section";
 import { GameParticipants } from "@/features/game-page/game-participants";
 import { InvitationActionCard } from "@/features/game-page/invitation-action-card";
-import { accountIds } from "@/features/game/account-ids";
+import { ownAthleteId } from "@/features/game/own-athlete";
 import { sideName } from "@/features/game/score/side-name";
 import { ParticipationType } from "@/graphql/enums.generated";
 import { createStatsStore } from "@/features/stats/stats-grid/stats-store";
@@ -107,15 +107,14 @@ export function GameDetailClient({
     }
   }, [game, t]);
 
-  const isAthlete =
-    currentUserId != null && accountIds(game.sides).has(currentUserId);
+  const isAthlete = ownAthleteId(game.sides, currentUserId) !== null;
 
   const canContribute = game.canAddMedia;
 
   const hasOpenTeam = game.sides.some(({ canJoin }) => canJoin);
 
   return (
-    <>
+    <StatsStoreProvider value={statsStore}>
       <NotLive state={liveState} isSignedIn={currentUserId !== null} />
 
       <GameDetailHero game={game} />
@@ -149,13 +148,11 @@ export function GameDetailClient({
         />
       </section>
 
-      <StatsStoreProvider value={statsStore}>
-        <StatEntryProvider value={statEntry}>
-          <GameStats game={game} currentUserId={currentUserId} />
-        </StatEntryProvider>
-      </StatsStoreProvider>
+      <StatEntryProvider value={statEntry}>
+        <GameStats game={game} currentUserId={currentUserId} />
+      </StatEntryProvider>
 
       <div ref={announcerRef} className="sr-only" aria-live="polite" aria-atomic={true} />
-    </>
+    </StatsStoreProvider>
   );
 }

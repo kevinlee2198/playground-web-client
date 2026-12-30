@@ -1,6 +1,6 @@
 "use client";
 
-import { distinctNames } from "@/features/game-page/distinct-names";
+import { distinctNames } from "@/features/game/distinct-names";
 import { removeAthletes, removeSide } from "@/features/game-page/participant-actions";
 import { useJoin } from "@/features/game-page/use-join";
 import { sideName } from "@/features/game/score/side-name";

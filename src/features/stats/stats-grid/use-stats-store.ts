@@ -8,7 +8,6 @@ import {
 } from "@/features/stats/categories";
 import type { NumberStatKey } from "@/features/stats/definition";
 import type { StatSort } from "@/features/stats/sort";
-import type { UserRef } from "@/lib/types/game";
 import {
   createContext,
   useCallback,
@@ -17,7 +16,14 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { bestStats, type GridRow, gridRows, orderRows, type StatsViewer } from "./rows";
+import {
+  bestStats,
+  type GridPlayer,
+  type GridRow,
+  gridRows,
+  orderRows,
+  type StatsViewer,
+} from "./rows";
 import type { RowView, StatsStore } from "./stats-store";
 
 const StatsStoreContext = createContext<StatsStore | null>(null);
@@ -32,14 +38,14 @@ export function useStatsStore(): StatsStore {
 
 export function useStatsRow<K extends StatCategoryKey>(
   category: K,
-  userId: string,
+  athleteId: string,
 ): RowView<K> | undefined {
   const store = useStatsStore();
   const subscribe = useCallback(
-    (listener: () => void) => store.subscribeRow(category, userId, listener),
-    [store, category, userId],
+    (listener: () => void) => store.subscribeRow(category, athleteId, listener),
+    [store, category, athleteId],
   );
-  const read = () => store.getRow(category, userId);
+  const read = () => store.getRow(category, athleteId);
   return useSyncExternalStore(subscribe, read, read);
 }
 
@@ -81,7 +87,7 @@ export function useRecordedCategories(
 }
 
 interface GridRowsOptions {
-  players: readonly UserRef[];
+  players: readonly GridPlayer[];
   viewer: StatsViewer;
 }
 

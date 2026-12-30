@@ -27,11 +27,11 @@ describe("what is sent of the entries", () => {
 
     expect(changes).toEqual([
       {
-        userId: "7",
+        athleteId: "7",
         set: { walks: 0, strikeouts: null, win: true },
         increments: [{ field: "INNINGS_PITCHED", by: 4 }],
       },
-      { userId: "8", set: {}, increments: [{ field: "HITS_ALLOWED", by: -1 }] },
+      { athleteId: "8", set: {}, increments: [{ field: "HITS_ALLOWED", by: -1 }] },
     ]);
   });
 
@@ -79,7 +79,7 @@ describe("sends one category to its own action", () => {
       input: {
         gameId: "1",
         requestId: "request-1",
-        stats: [{ userId: "7", set: { assists: 5 }, increments: [] }],
+        stats: [{ athleteId: "7", set: { assists: 5 }, increments: [] }],
       },
       refreshes: false,
     });

@@ -1,6 +1,6 @@
 "use client";
 
-import { distinctNames } from "@/features/game-page/distinct-names";
+import { distinctNames } from "@/features/game/distinct-names";
 import {
   moveAthlete,
   removeAthletes,

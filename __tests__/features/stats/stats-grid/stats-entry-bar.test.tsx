@@ -13,22 +13,18 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import messages from "../../../../messages/en.json";
 import { mockBasketballStatsRow } from "../../../../tests/fixtures/mock-data/game-stats";
-import type { MockUserRef } from "../../../../tests/fixtures/mock-data/games";
+import type { GridPlayer } from "@/features/stats/stats-grid/rows";
 import { renderWithMessages } from "../../../helpers/render-with-messages";
-import { statEntryOf, StatsProviders, storeOf } from "../../../helpers/sortable-stats-grid";
+import { gridPlayer, statEntryOf, StatsProviders, storeOf } from "../../../helpers/sortable-stats-grid";
 import { CATEGORY_KEYS } from "../../../helpers/stat-fields";
 
 type Answer = SaveAnswer<"BASKETBALL">;
 
 const NO_ANSWER: Answer = { kind: "noAnswer" };
 
-function player(id: string, displayName: string): MockUserRef {
-  return { __typename: "User", id, displayName, username: id, profilePicture: null };
-}
-
-const maya = player("1", "Maya Lee");
-const noor = player("2", "Noor Aziz");
-const omar = player("3", "Omar Diaz");
+const maya = gridPlayer("1", "Maya Lee");
+const noor = gridPlayer("2", "Noor Aziz");
+const omar = gridPlayer("3", "Omar Diaz");
 
 function nameOf(category: StatCategoryKey, field: string): string {
   const path = `${STAT_CATEGORIES[category].definition.namespace}.${field}`.split(".");
@@ -62,7 +58,7 @@ function setUp(
     ...target,
     name: nameOf(category, target.id),
   }));
-  const barOf = (team: string, players: MockUserRef[]) => (
+  const barOf = (team: string, players: GridPlayer[]) => (
     <section aria-label={team}>
       <StatsEntryBar
         category={category}
@@ -75,7 +71,7 @@ function setUp(
       />
     </section>
   );
-  const barsWith = (home: MockUserRef[]) => (
+  const barsWith = (home: GridPlayer[]) => (
     <StatsProviders store={store} statEntry={statEntry}>
       {barOf("Home", home)}
       {barOf("Away", [omar])}
@@ -88,16 +84,16 @@ function setUp(
     focusActiveCell,
     tap: (name: string) =>
       act(() => fireEvent.click(within(bar()).getByRole("button", { name }))),
-    enter: (user: MockUserRef, field: string, value: CellValue) =>
+    enter: (user: GridPlayer, field: string, value: CellValue) =>
       act(() => statEntry.enter(category, user.id, field, value)),
     answer: (answer: Answer) => act(async () => answers.at(-1)!(answer)),
-    event: (user: MockUserRef, values: Parameters<typeof mockBasketballStatsRow>[0]) =>
-      act(() => store.swap({ BASKETBALL: [{ ...mockBasketballStatsRow(values), user }] })),
+    event: (user: GridPlayer, values: Parameters<typeof mockBasketballStatsRow>[0]) =>
+      act(() => store.swap({ BASKETBALL: [{ ...mockBasketballStatsRow(values), athlete: { id: user.id } }] })),
     removeNoor: () => {
       rerender(barsWith([maya]));
       act(() => void statEntry.keepOnly(new Set([maya.id, omar.id])));
     },
-    activate: (user: MockUserRef, targetId: string) =>
+    activate: (user: GridPlayer, targetId: string) =>
       act(() => activeCell.set({ rowKey: user.id, targetId })),
   };
 }
@@ -281,7 +277,7 @@ describe("+ and −", () => {
     expect(sent).toEqual([]);
   });
 
-  it.each<[string, StatCategoryKey, MockUserRef, string, string]>([
+  it.each<[string, StatCategoryKey, GridPlayer, string, string]>([
     ["the name of a player", "BASKETBALL", maya, "player", ""],
     ["a worked-out stat", "BASKETBALL", maya, "points", "Maya Lee, Points, no value"],
     ["a yes/no", "BASEBALL_PITCHING", maya, "win", "Maya Lee, Win, no value"],

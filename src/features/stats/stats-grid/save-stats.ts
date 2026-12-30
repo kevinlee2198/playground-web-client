@@ -4,14 +4,14 @@ import type { StatCategoryKey } from "@/features/stats/categories";
 import type { CellValue, Entries } from "./entering";
 
 interface StatsChange {
-  userId: string;
+  athleteId: string;
   set: Record<string, CellValue>;
   increments: { field: string; by: number }[];
 }
 
 export function changesOf(entries: Entries): StatsChange[] {
-  return Object.entries(entries).map(([userId, row]) => {
-    const change: StatsChange = { userId, set: {}, increments: [] };
+  return Object.entries(entries).map(([athleteId, row]) => {
+    const change: StatsChange = { athleteId, set: {}, increments: [] };
     for (const [key, { send }] of Object.entries(row)) {
       if ("set" in send) {
         change.set[key] = send.set;

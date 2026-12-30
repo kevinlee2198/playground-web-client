@@ -27,7 +27,7 @@ export function mockBasketballStatsRow(
   return {
     id: "1",
     version: 0,
-    user: { __typename: "User", id: "user-alice" },
+    athlete: { id: "athlete-user-alice" },
     points: null,
     assists: null,
     totalRebounds: null,
@@ -59,7 +59,7 @@ export function mockSoccerStatsRow(
   return {
     id: "1",
     version: 0,
-    user: { __typename: "User", id: "user-alice" },
+    athlete: { id: "athlete-user-alice" },
     goals: null,
     assists: null,
     shots: null,
@@ -77,7 +77,7 @@ export function mockTennisStatsRow(
   return {
     id: "1",
     version: 0,
-    user: { __typename: "User", id: "user-alice" },
+    athlete: { id: "athlete-user-alice" },
     aces: null,
     doubleFaults: null,
     firstServesIn: null,
@@ -105,7 +105,7 @@ export function mockBaseballPitchingStatsRow(
   return {
     id: "1",
     version: 0,
-    user: { __typename: "User", id: "user-alice" },
+    athlete: { id: "athlete-user-alice" },
     strikeouts: null,
     inningsPitched: null,
     hitsAllowed: null,
