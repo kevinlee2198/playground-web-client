@@ -197,47 +197,32 @@ describe("SinglesList", () => {
       expect(removeSide).toHaveBeenCalledExactlyOnceWith("alice", { id: side.id });
     });
 
-    it("no longer asks when somebody else has removed it meanwhile", async () => {
+    it.each<[string, string, Partial<Props>]>([
+      ["somebody else has removed the side", "Remove member Bob", { sides: [mine] }],
+      ["the organizer's rights are gone", "Remove member Bob", { canManageParticipants: false }],
+      ["leaving is not offered any more", "Leave Game", { canLeave: false }],
+    ])("no longer asks when %s, also when it is offered again", async (_when, name, change) => {
       const props: Props = {
-        sides: [bobsSide],
+        sides: [bobsSide, mine],
         gameId: "1",
         currentUserId: "1",
         canJoin: false,
-        canLeave: false,
+        canLeave: true,
         canManageParticipants: true,
         isLogged: false,
         hasNumbers: () => true,
       };
       const { rerender } = renderWithMessages(<SinglesList {...props} />);
-      fireEvent.click(screen.getByRole("button", { name: "Remove member Bob" }));
+      fireEvent.click(screen.getByRole("button", { name }));
+      expect(screen.getByRole("alertdialog")).toBeInTheDocument();
 
-      rerender(<SinglesList {...props} sides={[]} />);
-
+      rerender(<SinglesList {...props} {...change} />);
       await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+
+      rerender(<SinglesList {...props} />);
+      expect(screen.queryByRole("alertdialog")).toBeNull();
     });
   });
-
-  it.each(["Leave Game", "Remove member Me"])(
-    "says that %s is no longer possible when it is refused",
-    async (name) => {
-      const refused = {
-        kind: "refused",
-        error: { __typename: "RefusedError", reference: "reference-1" },
-      } as const;
-      vi.mocked(removeAthletes).mockResolvedValue(refused);
-      vi.mocked(removeSide).mockResolvedValue(refused);
-      renderList({ sides: [mine], canLeave: true, canManageParticipants: true });
-
-      fireEvent.click(screen.getByRole("button", { name }));
-
-      await waitFor(() =>
-        expect(toast.add).toHaveBeenCalledExactlyOnceWith({
-          title: "That's no longer possible. This page now shows the latest.",
-          type: "error",
-        }),
-      );
-    },
-  );
 
   const joining = { requestId: expect.any(String), gameId: "1", athlete: { userId: "1" } };
 

@@ -239,7 +239,10 @@ export function mockTeam(overrides?: Partial<MockSide>): MockSide {
   };
 }
 
-export function mockSingles(person: MockPerson | null, overrides?: Partial<MockSide>): MockSide {
+export function mockSingles(
+  person: MockPerson | null,
+  overrides?: Partial<Omit<MockSide, "athletes">>,
+): MockSide {
   const side = mockTeam({ name: null, ...overrides });
   const athletes = person ? mockAthletes(person) : [];
   return {
