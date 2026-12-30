@@ -152,7 +152,7 @@ function announcement(container: HTMLElement): string | null {
 }
 
 describe("GameDetailClient live announcements", () => {
-  it("announces a removal when a singles side loses its player", () => {
+  it("announces a removal when a singles side loses its athlete", () => {
     const { container, rerender } = render(client(singlesGame(alice)));
 
     rerender(client(singlesGame(null)));
@@ -160,7 +160,7 @@ describe("GameDetailClient live announcements", () => {
     expect(announcement(container)).toBe("game.live.participantRemoved");
   });
 
-  it("announces nothing when a player's name is hidden", () => {
+  it("announces nothing when an athlete's name is hidden", () => {
     const { container, rerender } = render(client(singlesGame(alice)));
 
     rerender(client(singlesGame(nameless)));
