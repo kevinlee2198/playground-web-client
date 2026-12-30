@@ -16,7 +16,6 @@ import {
   mockBasketballStatsRow,
   mockTennisStatsRow,
 } from "../../../../tests/fixtures/mock-data/game-stats";
-
 import { renderWithMessages } from "../../../helpers/render-with-messages";
 import {
   gridPlayer,
@@ -28,7 +27,6 @@ import {
   storeOf,
 } from "../../../helpers/sortable-stats-grid";
 
-type BasketballRow = BasketballStatsRowFragment;
 type GridProps = SortableStatsGridProps<BasketballStatsRowFragment>;
 
 const WATCHER: StatsViewer = { athleteId: null, enterStats: false, enterOwnStats: false };
@@ -38,8 +36,11 @@ const maya = gridPlayer("1", "Maya Lee");
 const noor = gridPlayer("2", "Noor Aziz");
 const omar = gridPlayer("3", "Omar Diaz");
 
-function statsOf(user: GridPlayer, values: Partial<BasketballRow> = {}): BasketballRow {
-  return { ...mockBasketballStatsRow(values), id: `row-${user.id}`, athlete: { id: user.id } };
+function statsOf(
+  { id }: GridPlayer,
+  values: Partial<BasketballStatsRowFragment> = {},
+): BasketballStatsRowFragment {
+  return { ...mockBasketballStatsRow(values), id: `row-${id}`, athlete: { id } };
 }
 
 const STATS = [
@@ -69,7 +70,7 @@ function renderGrid(props: Partial<GridProps> = {}) {
   return { update: (next: Partial<GridProps>) => rerender(gridElement(next)) };
 }
 
-function renderEditableRow(row?: BasketballRow, send?: SendStats) {
+function renderEditableRow(row?: BasketballStatsRowFragment, send?: SendStats) {
   const store = storeOf({ BASKETBALL: row ? [row] : [] });
   const statEntry = statEntryOf(store, [maya], send);
   const activeCell = createActiveCellStore({ rowKey: "1", targetId: "player" });

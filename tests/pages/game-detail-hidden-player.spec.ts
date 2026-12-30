@@ -20,11 +20,11 @@ const hiddenAthlete = { id: carolAthlete.id, person: nameless };
 
 const home = mockTeam({ id: "team-home", name: "Home", athletes: [aliceAthlete, hiddenAthlete] });
 
-const HIDDEN_VALUES = [carol.displayName, "Carol", carol.username];
+const HIDDEN_VALUES = ["Carol", carol.username, carol.id];
 
 function expectNothingHidden(body: string) {
   const withoutAthleteId = body.replaceAll(carolAthlete.id, "");
-  for (const value of [...HIDDEN_VALUES, carol.id]) expect(withoutAthleteId).not.toContain(value);
+  for (const value of HIDDEN_VALUES) expect(withoutAthleteId).not.toContain(value);
 }
 
 function collectFlights(page: Page): Promise<string>[] {

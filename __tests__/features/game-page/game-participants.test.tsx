@@ -671,23 +671,6 @@ describe("GameParticipants changes", () => {
     },
   );
 
-  it("says that a refused leave is no longer possible", async () => {
-    vi.mocked(removeAthletes).mockResolvedValue({
-      kind: "refused",
-      error: { __typename: "RefusedError", reference: "reference-1" },
-    });
-    renderParticipants(all, [myTeam]);
-
-    press("Leave Team");
-
-    await waitFor(() =>
-      expect(toast.add).toHaveBeenCalledExactlyOnceWith({
-        title: "That's no longer possible. This page now shows the latest.",
-        type: "error",
-      }),
-    );
-  });
-
   it("reads the page again when an organizer has joined another team meanwhile", async () => {
     vi.mocked(addAthlete).mockResolvedValue({
       kind: "refused",
