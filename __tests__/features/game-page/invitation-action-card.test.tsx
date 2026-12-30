@@ -28,7 +28,7 @@ function renderCard(
     <NextIntlClientProvider locale="en" messages={messages}>
       <InvitationActionCard
         invitation={invitation}
-        isParticipant={false}
+        isAthlete={false}
         canJoinTeam={false}
         canJoinGame={false}
         {...mayJoin}

@@ -14,14 +14,14 @@ import type { InvitationActionCardFragment } from "./invitation-action-card.gene
 
 interface InvitationActionCardProps {
   invitation: InvitationActionCardFragment;
-  isParticipant: boolean;
+  isAthlete: boolean;
   canJoinTeam: boolean;
   canJoinGame: boolean;
 }
 
 export function InvitationActionCard({
   invitation,
-  isParticipant,
+  isAthlete,
   canJoinTeam,
   canJoinGame,
 }: InvitationActionCardProps) {
@@ -29,7 +29,7 @@ export function InvitationActionCard({
   const tCommon = useTranslations("common");
   const [isPending, send] = useChange();
 
-  if (isParticipant) return null;
+  if (isAthlete) return null;
 
   function handleAccept() {
     send((owner) => acceptGameInvitation(owner, invitation.id));

@@ -107,7 +107,7 @@ export function GameDetailClient({
     }
   }, [game, t]);
 
-  const isParticipant =
+  const isAthlete =
     currentUserId != null && accountIds(game.sides).has(currentUserId);
 
   const canContribute = game.canAddMedia;
@@ -123,7 +123,7 @@ export function GameDetailClient({
       {game.viewerInvitation && (
         <InvitationActionCard
           invitation={game.viewerInvitation}
-          isParticipant={isParticipant}
+          isAthlete={isAthlete}
           canJoinTeam={hasOpenTeam}
           canJoinGame={game.canJoin}
         />
