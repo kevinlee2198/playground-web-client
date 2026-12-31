@@ -4,22 +4,24 @@ import type { AddAthleteInput } from "@/graphql/inputs.generated";
 import type { useChange } from "@/hooks/use-change";
 import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useRequestIds } from "./use-request-ids";
 
-export function useJoin(
-  send: ReturnType<typeof useChange>[1],
-  place: Omit<AddAthleteInput, "requestId">,
-): () => void {
+export function useAddAthlete(send: ReturnType<typeof useChange>[1]) {
   const t = useTranslations("common.outcomes");
   const router = useRouter();
-  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
+  const { requestIdFor, forget } = useRequestIds();
 
-  return () =>
+  return (place: Omit<AddAthleteInput, "requestId">, onAdded?: () => void): void => {
+    const requestId = requestIdFor(place.athlete);
     send((owner) => addAthlete(owner, { requestId, ...place }), {
-      worked: () => setRequestId(crypto.randomUUID()),
+      worked: () => {
+        forget(place.athlete);
+        onAdded?.();
+      },
       input: () => {
         toast.add({ title: t("refused"), type: "error" });
         router.refresh();
       },
     });
+  };
 }

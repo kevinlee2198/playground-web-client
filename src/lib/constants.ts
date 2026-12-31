@@ -55,6 +55,24 @@ export const SportFormat = {
 } as const;
 export type SportFormat = (typeof SportFormat)[keyof typeof SportFormat];
 
+const AthletesPerSide: Partial<Record<SportFormat, number>> = {
+  DOUBLES: 2,
+  THREE_ON_THREE: 3,
+  FIVE_ON_FIVE: 5,
+  SEVEN_ON_SEVEN: 7,
+  ELEVEN_ON_ELEVEN: 11,
+};
+
+export function getAthletesPerSide(format: SportFormat | null): number | null {
+  return (format && AthletesPerSide[format]) ?? null;
+}
+
+const PlacesAtFirst: Partial<Record<SportFormat, number>> = { SINGLES: 2, DOUBLES: 4 };
+
+export function getPlacesAtFirst(format: SportFormat | undefined): number | undefined {
+  return format && PlacesAtFirst[format];
+}
+
 export type SportScoreSettings =
   | { kind: "points" }
   | { kind: "sets"; unit: "set" | "game" }

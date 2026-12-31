@@ -63,6 +63,7 @@ import { GameParticipants } from "@/features/game-page/game-participants";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { toast } from "@/components/ui/toast";
 import {
+  mockAnswers,
   mockAthletes,
   mockGuest,
   mockSingles,
@@ -104,6 +105,7 @@ function participants(
   answers: Partial<GameDetailFragment>,
   teams: MockSide[] = [],
   stats: GameStatsSnapshot = {},
+  isComing = false,
 ) {
   const game = {
     id: "1",
@@ -114,13 +116,18 @@ function participants(
     visibility: "PUBLIC",
     viewerInvitation: null,
     participationType: "TEAM",
+    kind: null,
+    group: null,
+    places: null,
+    viewerAthlete: null,
+    answers: mockAnswers(),
     sides: teams,
     ...nothingAllowed,
     ...answers,
   } as unknown as GameDetailFragment;
   return (
     <StatsStoreProvider value={storeOf(stats)}>
-      <GameParticipants game={game} currentUserId="1" />
+      <GameParticipants game={game} currentUserId="1" isComing={isComing} />
     </StatsStoreProvider>
   );
 }

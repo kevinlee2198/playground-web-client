@@ -21,6 +21,8 @@ const DAY_OPTIONS: Record<GameDateStyle, DateTimeFormatOptions> = {
   clock: { month: "short", day: "numeric" },
 };
 
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
 const CLOCK_OPTIONS: DateTimeFormatOptions = { hour: "numeric", minute: "2-digit" };
 
 export function isDateOnly(
@@ -37,15 +39,21 @@ function formatAsWritten(
   return format.dateTime(new Date(`${local}Z`), { ...options, timeZone: "UTC" });
 }
 
-function startOf({ startedAt, startDate, localStart, timeZone }: GameDateSource) {
-  if (!startedAt) return { moment: startDate, local: localStart };
+type PlannedStart = Omit<GamePlan, "startDay">;
+
+function localTimeAt(moment: Date, { startDate, localStart, timeZone }: PlannedStart): string {
   try {
-    return { moment: startedAt, local: localDateTimeIn(new Date(startedAt), timeZone) };
+    return localDateTimeIn(moment, timeZone);
   } catch {
-    const sincePlan = Date.parse(startedAt) - Date.parse(startDate);
-    const local = new Date(Date.parse(`${localStart}Z`) + sincePlan).toISOString().slice(0, 16);
-    return { moment: startedAt, local };
+    const sincePlan = moment.getTime() - Date.parse(startDate);
+    return new Date(Date.parse(`${localStart}Z`) + sincePlan).toISOString().slice(0, 16);
   }
+}
+
+function startOf(game: GameDateSource) {
+  const { startedAt, startDate, localStart } = game;
+  if (!startedAt) return { moment: startDate, local: localStart };
+  return { moment: startedAt, local: localTimeAt(new Date(startedAt), game) };
 }
 
 function zoneName(moment: string, timeZone: string): string {
@@ -56,6 +64,10 @@ function zoneName(moment: string, timeZone: string): string {
   } catch {
     return timeZone;
   }
+}
+
+export function lastDayStart(startDate: string): Date {
+  return new Date(Date.parse(startDate) - ONE_DAY_MS);
 }
 
 export function formatGameDate(
@@ -82,6 +94,12 @@ export function formatGameDate(
     case "clock":
       return print(CLOCK_OPTIONS);
   }
+}
+
+export function formatLastDayStart(format: GameDateFormatter, game: PlannedStart): string {
+  const local = localTimeAt(lastDayStart(game.startDate), game);
+  const print = (options: DateTimeFormatOptions) => formatAsWritten(format, local, options);
+  return `${print({ weekday: "long", month: "short", day: "numeric" })}, ${print(CLOCK_OPTIONS)}`;
 }
 
 export function formatViewerTime(

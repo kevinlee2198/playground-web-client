@@ -270,8 +270,8 @@ describe("the groups of players", () => {
   });
 
   it("gives an account that is in the game twice a row for each place", () => {
-    const [first, person] = [mockAthletes(alice)[0], mockAthletes(alice)[0].person];
-    const home = { ...team("10", "Home", []), athletes: [first, { id: "second", person }] };
+    const [first] = mockAthletes(alice);
+    const home = { ...team("10", "Home", []), athletes: [first, { ...first, id: "second" }] };
     renderStats(teamGame({ sides: [home] }), {
       BASKETBALL: [
         mockBasketballStatsRow({ id: "a", athlete: { id: first.id }, points: 3 }),

@@ -1,0 +1,62 @@
+import { fireEvent, screen } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
+import { answerableGame, hoursFromNow, viewer } from "../../../helpers/answerable-game";
+import { renderWithMessages } from "../../../helpers/render-with-messages";
+
+vi.mock("@/features/game/answers/answer-game", () => ({ answerGame: vi.fn() }));
+vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
+
+import { answerGame } from "@/features/game/answers/answer-game";
+import { CardAnswer } from "@/features/game/answers/card-answer";
+import { GameAnswer, GameKind, GameStatus } from "@/graphql/enums.generated";
+
+const asked = answerableGame({ group: { id: "g" }, places: 10, inCount: 6 });
+
+it("asks somebody who is asked, and shows the server's answer until a newer game arrives", async () => {
+  vi.mocked(answerGame).mockResolvedValue({
+    kind: "worked",
+    data: {
+      __typename: "AnswerGameResponse",
+      game: {
+        ...asked,
+        answers: { count: { in: 7 }, waitingCount: 0 },
+        revision: 5,
+        viewerAthlete: viewer(GameAnswer.IN),
+      },
+    },
+  });
+  const { rerender } = renderWithMessages(<CardAnswer game={asked} />);
+  expect(screen.getByText("Are you in?")).toBeInTheDocument();
+  expect(screen.getByText("6 of 10 in")).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "I'm in" }));
+
+  expect(await screen.findByText("7 of 10 in")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "I'm in" })).toHaveAttribute("aria-pressed", "true");
+
+  rerender(<CardAnswer game={{ ...answerableGame({ inCount: 3, places: 10 }), revision: 6 }} />);
+  expect(screen.getByText("3 of 10 in")).toBeInTheDocument();
+});
+
+it("tells a player of a league team that the team counts on them", () => {
+  renderWithMessages(
+    <CardAnswer game={answerableGame({ kind: GameKind.REGULAR, viewerAthlete: viewer(null) })} />,
+  );
+  expect(screen.getByText("Your team counts on you. Are you in?")).toBeInTheDocument();
+});
+
+it("shows somebody who is not asked only how many are in", () => {
+  renderWithMessages(<CardAnswer game={answerableGame({ inCount: 6 })} />);
+  expect(screen.getByText("6 in")).toBeInTheDocument();
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
+it.each([
+  ["nobody is in and nobody is asked", answerableGame()],
+  ["its start has passed", { ...asked, startDate: hoursFromNow(-1) }],
+  ["somebody started it early", { ...asked, gameStatus: GameStatus.IN_PROGRESS }],
+  ["it is cancelled", { ...asked, gameStatus: GameStatus.CANCELLED }],
+])("shows nothing when %s", (_when, game) => {
+  const { container } = renderWithMessages(<CardAnswer game={game} />);
+  expect(container).toBeEmptyDOMElement();
+});

@@ -45,6 +45,7 @@ function renderList(overrides: Partial<Props> = {}) {
     sides: [bobsSide],
     gameId: "1",
     currentUserId: "1",
+    isComing: false,
     canJoin: false,
     canLeave: false,
     canManageParticipants: false,
@@ -71,6 +72,7 @@ describe("SinglesList", () => {
         sides={[mine]}
         gameId="1"
         currentUserId="1"
+        isComing={false}
         canJoin={false}
         canLeave={false}
         canManageParticipants={false}
@@ -206,6 +208,7 @@ describe("SinglesList", () => {
         sides: [bobsSide, mine],
         gameId: "1",
         currentUserId: "1",
+        isComing: false,
         canJoin: false,
         canLeave: true,
         canManageParticipants: true,

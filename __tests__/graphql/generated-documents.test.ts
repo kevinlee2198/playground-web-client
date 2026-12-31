@@ -133,13 +133,7 @@ describe("generated documents", () => {
     expect(misnamed).toEqual([]);
   });
 
-  it("ask for every action of each enum they ask an action of, but those whose screen is not built yet", () => {
-    const withoutAScreenYet = [
-      "GameAction.ANSWER",
-      "GameAction.BRING_GUEST",
-      "GameSideAction.ADD_PARTICIPANTS",
-      "GameSideAction.ANSWER",
-    ];
+  it("ask for every action of each enum they ask an action of", () => {
     const asked = new Set(
       questions.map(({ about, action }) => `${actionsAbout(about).name}.${action}`),
     );
@@ -148,7 +142,7 @@ describe("generated documents", () => {
     const actions = [...enums].flatMap((actionsOfOne) =>
       actionsOfOne.getValues().map(({ name }) => `${actionsOfOne.name}.${name}`),
     );
-    expect(actions.filter((action) => !asked.has(action)).sort()).toEqual(withoutAScreenYet);
+    expect(actions.filter((action) => !asked.has(action))).toEqual([]);
   });
 
   it("do not ask can(action: …) about a chat or its members in the list of chats or in an event", () => {

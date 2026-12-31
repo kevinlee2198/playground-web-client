@@ -1,0 +1,16 @@
+query Guests($after: String) {
+  me {
+    guests(first: 20, after: $after) {
+      edges {
+        node {
+          id
+          displayName
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+}

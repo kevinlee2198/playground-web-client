@@ -1,6 +1,7 @@
 "use client";
 
 import { BreathingDot } from "@/features/game/breathing-dot";
+import { CardAnswer } from "@/features/game/answers/card-answer";
 import { FollowingAvatars } from "@/features/game/following-avatars";
 import { GameTime } from "@/features/game/game-time";
 import { GameScore } from "@/features/game/score/game-score";
@@ -129,10 +130,11 @@ export function GameCard({
   }
 
   return (
-    <Link href={`/game/${game.id}`} className="block contain-inline-size group/game-card">
+    <div className="contain-inline-size group/game-card">
       <div
         className={cn(
           "relative overflow-hidden rounded-2xl bg-card text-card-foreground shadow-card transition-[transform,box-shadow] duration-[var(--duration-normal)] ease-[var(--ease-default)] touch-manipulation",
+          "has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring",
           "group-hover/game-card:-translate-y-0.5 group-hover/game-card:shadow-card-hover",
           washClass,
           isLive ? "border-2 border-live shadow-card-hover" : "border border-border",
@@ -156,7 +158,10 @@ export function GameCard({
           )}
         />
 
-        <div className="relative space-y-3 p-4 sm:p-5">
+        <Link
+          href={`/game/${game.id}`}
+          className="relative block space-y-3 p-4 outline-none sm:p-5"
+        >
           {showFollowing ? (
             <FollowingAvatars
               followingUsers={game.viewerFollowingUsers}
@@ -235,8 +240,10 @@ export function GameCard({
               </TypographyMuted>
             ) : null}
           </div>
-        </div>
+        </Link>
+
+        <CardAnswer game={game} />
       </div>
-    </Link>
+    </div>
   );
 }

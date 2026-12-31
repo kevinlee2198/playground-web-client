@@ -65,9 +65,11 @@ it.each([
   ["follow-requests", () => import("@/app/api/read/follow-requests/route")],
   ["game-invitations", () => import("@/app/api/read/game-invitations/route")],
   ["game-members", () => import("@/app/api/read/game-members/route")],
+  ["guests", () => import("@/app/api/read/guests/route")],
   ["mutual-follows", () => import("@/app/api/read/mutual-follows/route")],
   ["my-games", () => import("@/app/api/read/my-games/route")],
   ["my-leagues", () => import("@/app/api/read/my-leagues/route")],
+  ["not-answered", () => import("@/app/api/read/not-answered/route")],
   ["notifications", () => import("@/app/api/read/notifications/route")],
 ])(
   "%s asks for a sign-in and sends nothing when there is no session",
@@ -96,6 +98,14 @@ const chatRooms = {
   edges: [{ node: { __typename: "GroupChatRoom", id: "21", name: "Sunday Group" } }],
   pageInfo: { hasNextPage: false, endCursor: null },
 };
+const guests = {
+  edges: [{ node: { id: "71", displayName: "Gus" } }],
+  pageInfo: { hasNextPage: false, endCursor: null },
+};
+const notAnswered = {
+  edges: [{ node: { id: "81", person: { name: "Ada", user: null } } }],
+  pageInfo: { hasNextPage: false, endCursor: null },
+};
 const invitations = {
   pending: {
     edges: [{ node: { id: "1", invitee: { id: "11", displayName: "Ada" }, status: GameInvitationStatus.PENDING } }],
@@ -119,6 +129,23 @@ it.each([
     data: { blockedUsers },
     list: blockedUsers,
     asksFor: "($after:String){blockedUsers(first:50 after:$after){",
+  },
+  {
+    path: "guests",
+    load: () => import("@/app/api/read/guests/route"),
+    variables: { after: "cursor-20" },
+    data: { me: { guests } },
+    list: guests,
+    asksFor: "($after:String){me{guests(first:20 after:$after){",
+  },
+  {
+    path: "not-answered",
+    load: () => import("@/app/api/read/not-answered/route"),
+    variables: { gameId: "1", after: "cursor-20" },
+    data: { game: { answers: { notAnswered } } },
+    list: notAnswered,
+    asksFor:
+      "($gameId:ID!$after:String){game(id:$gameId){answers{notAnswered(first:20 after:$after){",
   },
   {
     path: "chat-messages",

@@ -1,12 +1,13 @@
 "use client";
 
-import { distinctNames } from "@/features/game/distinct-names";
+import { AnswerCount } from "@/features/game/answers/answer-count";
+import { answerGame } from "@/features/game/answers/answer-game";
+import { isLeagueGame } from "@/features/game/answers/answerable-game";
 import {
   moveAthlete,
   removeAthletes,
   removeSide,
 } from "@/features/game-page/participant-actions";
-import { useJoin } from "@/features/game-page/use-join";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,18 +28,26 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
-import { Person, personName } from "@/components/playground/person";
-import type { PersonFragment } from "@/components/playground/person.generated";
-import type { GameSideFragment } from "@/features/game/game-detail.generated";
+import type {
+  GameAthleteFragment,
+  GameDetailFragment,
+  GameSideFragment,
+} from "@/features/game/game-detail.generated";
 import { ownAthlete } from "@/features/game/own-athlete";
 import { sideName } from "@/features/game/score/side-name";
 import type { HasNumbers } from "@/features/stats/stats-grid/use-stats-store";
-import { ParticipationType } from "@/graphql/enums.generated";
+import { GameAnswer, ParticipationType } from "@/graphql/enums.generated";
 import { useChange } from "@/hooks/use-change";
+import { useRouter } from "@/i18n/navigation";
+import { getAthletesPerSide, getFormatFromMetadata } from "@/lib/constants";
 import { cn } from "@/lib/utils";
-import { ArrowRightLeft, ChevronRight, MoreHorizontal, Trash2, X } from "lucide-react";
+import { MoreHorizontal, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
+import { AthleteRow } from "./athlete-row";
+import { AthleteRows } from "./athlete-rows";
+import { focusParticipantsTitle, participantsTitle } from "./participants-title";
+import { useAddAthlete } from "./use-add-athlete";
 
 const BORDER_COLORS = [
   "border-l-primary",
@@ -50,10 +59,9 @@ const BORDER_COLORS = [
 interface TeamCardProps {
   team: GameSideFragment;
   otherTeams: GameSideFragment[];
-  gameId: string;
+  game: GameDetailFragment;
+  isComing: boolean;
   currentUserId: string;
-  canLeave: boolean;
-  canManageParticipants: boolean;
   hasNumbers: HasNumbers;
   sideIndex: number;
 }
@@ -61,67 +69,68 @@ interface TeamCardProps {
 export function TeamCard({
   team,
   otherTeams,
-  gameId,
+  game,
+  isComing,
   currentUserId,
-  canLeave,
-  canManageParticipants,
   hasNumbers,
   sideIndex,
 }: TeamCardProps) {
-  const { athletes, canJoin } = team;
+  const { id: gameId, canLeave, canAddParticipants: canManageParticipants } = game;
+  const { athletes, canJoin, canAnswer } = team;
   const t = useTranslations();
-  const [isPending, send] = useChange();
-  const join = useJoin(send, {
-    gameId,
-    sideId: team.id,
-    athlete: { userId: currentUserId },
-  });
+  const router = useRouter();
+  const change = useChange();
+  const [isPending, send] = change;
+  const addAthlete = useAddAthlete(send);
   const [showRemoveTeamDialog, setShowRemoveTeamDialog] = useState(false);
   const [showLeaveDialog, setShowLeaveDialog] = useState(false);
   const leaveButtonRef = useRef<HTMLButtonElement>(null);
   const optionsButtonRef = useRef<HTMLButtonElement>(null);
-  const [idToRemove, setIdToRemove] = useState<string | null>(null);
 
   const viewer = ownAthlete([team], currentUserId);
   const viewerOnOtherTeam = ownAthlete(otherTeams, currentUserId);
-  const athleteToRemove = athletes.find(({ id }) => id === idToRemove);
 
   const showLeaveButton = viewer !== undefined && canLeave;
 
   const borderColor = BORDER_COLORS[sideIndex % BORDER_COLORS.length];
   const teamName = sideName(team, ParticipationType.TEAM, t);
-  const names = distinctNames(
-    athletes.map(({ person }) => personName(person, t)),
-    t,
-  );
+  const areAnswersKnown = isComing && team.answers.notAnswered !== null;
+  const cannot = (isComing && team.cannot) || [];
 
   if (showLeaveDialog && !showLeaveButton) setShowLeaveDialog(false);
   if (showRemoveTeamDialog && !canManageParticipants) setShowRemoveTeamDialog(false);
-  if (idToRemove && !(canManageParticipants && athleteToRemove)) setIdToRemove(null);
 
-  function handleMoveAthlete(athleteId: string, sideId: string): void {
-    send((owner) => moveAthlete(owner, { athleteId, sideId }), {
-      worked: () =>
-        document.getElementById("participants-title")?.focus({ preventScroll: true }),
-    });
-  }
-
-  function handleJoinTeam(): void {
-    if (viewerOnOtherTeam) handleMoveAthlete(viewerOnOtherTeam.id, team.id);
-    else join();
-  }
-
-  function handleRemoveAthlete(id: string): void {
-    send((owner) => removeAthletes(owner, { gameId, athleteIds: [id] }), {
+  function handleAnswerOnThisTeam(): void {
+    send((owner) => answerGame(owner, { gameId, answer: GameAnswer.IN, sideId: team.id }), {
       worked: () => {
-        setShowLeaveDialog(false);
-        setIdToRemove(null);
+        focusParticipantsTitle();
+        router.refresh();
       },
     });
   }
 
+  function handleJoinTeam(): void {
+    if (canAnswer) {
+      handleAnswerOnThisTeam();
+    } else if (viewerOnOtherTeam) {
+      send(
+        (owner) => moveAthlete(owner, { athleteId: viewerOnOtherTeam.id, sideId: team.id }),
+        { worked: focusParticipantsTitle },
+      );
+    } else {
+      addAthlete({ gameId, sideId: team.id, athlete: { userId: currentUserId } });
+    }
+  }
+
   function handleLeaveTeam(): void {
-    if (viewer) handleRemoveAthlete(viewer.id);
+    if (!viewer) return;
+    send((owner) => removeAthletes(owner, { gameId, athleteIds: [viewer.id] }), {
+      worked: () => setShowLeaveDialog(false),
+    });
+  }
+
+  function isSilent({ answer }: GameAthleteFragment): boolean {
+    return areAnswersKnown && answer === null;
   }
 
   function handleRemoveTeam(): void {
@@ -129,6 +138,13 @@ export function TeamCard({
       worked: () => setShowRemoveTeamDialog(false),
     });
   }
+
+  const joinButton =
+    canAnswer || canJoin ? (
+      <Button variant="outline" size="sm" onClick={handleJoinTeam} disabled={isPending}>
+        {t(canAnswer ? "game.answers.joinThisTeam" : "game.participants.joinTeam")}
+      </Button>
+    ) : null;
 
   return (
     <>
@@ -164,16 +180,7 @@ export function TeamCard({
                 {t("game.participants.leaveTeam")}
               </Button>
             )}
-            {canJoin && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleJoinTeam}
-                disabled={isPending}
-              >
-                {t("game.participants.joinTeam")}
-              </Button>
-            )}
+            {joinButton}
             {canManageParticipants && (
               <DropdownMenu>
                 <DropdownMenuTrigger
@@ -204,40 +211,56 @@ export function TeamCard({
           </div>
         </div>
 
+        {isComing && isLeagueGame(game) ? (
+          <div className="px-4 pb-1">
+            <AnswerCount
+              count={team.answers}
+              playing={
+                areAnswersKnown ? getAthletesPerSide(getFormatFromMetadata(game.metadata)) : null
+              }
+            />
+          </div>
+        ) : null}
+
         <div className="px-4 pb-4">
           {athletes.length > 0 ? (
-            <div className="divide-y divide-border">
-              {athletes.map(({ id, person }, index) => (
-                <AthleteRow
-                  key={id}
-                  person={person}
-                  isCurrentUser={id === viewer?.id}
-                  canManage={canManageParticipants}
-                  distinctName={names[index]}
-                  otherTeams={otherTeams}
-                  isPending={isPending}
-                  onMove={(sideId) => handleMoveAthlete(id, sideId)}
-                  onRemove={() => setIdToRemove(id)}
-                />
-              ))}
-            </div>
+            <AthleteRows
+              athletes={athletes}
+              optionsOf={(athlete) => ({
+                teamsToMoveTo: canManageParticipants ? otherTeams : [],
+                canPutIn: team.canAddParticipants && isSilent(athlete),
+                canTakeOff:
+                  canManageParticipants || team.canAddParticipants || athlete.broughtByViewer,
+              })}
+              isSilent={isSilent}
+              gameId={gameId}
+              sideId={team.id}
+              isComing={isComing}
+              currentUserId={currentUserId}
+              hasNumbers={hasNumbers}
+              change={change}
+            />
           ) : (
             <div className="py-8 flex flex-col items-center gap-3">
               <TypographyMuted className="text-center">
                 {t("game.participants.noMembersYet")}
               </TypographyMuted>
-              {canJoin && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleJoinTeam}
-                  disabled={isPending}
-                >
-                  {t("game.participants.joinTeam")}
-                </Button>
-              )}
+              {joinButton}
             </div>
           )}
+
+          {cannot.length > 0 ? (
+            <div className="mt-2 border-t border-border pt-3">
+              <TypographyMuted>{t("game.answers.cannot")}</TypographyMuted>
+              <ul className="divide-y divide-border">
+                {cannot.map(({ id, person }) => (
+                  <li key={id}>
+                    <AthleteRow person={person} isCurrentUser={person.user?.id === currentUserId} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </div>
       </div>
 
@@ -249,7 +272,7 @@ export function TeamCard({
         confirmLabel={t(isPending ? "common.pending.leaving" : "game.participants.leaveTeam")}
         onConfirm={handleLeaveTeam}
         isSending={isPending}
-        finalFocus={() => leaveButtonRef.current ?? document.getElementById("participants-title")}
+        finalFocus={() => leaveButtonRef.current ?? participantsTitle()}
       />
 
       <AlertDialog
@@ -257,7 +280,7 @@ export function TeamCard({
         onOpenChange={isPending ? undefined : setShowRemoveTeamDialog}
       >
         <AlertDialogContent
-          finalFocus={() => optionsButtonRef.current ?? document.getElementById("participants-title")}
+          finalFocus={() => optionsButtonRef.current ?? participantsTitle()}
         >
           <AlertDialogHeader>
             <AlertDialogTitle>
@@ -285,151 +308,6 @@ export function TeamCard({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      <AlertDialog
-        open={athleteToRemove !== undefined}
-        onOpenChange={isPending ? undefined : () => setIdToRemove(null)}
-      >
-        <AlertDialogContent finalFocus={() => document.getElementById("participants-title")}>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t("game.participants.removeMember")}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {athleteToRemove
-                ? t("game.participants.removeMemberConfirm", {
-                    userName: personName(athleteToRemove.person, t),
-                  })
-                : ""}
-              {athleteToRemove && hasNumbers([athleteToRemove])
-                ? ` ${t("game.participants.removeStatsWarning", {
-                    name: personName(athleteToRemove.person, t),
-                  })}`
-                : null}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isPending}>
-              {t("common.actions.cancel")}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (athleteToRemove) handleRemoveAthlete(athleteToRemove.id);
-              }}
-              disabled={isPending}
-              focusableWhenDisabled
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              {isPending
-                ? t("common.pending.removing")
-                : t("common.actions.remove")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
-  );
-}
-
-interface AthleteRowProps {
-  person: PersonFragment;
-  isCurrentUser: boolean;
-  canManage: boolean;
-  distinctName: string;
-  otherTeams: GameSideFragment[];
-  isPending: boolean;
-  onMove: (sideId: string) => void;
-  onRemove: () => void;
-}
-
-function AthleteRow({
-  person,
-  isCurrentUser,
-  canManage,
-  distinctName,
-  otherTeams,
-  isPending,
-  onMove,
-  onRemove,
-}: AthleteRowProps) {
-  const t = useTranslations();
-
-  return (
-    <div
-      className={cn(
-        "group/roster-row flex items-center gap-3 py-2.5 px-1",
-        isCurrentUser && "bg-secondary rounded-md",
-      )}
-    >
-      <Person person={person} />
-
-      {isCurrentUser && (
-        <Badge
-          variant="secondary"
-          aria-label={t("common.labels.you")}
-          className="shrink-0"
-        >
-          {t("common.labels.you")}
-        </Badge>
-      )}
-
-      <div className="ml-auto flex items-center gap-1 shrink-0">
-        {person.user && (
-          <ChevronRight
-            className="size-3.5 text-muted-foreground [@media(hover:hover)]:hidden"
-            aria-hidden="true"
-          />
-        )}
-
-        {canManage && (
-          <div className="opacity-0 transition-opacity group-hover/roster-row:opacity-100 group-focus-within/roster-row:opacity-100 has-data-popup-open:opacity-100 [@media(hover:hover)]:-my-1.5 [@media(hover:none)]:opacity-100">
-            {otherTeams.length > 0 ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      disabled={isPending}
-                      aria-label={t("game.participants.memberOptions", { name: distinctName })}
-                      className="min-h-11 min-w-11"
-                    />
-                  }
-                >
-                  <MoreHorizontal className="h-4 w-4" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-auto max-w-72 wrap-anywhere">
-                  {otherTeams.map((team) => (
-                    <DropdownMenuItem key={team.id} onClick={() => onMove(team.id)}>
-                      <ArrowRightLeft className="h-4 w-4" />
-                      {otherTeams.length === 1
-                        ? t("game.participants.moveToOtherTeam")
-                        : t("game.participants.moveToTeam", {
-                            teamName: sideName(team, ParticipationType.TEAM, t),
-                          })}
-                    </DropdownMenuItem>
-                  ))}
-                  <DropdownMenuItem variant="destructive" onClick={onRemove}>
-                    <X className="h-4 w-4" />
-                    {t("common.actions.remove")}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : (
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={onRemove}
-                disabled={isPending}
-                aria-label={t("game.participants.removeMemberNamed", { name: distinctName })}
-                className="min-h-11 min-w-11"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            )}
-          </div>
-        )}
-      </div>
-    </div>
   );
 }

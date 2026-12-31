@@ -2,14 +2,13 @@
 
 import { distinctNames } from "@/features/game/distinct-names";
 import { removeAthletes, removeSide } from "@/features/game-page/participant-actions";
-import { useJoin } from "@/features/game-page/use-join";
+import { useAddAthlete } from "@/features/game-page/use-add-athlete";
 import { ownAthlete } from "@/features/game/own-athlete";
 import { sideName } from "@/features/game/score/side-name";
 import type { HasNumbers } from "@/features/stats/stats-grid/use-stats-store";
 import { ChangeQuestion } from "@/components/playground/change-question";
 import { Person } from "@/components/playground/person";
 import { Button } from "@/components/ui/button";
-import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { ParticipationType } from "@/graphql/enums.generated";
 import type { GameSideFragment } from "@/features/game/game-detail.generated";
 import { useChange } from "@/hooks/use-change";
@@ -17,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { UserPlus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
+import { participantsTitle } from "./participants-title";
 
 const NOBODY = { name: null, user: null };
 
@@ -24,6 +24,7 @@ interface SinglesListProps {
   sides: GameSideFragment[];
   gameId: string;
   currentUserId: string;
+  isComing: boolean;
   canJoin: boolean;
   canLeave: boolean;
   canManageParticipants: boolean;
@@ -35,6 +36,7 @@ export function SinglesList({
   sides,
   gameId,
   currentUserId,
+  isComing,
   canJoin,
   canLeave,
   canManageParticipants,
@@ -43,7 +45,7 @@ export function SinglesList({
 }: SinglesListProps) {
   const t = useTranslations();
   const [isPending, send] = useChange();
-  const handleJoinGame = useJoin(send, { gameId, athlete: { userId: currentUserId } });
+  const addAthlete = useAddAthlete(send);
 
   const [isAskingToLeave, setIsAskingToLeave] = useState(false);
   const [idToRemove, setIdToRemove] = useState<string | null>(null);
@@ -60,9 +62,18 @@ export function SinglesList({
   );
 
   if (isAskingToLeave && !showLeaveButton) setIsAskingToLeave(false);
-  if (idToRemove && !(canManageParticipants && sideToRemove)) setIdToRemove(null);
+  if (idToRemove && !(sideToRemove && canRemove(sideToRemove))) setIdToRemove(null);
 
   const losesScoreOnLeaving = !isLogged && viewerSide?.score != null;
+
+  function canRemove(side: GameSideFragment): boolean {
+    if (isComing && side === viewerSide) return false;
+    return canManageParticipants || side.athletes.some(({ broughtByViewer }) => broughtByViewer);
+  }
+
+  function handleJoinGame(): void {
+    addAthlete({ gameId, athlete: { userId: currentUserId } });
+  }
 
   function handleLeaveGame(): void {
     if (!viewer) return;
@@ -71,8 +82,25 @@ export function SinglesList({
     });
   }
 
-  function handleRemoveSide(id: string): void {
-    send((owner) => removeSide(owner, { id }), { worked: () => setIdToRemove(null) });
+  function handleRemove({ id, athletes }: GameSideFragment): void {
+    const worked = () => setIdToRemove(null);
+    if (athletes.length > 0 && (isComing || !canManageParticipants)) {
+      const athleteIds = athletes.map((athlete) => athlete.id);
+      send((owner) => removeAthletes(owner, { gameId, athleteIds }), { worked });
+    } else {
+      send((owner) => removeSide(owner, { id }), { worked });
+    }
+  }
+
+  function removeQuestion(side: GameSideFragment): string {
+    const name = sideName(side, ParticipationType.INDIVIDUAL, t);
+    if (isComing) return t("game.answers.takeOffQuestion", { name });
+    return t(
+      side.score
+        ? "game.participants.removeScoredSideWarning"
+        : "game.participants.removeStatsWarning",
+      { name },
+    );
   }
 
   return (
@@ -106,15 +134,7 @@ export function SinglesList({
         )}
       </div>
 
-      {sides.length === 0 ? (
-        <Empty className="border-none">
-          <EmptyHeader>
-            <EmptyDescription>
-              {t("game.participants.noParticipants")}
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      ) : (
+      {sides.length > 0 ? (
         <div
           className={cn(
             sides.length === 2
@@ -146,17 +166,22 @@ export function SinglesList({
                   )}
                 />
 
-                {canManageParticipants && (
+                {canRemove(side) && (
                   <Button
                     variant="ghost"
                     size="icon"
                     onClick={() =>
-                      hasNumbers(side.athletes)
+                      isComing || hasNumbers(side.athletes)
                         ? setIdToRemove(side.id)
-                        : handleRemoveSide(side.id)
+                        : handleRemove(side)
                     }
                     disabled={isPending}
-                    aria-label={t("game.participants.removeMemberNamed", { name: names[index] })}
+                    aria-label={t(
+                      isComing
+                        ? "game.answers.takeOffNamed"
+                        : "game.participants.removeMemberNamed",
+                      { name: names[index] },
+                    )}
                     className="relative z-10 min-h-11 min-w-11 shrink-0"
                   >
                     <X className="h-4 w-4" />
@@ -166,7 +191,7 @@ export function SinglesList({
             );
           })}
         </div>
-      )}
+      ) : null}
 
       <ChangeQuestion
         open={isAskingToLeave}
@@ -180,29 +205,24 @@ export function SinglesList({
         confirmLabel={t(isPending ? "common.pending.leaving" : "game.participants.leaveGame")}
         onConfirm={handleLeaveGame}
         isSending={isPending}
-        finalFocus={() => leaveButtonRef.current ?? document.getElementById("participants-title")}
+        finalFocus={() => leaveButtonRef.current ?? participantsTitle()}
       />
       <ChangeQuestion
         open={sideToRemove !== undefined}
         onOpenChange={() => setIdToRemove(null)}
-        title={t("game.participants.removeMember")}
-        description={
-          sideToRemove
-            ? t(
-                sideToRemove.score
-                  ? "game.participants.removeScoredSideWarning"
-                  : "game.participants.removeStatsWarning",
-                { name: sideName(sideToRemove, ParticipationType.INDIVIDUAL, t) },
-              )
-            : ""
+        title={t(isComing ? "game.answers.takeOff" : "game.participants.removeMember")}
+        description={sideToRemove ? removeQuestion(sideToRemove) : ""}
+        confirmLabel={
+          isPending
+            ? t("common.pending.removing")
+            : t(isComing ? "game.answers.takeOff" : "common.actions.remove")
         }
-        confirmLabel={t(isPending ? "common.pending.removing" : "common.actions.remove")}
         confirmVariant="destructive"
         onConfirm={() => {
-          if (sideToRemove) handleRemoveSide(sideToRemove.id);
+          if (sideToRemove) handleRemove(sideToRemove);
         }}
         isSending={isPending}
-        finalFocus={() => document.getElementById("participants-title")}
+        finalFocus={() => participantsTitle()}
       />
     </div>
   );

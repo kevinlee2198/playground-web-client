@@ -17,7 +17,12 @@ import { type PickedPlace, placeInputOf } from "@/lib/place";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
-import { scrollToComplaint, showFirstComplaint, updateGameFormSchema } from "./game-form-fields";
+import {
+  PlacesField,
+  scrollToComplaint,
+  showFirstComplaint,
+  updateGameFormSchema,
+} from "./game-form-fields";
 import { GameRuleField, GameRulesSection } from "./game-rule-fields";
 import { PlaceFields } from "./place-fields";
 import { StatEntryModeRadioGroup } from "./stat-entry-mode-radio-group";
@@ -28,10 +33,12 @@ interface UpdateGameFormProps {
   gameId: string;
   isRecorded: boolean;
   isOfLeagueOrGroup: boolean;
+  canLimitPlaces: boolean;
   isStartFixed: boolean;
   currentLocalStart: string;
   metadata: GameMetadataFragment;
   sportType: SportType;
+  currentPlaces: number | null;
   currentPlace: PickedPlace | null;
   currentCourt: string | null;
   currentVisibility: GameVisibility;
@@ -43,6 +50,7 @@ interface UpdateGameFormProps {
 function buildDefaultValues(
   currentLocalStart: string,
   metadata: GameMetadataFragment,
+  currentPlaces: number | null,
   currentPlace: PickedPlace | null,
   currentCourt: string | null,
   currentVisibility: GameVisibility,
@@ -51,6 +59,7 @@ function buildDefaultValues(
   return {
     localStart: currentLocalStart,
     rules: rulesOf(metadata),
+    places: currentPlaces ?? undefined,
     place: currentPlace,
     court: currentCourt ?? "",
     visibility: currentVisibility,
@@ -87,10 +96,11 @@ function changedInput(
   const areRulesChanged = Object.keys(changedRules).length > 0;
   if (!areRulesChanged && Object.keys(changedGame).length === 0) return null;
 
-  const { localStart, place, visibility, statEntryMode } = changedGame;
+  const { localStart, places, place, visibility, statEntryMode } = changedGame;
   return {
     id: gameId,
     localStart,
+    places,
     place: place && placeInputOf(place),
     court: changedCourt(changedGame, value.court),
     visibility,
@@ -128,10 +138,12 @@ export function UpdateGameForm({
   gameId,
   isRecorded,
   isOfLeagueOrGroup,
+  canLimitPlaces,
   isStartFixed,
   currentLocalStart,
   metadata,
   sportType,
+  currentPlaces,
   currentPlace,
   currentCourt,
   currentVisibility,
@@ -146,6 +158,7 @@ export function UpdateGameForm({
     buildDefaultValues(
       currentLocalStart,
       metadata,
+      currentPlaces,
       currentPlace,
       currentCourt,
       currentVisibility,
@@ -203,6 +216,12 @@ export function UpdateGameForm({
               readOnly={isPending}
             />
           )}
+        </form.Field>
+      )}
+
+      {canLimitPlaces && (
+        <form.Field name="places">
+          {(field) => <PlacesField field={field} readOnly={isPending} />}
         </form.Field>
       )}
 

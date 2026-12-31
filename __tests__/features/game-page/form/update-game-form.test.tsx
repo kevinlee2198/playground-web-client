@@ -105,10 +105,12 @@ function form(overrides: Partial<FormProps> = {}) {
       gameId="1"
       isRecorded={false}
       isOfLeagueOrGroup={false}
+      canLimitPlaces
       isStartFixed={false}
       currentLocalStart="2026-07-04T19:00"
       metadata={basketball}
       sportType={SportType.BASKETBALL}
+      currentPlaces={null}
       currentPlace={null}
       currentCourt={null}
       currentVisibility={GameVisibility.PUBLIC}
@@ -702,5 +704,30 @@ describe("UpdateGameForm with something wrong", () => {
     choose("Private");
 
     expect(await savedInput()).toEqual({ id: "1", visibility: "PRIVATE" });
+  });
+});
+
+describe("UpdateGameForm's places", () => {
+  it.each([
+    ["a new number", 10, "12", 12],
+    ["no limit", 10, "", null],
+    ["a first limit", null, "8", 8],
+  ])("sends %s", async (_what, currentPlaces, typed, places) => {
+    renderForm({ currentPlaces });
+    changeNumber(/Places/, typed);
+    expect(await savedInput()).toEqual({ id: "1", places });
+  });
+
+  it("does not send a number that is not whole", async () => {
+    renderForm({ currentPlaces: 10 });
+    changeNumber(/Places/, "0");
+    press("Save");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Enter a whole number, 1 or more.");
+    expect(mockUpdateGame).not.toHaveBeenCalled();
+  });
+
+  it("does not ask when the places cannot be limited", () => {
+    renderForm({ canLimitPlaces: false });
+    expect(screen.queryByLabelText("Places")).toBeNull();
   });
 });

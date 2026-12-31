@@ -2,6 +2,7 @@ fragment GameDetail on Game {
   id
   revision
   gameStatus
+  ...AnswerableGame
   canUpdate: can(action: UPDATE)
   canDelete: can(action: DELETE)
   canStart: can(action: START)
@@ -18,6 +19,8 @@ fragment GameDetail on Game {
   canModerateMedia: can(action: MODERATE_MEDIA)
   canJoin: can(action: JOIN)
   canLeave: can(action: LEAVE)
+  canAnswer: can(action: ANSWER)
+  canBringGuest: can(action: BRING_GUEST)
   visibility
   kind
   group {
@@ -29,6 +32,21 @@ fragment GameDetail on Game {
   participationType
   sides {
     ...GameSide
+  }
+  answers {
+    count {
+      notAnswered
+      cannot
+    }
+    withoutSide {
+      ...GameAthlete
+    }
+    waiting {
+      ...GameAthlete
+    }
+    cannot {
+      ...GameAthlete
+    }
   }
   description
   ...GameTime
@@ -49,15 +67,31 @@ fragment GameSide on GameSide {
   id
   ...SideName
   athletes {
-    id
-    person {
-      ...Person
-    }
+    ...GameAthlete
   }
   score {
     ...SideScore
   }
+  answers {
+    in
+    notAnswered
+    cannot
+  }
+  cannot {
+    ...GameAthlete
+  }
   canJoin: can(action: JOIN)
+  canAnswer: can(action: ANSWER)
+  canAddParticipants: can(action: ADD_PARTICIPANTS)
+}
+
+fragment GameAthlete on GameAthlete {
+  id
+  person {
+    ...Person
+  }
+  answer
+  broughtByViewer
 }
 
 fragment GameWithStats on Game {

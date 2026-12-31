@@ -41,7 +41,7 @@ function renderParticipants(
   });
   return renderWithMessages(
     <StatsStoreProvider value={storeOf({})}>
-      <GameParticipants game={game} currentUserId="99" />
+      <GameParticipants game={game} isComing={false} currentUserId="99" />
     </StatsStoreProvider>,
   );
 }

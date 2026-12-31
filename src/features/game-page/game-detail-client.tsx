@@ -1,6 +1,8 @@
 "use client";
 
 import { GameStats } from "@/features/stats/game-stats";
+import { AnswerPanel } from "@/features/game-page/answer-panel";
+import { useIsComing } from "@/features/game/answers/answerable-game";
 import { GameDetailActions } from "@/features/game-page/game-detail-actions";
 import { GameDetailHero } from "@/features/game-page/game-detail-hero";
 import { GameMediaSection } from "@/features/game-page/media/game-media-section";
@@ -107,7 +109,10 @@ export function GameDetailClient({
     }
   }, [game, t]);
 
-  const isAthlete = ownAthlete(game.sides, currentUserId) !== undefined;
+  const isComing = useIsComing(game);
+
+  const isAthlete =
+    game.viewerAthlete !== null || ownAthlete(game.sides, currentUserId) !== undefined;
 
   const canContribute = game.canAddMedia;
 
@@ -128,11 +133,13 @@ export function GameDetailClient({
         />
       )}
 
+      <AnswerPanel game={game} isComing={isComing} isSignedIn={currentUserId !== null} />
+
       <GameDetailActions game={game} isSignedIn={currentUserId !== null} />
 
       <section className="mt-8">
         {currentUserId != null && (
-          <GameParticipants game={game} currentUserId={currentUserId} />
+          <GameParticipants game={game} currentUserId={currentUserId} isComing={isComing} />
         )}
       </section>
 

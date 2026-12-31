@@ -25,6 +25,10 @@ const ALLOWED: { keys: string[]; reason: string }[] = [
     reason: "the state of the follow button; the list of people someone follows",
   },
   {
+    keys: ["game.answers.bring.team", "leagues.table.team"],
+    reason: "a form field; the heading of a column",
+  },
+  {
     keys: [
       "game.form.startDate",
       "game.sort.field.START_DATE",

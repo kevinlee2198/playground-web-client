@@ -16,18 +16,22 @@ import { useChange } from "@/hooks/use-change";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
+import { AnswerLists } from "./answer-lists";
 import { AddTeamForm } from "./add-team-form";
+import { PARTICIPANTS_TITLE_ID, participantsTitle } from "./participants-title";
 import { SinglesList } from "./singles-list";
 import { TeamCard } from "./team-card";
 
 interface GameParticipantsProps {
   game: GameDetailFragment;
   currentUserId: string;
+  isComing: boolean;
 }
 
 export function GameParticipants({
   game,
   currentUserId,
+  isComing,
 }: GameParticipantsProps) {
   const t = useTranslations();
   const addTeamChange = useChange();
@@ -39,11 +43,12 @@ export function GameParticipants({
 
   const { sides } = game;
   const isTeamBased = game.participationType === ParticipationType.TEAM;
+  const hasNobody = !isComing && sides.length === 0 && game.answers.withoutSide.length === 0;
 
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
-        <div id="participants-title" tabIndex={-1}>
+        <div id={PARTICIPANTS_TITLE_ID} tabIndex={-1}>
           <TypographyH4 as="h2">{t("game.participants.title")}</TypographyH4>
         </div>
         {game.canAddTeam && (
@@ -58,7 +63,7 @@ export function GameParticipants({
         )}
       </div>
 
-      {isTeamBased && sides.length === 0 && (
+      {hasNobody && (
         <Empty className="border-none">
           <EmptyHeader>
             <EmptyDescription>
@@ -80,10 +85,9 @@ export function GameParticipants({
               key={side.id}
               team={side}
               otherTeams={sides.filter(({ id }) => id !== side.id)}
-              gameId={game.id}
+              game={game}
+              isComing={isComing}
               currentUserId={currentUserId}
-              canLeave={game.canLeave}
-              canManageParticipants={game.canAddParticipants}
               hasNumbers={hasNumbers}
               sideIndex={index}
             />
@@ -96,6 +100,7 @@ export function GameParticipants({
           sides={sides}
           gameId={game.id}
           currentUserId={currentUserId}
+          isComing={isComing}
           canJoin={game.canJoin}
           canLeave={game.canLeave}
           canManageParticipants={game.canAddParticipants}
@@ -104,15 +109,20 @@ export function GameParticipants({
         />
       )}
 
+      <AnswerLists
+        game={game}
+        isComing={isComing}
+        currentUserId={currentUserId}
+        hasNumbers={hasNumbers}
+      />
+
       <Dialog
         open={showAddTeamDialog}
         onOpenChange={isAddingTeam ? undefined : setShowAddTeamDialog}
         disablePointerDismissal
       >
         <DialogContent
-          finalFocus={() =>
-            addTeamButtonRef.current ?? document.getElementById("participants-title")
-          }
+          finalFocus={() => addTeamButtonRef.current ?? participantsTitle()}
         >
           <DialogHeader>
             <DialogTitle>{t("game.participants.addTeam")}</DialogTitle>
