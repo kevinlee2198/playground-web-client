@@ -19,7 +19,8 @@ interface AccountGateProps {
 export function AccountGate({ state }: AccountGateProps) {
   const t = useTranslations();
   const person = usePageSubject();
-  const [isTooYoung, setIsTooYoung] = useState(false);
+  const [answeredState, setAnsweredState] = useState<AccountState | null>(null);
+  const isTooYoung = answeredState === AccountState.SIGN_IN_ENDED;
   const gateRef = useRef<HTMLDivElement>(null);
   useSayNoAccount();
 
@@ -39,7 +40,7 @@ export function AccountGate({ state }: AccountGateProps) {
 
   function content() {
     if (!isTooYoung && state === AccountState.NEEDS_BIRTH_DATE) {
-      return <BirthDateQuestion onTooYoung={() => setIsTooYoung(true)} onSignOut={signOut} />;
+      return <BirthDateQuestion onAnswered={setAnsweredState} onSignOut={signOut} />;
     }
     return (
       <PagePrompt

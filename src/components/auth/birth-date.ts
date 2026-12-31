@@ -1,14 +1,11 @@
+import { z } from "zod";
+
 const OLDEST = 120;
 
 export interface EnteredDate {
   month: string | null;
   day: string;
   year: string;
-}
-
-function isRealDay(day: string) {
-  const midnight = new Date(`${day}T00:00:00Z`);
-  return !Number.isNaN(midnight.getTime()) && midnight.toISOString().startsWith(day);
 }
 
 function ageOn(today: string, birthDate: string) {
@@ -26,7 +23,7 @@ export function readBirthDate(
     (month ?? "").padStart(2, "0"),
     day.trim().padStart(2, "0"),
   ].join("-");
-  if (!isRealDay(birthDate)) return null;
+  if (!z.iso.date().safeParse(birthDate).success) return null;
   const age = ageOn(now.toISOString().slice(0, 10), birthDate);
   return age >= 0 && age <= OLDEST ? { birthDate, age } : null;
 }

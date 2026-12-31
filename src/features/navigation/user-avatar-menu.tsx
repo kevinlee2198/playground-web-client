@@ -17,7 +17,7 @@ import { Link } from "@/i18n/navigation";
 interface UserAvatarMenuProps {
   buttonRef: RefObject<HTMLButtonElement | null>;
   onSignOut: () => void;
-  onlySignsOut?: boolean;
+  onlySignsOut: boolean;
   user: {
     username?: string;
     name?: string | null;
@@ -29,7 +29,7 @@ interface UserAvatarMenuProps {
 export function UserAvatarMenu({
   buttonRef,
   onSignOut,
-  onlySignsOut = false,
+  onlySignsOut,
   user,
 }: UserAvatarMenuProps) {
   const t = useTranslations();
@@ -78,34 +78,36 @@ export function UserAvatarMenu({
         }
       />
       <DropdownMenuContent align="end" className="w-48">
-        {user.username ? (
-          <DropdownMenuItem
-            closeOnClick={false}
-            render={<Link href={`/user/${user.username}`} onNavigate={close} />}
-          >
-            <User className="mr-2 h-4 w-4" />
-            {t("profile.viewProfile")}
-          </DropdownMenuItem>
-        ) : null}
         {onlySignsOut ? null : (
-          <DropdownMenuItem
-            closeOnClick={false}
-            render={<Link href="/settings" onNavigate={close} />}
-          >
-            <Settings className="mr-2 h-4 w-4" />
-            {t("profile.settings")}
-          </DropdownMenuItem>
+          <>
+            {user.username ? (
+              <DropdownMenuItem
+                closeOnClick={false}
+                render={<Link href={`/user/${user.username}`} onNavigate={close} />}
+              >
+                <User className="mr-2 h-4 w-4" />
+                {t("profile.viewProfile")}
+              </DropdownMenuItem>
+            ) : null}
+            <DropdownMenuItem
+              closeOnClick={false}
+              render={<Link href="/settings" onNavigate={close} />}
+            >
+              <Settings className="mr-2 h-4 w-4" />
+              {t("profile.settings")}
+            </DropdownMenuItem>
+            {decidesReports ? (
+              <DropdownMenuItem
+                closeOnClick={false}
+                render={<Link href="/reports" onNavigate={close} />}
+              >
+                <Flag className="mr-2 h-4 w-4" />
+                {t("report.staff.title")}
+              </DropdownMenuItem>
+            ) : null}
+            <DropdownMenuSeparator />
+          </>
         )}
-        {decidesReports ? (
-          <DropdownMenuItem
-            closeOnClick={false}
-            render={<Link href="/reports" onNavigate={close} />}
-          >
-            <Flag className="mr-2 h-4 w-4" />
-            {t("report.staff.title")}
-          </DropdownMenuItem>
-        ) : null}
-        {onlySignsOut ? null : <DropdownMenuSeparator />}
         <DropdownMenuItem
           onClick={onSignOut}
           className="flex items-center text-destructive focus:text-destructive"

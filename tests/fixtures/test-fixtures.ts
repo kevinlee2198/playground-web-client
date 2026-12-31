@@ -1,8 +1,8 @@
 /* eslint-disable react-hooks/rules-of-hooks */
 import { test as base, expect } from "next/experimental/testmode/playwright";
 import type { Page } from "@playwright/test";
-import { MyAccountDocument } from "@/components/auth/my-account.generated";
 import { CurrentUserDocument } from "@/components/auth/reads/current-user.generated";
+import { answerAccountState } from "./account-answers";
 import { setAuthCookies } from "./auth.fixture";
 import { DecidesReportsDocument } from "@/features/report/reads/decides-reports.generated";
 import { AccountState } from "@/graphql/enums.generated";
@@ -23,9 +23,7 @@ export const test = base.extend<TestFixtures>({
       new URL(url).hostname === "ipinfo.io" ? new Response(null, { status: 404 }) : undefined,
     );
     next.onFetch(answers.refuseUnanswered);
-    next.onFetch(
-      answer(MyAccountDocument, () => ({ data: { myAccount: { state: AccountState.ACTIVE } } })),
-    );
+    answerAccountState(next, () => AccountState.ACTIVE);
     next.onFetch(answer(CurrentUserDocument, () => ({ data: { me: mockCurrentUser() } })));
     next.onFetch(answer(DecidesReportsDocument, () => ({ data: { me: { decidesReports: false } } })));
 

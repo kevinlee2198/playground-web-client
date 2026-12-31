@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { TypographyH1, TypographyMuted, TypographyP } from "@/components/ui/typography";
-import { AccountState } from "@/graphql/enums.generated";
+import type { AccountState } from "@/graphql/enums.generated";
 import { useChange } from "@/hooks/use-change";
 import { useNowByMinute } from "@/hooks/use-now-by-minute";
 import { formatCalendarDay, monthNames } from "@/lib/game-date";
@@ -26,11 +26,11 @@ import { openAccount } from "./open-account";
 const NOTHING_ENTERED: EnteredDate = { month: null, day: "", year: "" };
 
 interface BirthDateQuestionProps {
-  onTooYoung: () => void;
+  onAnswered: (state: AccountState) => void;
   onSignOut: () => void;
 }
 
-export function BirthDateQuestion({ onTooYoung, onSignOut }: BirthDateQuestionProps) {
+export function BirthDateQuestion({ onAnswered, onSignOut }: BirthDateQuestionProps) {
   const t = useTranslations();
   const format = useFormatter();
   const now = useNowByMinute();
@@ -46,9 +46,7 @@ export function BirthDateQuestion({ onTooYoung, onSignOut }: BirthDateQuestionPr
       const read = readBirthDate(value.date, new Date());
       if (!read) return;
       send((owner) => openAccount(owner, read.birthDate), {
-        worked: ({ account }) => {
-          if (account.state === AccountState.SIGN_IN_ENDED) onTooYoung();
-        },
+        worked: ({ account }) => onAnswered(account.state),
         input: () =>
           form.setFieldMeta("date", (meta) => ({
             ...meta,
@@ -81,10 +79,11 @@ export function BirthDateQuestion({ onTooYoung, onSignOut }: BirthDateQuestionPr
         <form.Field
           name="date"
           validators={{
-            onSubmit: z.custom<EnteredDate>(
-              (date) => readBirthDate(date as EnteredDate, new Date()) !== null,
-              { error: t("account.checkBirthDate") },
-            ),
+            onSubmit: z
+              .custom<EnteredDate>()
+              .refine((date) => readBirthDate(date, new Date()) !== null, {
+                error: t("account.checkBirthDate"),
+              }),
           }}
         >
           {(field) => {
