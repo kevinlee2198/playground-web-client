@@ -14,15 +14,19 @@ import { loadVisibleGame } from "@/features/game-page/load-game";
 
 interface PageProps {
   params: Promise<{ locale: string; id: string }>;
+  searchParams: Promise<{ token?: string | string[] }>;
 }
 
-export async function generateMetadata({
-  params,
-}: PageProps): Promise<Metadata> {
-  const { id } = await params;
+async function gameAskedFor({ params, searchParams }: PageProps) {
+  const [{ id }, { token }] = await Promise.all([params, searchParams]);
+  return { id, token: typeof token === "string" ? token : undefined };
+}
+
+export async function generateMetadata(props: PageProps): Promise<Metadata> {
+  const { id, token } = await gameAskedFor(props);
   const t = await getTranslations();
 
-  const asked = await asViewer((viewer) => loadVisibleGame(id, viewer));
+  const asked = await asViewer((viewer) => loadVisibleGame(id, token, viewer));
   const read = asked.kind === "asked" ? asked.value : null;
   if (read?.kind === "failed") return { title: t("game.detailTitle") };
   if (read?.kind !== "loaded") {
@@ -40,16 +44,16 @@ export async function generateMetadata({
   };
 }
 
-export default function GameDetailPage({ params }: PageProps) {
-  return pageFor("anyone", (viewer) => renderGame(params, viewer));
+export default function GameDetailPage(props: PageProps) {
+  return pageFor("anyone", (viewer) => renderGame(props, viewer));
 }
 
-async function renderGame(params: PageProps["params"], viewer: Viewer | null) {
-  const { id } = await params;
+async function renderGame(props: PageProps, viewer: Viewer | null) {
+  const { id, token } = await gameAskedFor(props);
   const t = await getTranslations();
 
   const [loadedGame, viewerId] = await Promise.all([
-    loadVisibleGame(id, viewer),
+    loadVisibleGame(id, token, viewer),
     viewer ? loadViewerId() : null,
   ]);
 

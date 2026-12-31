@@ -35,12 +35,14 @@ import type { GameInvitationFragment } from "./invite-users-dialog.generated";
 
 interface InviteUsersDialogProps {
   gameId: string;
+  shareToken: string | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
 export function InviteUsersDialog({
   gameId,
+  shareToken,
   open,
   onOpenChange,
 }: InviteUsersDialogProps) {
@@ -72,6 +74,7 @@ export function InviteUsersDialog({
           key={opening}
           open={open}
           gameId={gameId}
+          token={shareToken}
           titleId={titleId}
           sendChange={sendChange}
           cancelChange={cancelChange}
@@ -84,12 +87,14 @@ export function InviteUsersDialog({
 function InviteUsersPanel({
   open,
   gameId,
+  token,
   titleId,
   sendChange: [isSending, send],
   cancelChange: [isCancelling, sendCancel],
 }: {
   open: boolean;
   gameId: string;
+  token: string | null;
   titleId: string;
   sendChange: ReturnType<typeof useChange>;
   cancelChange: ReturnType<typeof useChange>;
@@ -112,7 +117,7 @@ function InviteUsersPanel({
 
   useEffect(() => {
     const reading = new AbortController();
-    void readGameInvitations({ gameId }, reading.signal).then((result) => {
+    void readGameInvitations({ gameId, token },reading.signal).then((result) => {
       if (reading.signal.aborted) return;
       setIsReadingAgain(false);
       if (result.kind === "loaded") {
@@ -124,7 +129,7 @@ function InviteUsersPanel({
       }
     });
     return () => reading.abort();
-  }, [gameId, attempt]);
+  }, [gameId, token, attempt]);
 
   function readAgain(): void {
     setIsReadingAgain(true);

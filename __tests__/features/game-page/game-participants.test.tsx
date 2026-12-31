@@ -63,6 +63,7 @@ import { GameParticipants } from "@/features/game-page/game-participants";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { toast } from "@/components/ui/toast";
 import {
+  MADE_UP_TOKEN,
   mockAnswers,
   mockAthletes,
   mockGuest,
@@ -167,7 +168,7 @@ describe("GameParticipants Join team", () => {
       teams: [myTeam, { ...bobsTeam, id: "8" }],
       offered: ["Leave Team", "Join Team"],
       action: moveAthlete,
-      input: { athleteId: "athlete-1", sideId: "8" },
+      input: { athleteId: "athlete-1", sideId: "8", token: MADE_UP_TOKEN },
     },
     {
       who: "somebody on no team",
@@ -179,11 +180,12 @@ describe("GameParticipants Join team", () => {
         gameId: "1",
         sideId: "8",
         athlete: { userId: "1" },
+        token: MADE_UP_TOKEN,
       },
     },
-  ])("each team shows its own answer to $who", async ({ teams, offered, action, input }) => {
+  ])("each team shows its own answer to $who, and joining sends the game's link too", async ({ teams, offered, action, input }) => {
     vi.mocked(action).mockResolvedValue({ kind: "worked", data: {} } as never);
-    renderParticipants({ canLeave: true }, teams);
+    renderParticipants({ canLeave: true, shareToken: MADE_UP_TOKEN }, teams);
 
     expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(offered);
 

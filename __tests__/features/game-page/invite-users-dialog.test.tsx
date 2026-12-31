@@ -6,6 +6,7 @@ import messages from "../../../messages/en.json";
 import type { GameInvitationFragment } from "@/features/game-page/invite-users-dialog.generated";
 import { GameInvitationStatus } from "@/graphql/enums.generated";
 import type { UserSearchResultFragment } from "@/features/search/user-search-result.generated";
+import { MADE_UP_TOKEN } from "../../../tests/fixtures/mock-data/games";
 import { foundPeople } from "../../helpers/found-users";
 import { pressOutsideDialog } from "../../helpers/press-outside";
 
@@ -87,7 +88,12 @@ const carol = user("12", "Carol King");
 function dialog(open: boolean, onOpenChange: (open: boolean) => void = vi.fn()) {
   return (
     <NextIntlClientProvider locale="en" messages={messages}>
-      <InviteUsersDialog gameId="7" open={open} onOpenChange={onOpenChange} />
+      <InviteUsersDialog
+        gameId="7"
+        shareToken={MADE_UP_TOKEN}
+        open={open}
+        onOpenChange={onOpenChange}
+      />
     </NextIntlClientProvider>
   );
 }
@@ -162,7 +168,7 @@ describe("InviteUsersDialog", () => {
     const badges = [...document.querySelectorAll('[data-slot="badge"]')];
     expect(badges.map((badge) => badge.textContent)).toEqual(["Pending", "Pending", "Accepted"]);
     expect(mockReadInvitations).toHaveBeenCalledExactlyOnceWith(
-      { gameId: "7" },
+      { gameId: "7", token: MADE_UP_TOKEN },
       expect.any(AbortSignal),
     );
   });
@@ -212,7 +218,7 @@ describe("InviteUsersDialog", () => {
     const translated = { ...messages, common: { ...messages.common, actions } } as typeof messages;
     render(
       <NextIntlClientProvider locale="en" messages={translated}>
-        <InviteUsersDialog gameId="7" open onOpenChange={vi.fn()} />
+        <InviteUsersDialog gameId="7" shareToken={null} open onOpenChange={vi.fn()} />
       </NextIntlClientProvider>,
     );
     await screen.findByText("Carol King");

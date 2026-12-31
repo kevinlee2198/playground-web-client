@@ -75,7 +75,12 @@ export function TeamCard({
   hasNumbers,
   sideIndex,
 }: TeamCardProps) {
-  const { id: gameId, canLeave, canAddParticipants: canManageParticipants } = game;
+  const {
+    id: gameId,
+    shareToken: token,
+    canLeave,
+    canAddParticipants: canManageParticipants,
+  } = game;
   const { athletes, canJoin, canAnswer } = team;
   const t = useTranslations();
   const router = useRouter();
@@ -101,12 +106,15 @@ export function TeamCard({
   if (showRemoveTeamDialog && !canManageParticipants) setShowRemoveTeamDialog(false);
 
   function handleAnswerOnThisTeam(): void {
-    send((owner) => answerGame(owner, { gameId, answer: GameAnswer.IN, sideId: team.id }), {
-      worked: () => {
-        focusParticipantsTitle();
-        router.refresh();
+    send(
+      (owner) => answerGame(owner, { gameId, answer: GameAnswer.IN, sideId: team.id, token }),
+      {
+        worked: () => {
+          focusParticipantsTitle();
+          router.refresh();
+        },
       },
-    });
+    );
   }
 
   function handleJoinTeam(): void {
@@ -114,11 +122,12 @@ export function TeamCard({
       handleAnswerOnThisTeam();
     } else if (viewerOnOtherTeam) {
       send(
-        (owner) => moveAthlete(owner, { athleteId: viewerOnOtherTeam.id, sideId: team.id }),
+        (owner) =>
+          moveAthlete(owner, { athleteId: viewerOnOtherTeam.id, sideId: team.id, token }),
         { worked: focusParticipantsTitle },
       );
     } else if (currentUserId !== null) {
-      addAthlete({ gameId, sideId: team.id, athlete: { userId: currentUserId } });
+      addAthlete({ gameId, sideId: team.id, athlete: { userId: currentUserId }, token });
     }
   }
 

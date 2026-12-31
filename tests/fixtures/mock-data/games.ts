@@ -11,6 +11,8 @@ import type { UserRef } from "@/lib/types/game";
 import { TEST_BACKEND_USER_ID } from "../test-ids";
 import { emptyConnection } from "./connection";
 
+export const MADE_UP_TOKEN = "made-up-link-token";
+
 export type MockGame = Omit<NonNullable<GamePageQuery["game"]>, "stats">;
 
 type MockAnswers = Pick<MockGame, Extract<keyof MockGame, `can${Capitalize<string>}`>>;
@@ -162,6 +164,7 @@ export function mockGame(overrides: Partial<MockGame> = {}): MockGame {
     cancelNote: null,
     description: "A test game",
     visibility: "PUBLIC",
+    shareToken: null,
     statEntryMode: "OPEN",
     viewerInvitation: null,
     viewerAthlete: null,
@@ -213,7 +216,8 @@ export function mockLoggedGame(overrides?: Partial<MockGame>): MockGame {
         profilePicture: null,
       },
     },
-    visibility: "PUBLIC",
+    visibility: "LINK",
+    shareToken: MADE_UP_TOKEN,
     description: null,
     sides: [
       mockSingles(mockUserRef("user-alice", "Alice Example"), { id: "side-alice" }),

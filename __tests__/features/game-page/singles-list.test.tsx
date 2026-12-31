@@ -25,6 +25,7 @@ import { addAthlete, removeAthletes, removeSide } from "@/features/game-page/par
 import { SinglesList } from "@/features/game-page/singles-list";
 import { toast } from "@/components/ui/toast";
 import {
+  MADE_UP_TOKEN,
   mockGuest,
   mockSingles,
   mockUserRef,
@@ -44,6 +45,7 @@ function renderList(overrides: Partial<Props> = {}) {
   const props: Props = {
     sides: [bobsSide],
     gameId: "1",
+    shareToken: MADE_UP_TOKEN,
     currentUserId: "1",
     isComing: false,
     canJoin: false,
@@ -71,6 +73,7 @@ describe("SinglesList", () => {
       <SinglesList
         sides={[mine]}
         gameId="1"
+        shareToken={null}
         currentUserId="1"
         isComing={false}
         canJoin={false}
@@ -207,6 +210,7 @@ describe("SinglesList", () => {
       const props: Props = {
         sides: [bobsSide, mine],
         gameId: "1",
+        shareToken: null,
         currentUserId: "1",
         isComing: false,
         canJoin: false,
@@ -227,7 +231,12 @@ describe("SinglesList", () => {
     });
   });
 
-  const joining = { requestId: expect.any(String), gameId: "1", athlete: { userId: "1" } };
+  const joining = {
+    requestId: expect.any(String),
+    gameId: "1",
+    athlete: { userId: "1" },
+    token: MADE_UP_TOKEN,
+  };
 
   it.each([
     ["Join Game", addAthlete, joining, { canJoin: true }],

@@ -14,7 +14,10 @@ interface GameEventHandlers {
   onStats: (stats: GameStatsFragment) => void;
 }
 
-export function useGameEvents(gameId: string, { onGame, onStats }: GameEventHandlers): LiveState {
+export function useGameEvents(
+  { id: gameId, shareToken: token }: Pick<GameDetailFragment, "id" | "shareToken">,
+  { onGame, onStats }: GameEventHandlers,
+): LiveState {
   const person = usePageSubject();
   const router = useRouter();
   const [liveState, setLiveState] = useState<LiveState>({ status: "connecting" });
@@ -44,7 +47,7 @@ export function useGameEvents(gameId: string, { onGame, onStats }: GameEventHand
       subscribeLive(
         getGraphQLWsClient(person),
         GameEventsDocument,
-        { gameId },
+        { gameId, token },
         {
           next: ({ data }) => {
             if (data) receive(data.gameEvents);
@@ -52,7 +55,7 @@ export function useGameEvents(gameId: string, { onGame, onStats }: GameEventHand
           onState: (state) => onState(state),
         },
       ),
-    [gameId, person],
+    [gameId, token, person],
   );
 
   return liveState;

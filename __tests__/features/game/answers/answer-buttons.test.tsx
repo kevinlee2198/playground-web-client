@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MADE_UP_TOKEN } from "../../../../tests/fixtures/mock-data/games";
 import { answerableGame, hoursFromNow, viewer } from "../../../helpers/answerable-game";
 import { renderWithMessages } from "../../../helpers/render-with-messages";
 
@@ -70,10 +71,10 @@ describe("which buttons a person sees", () => {
 });
 
 describe("answering", () => {
-  it("shows what the server answered, not what was asked", async () => {
+  it("sends the game's link too, and shows what the server answered, not what was asked", async () => {
     const waiting = answerableGame({ viewerAthlete: viewer(GameAnswer.WAITING, 1), revision: 2 });
     serverAnswers(waiting);
-    renderButtons(answerableGame());
+    renderButtons(answerableGame({ shareToken: MADE_UP_TOKEN }));
 
     press("I'm in");
 
@@ -81,6 +82,7 @@ describe("answering", () => {
     expect(answerGame).toHaveBeenCalledExactlyOnceWith("alice", {
       gameId: "1",
       answer: GameAnswer.IN,
+      token: MADE_UP_TOKEN,
     });
     expect(toast.add).not.toHaveBeenCalled();
   });
@@ -183,6 +185,7 @@ describe("giving up a place", () => {
       expect(answerGame).toHaveBeenCalledExactlyOnceWith("alice", {
         gameId: "1",
         answer: GameAnswer.OUT,
+        token: null,
       }),
     );
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());

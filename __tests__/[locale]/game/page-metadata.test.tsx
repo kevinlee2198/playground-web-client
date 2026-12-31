@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MADE_UP_TOKEN } from "../../../tests/fixtures/mock-data/games";
 import { NEXT_STOPS } from "../../helpers/render-stops";
 import { NOBODY, SIGNED_IN, UNREADABLE, WITHOUT_TOKEN } from "../../helpers/token-results";
 import { unknownSport } from "../../helpers/unknown-sport";
@@ -27,7 +28,10 @@ const PRIVATE_GAME = {
 };
 
 const openMetadata = () =>
-  generateMetadata({ params: Promise.resolve({ locale: "en", id: "1" }) });
+  generateMetadata({
+    params: Promise.resolve({ locale: "en", id: "1" }),
+    searchParams: Promise.resolve({ token: MADE_UP_TOKEN }),
+  });
 
 function metadataOf(game: unknown) {
   authExchange.mockResolvedValue({ kind: "answer", data: { game }, errors: [] });
@@ -47,7 +51,11 @@ describe("game page metadata", () => {
         metadata: { __typename: "BasketballGameMetadata", basketballFormat: "FIVE_ON_FIVE" },
       }),
     ).toEqual({ title: "Basketball Game | Playground", description: "Basketball - 5v5" });
-    expect(authExchange).toHaveBeenCalledWith(GamePageDocument, { id: "1" }, { auth: "optional" });
+    expect(authExchange).toHaveBeenCalledWith(
+      GamePageDocument,
+      { id: "1", token: MADE_UP_TOKEN },
+      { auth: "optional" },
+    );
   });
 
   it("leaves out a format the app does not know", async () => {

@@ -109,7 +109,7 @@ import {
 } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
-import { nothingAllowed } from "../../../tests/fixtures/mock-data/games";
+import { MADE_UP_TOKEN, nothingAllowed } from "../../../tests/fixtures/mock-data/games";
 import { hoursFromNow, viewer } from "../../helpers/answerable-game";
 import { plannedGameFields } from "../../helpers/planned-game-fields";
 
@@ -149,14 +149,14 @@ describe("GameDetailActions", () => {
   });
 
   it("lets everybody signed in report the game", () => {
-    render(<GameDetailActions isSignedIn game={makeGame()} />);
+    render(<GameDetailActions isSignedIn game={makeGame({ shareToken: MADE_UP_TOKEN })} />);
     openMenu();
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Report"]);
 
     fireEvent.click(screen.getByRole("menuitem", { name: "Report" }));
 
     expect(screen.getByTestId("report-dialog")).toHaveTextContent(
-      JSON.stringify({ thing: "game", subject: { gameId: "1" } }),
+      JSON.stringify({ thing: "game", subject: { gameId: "1" }, shareToken: MADE_UP_TOKEN }),
     );
   });
 

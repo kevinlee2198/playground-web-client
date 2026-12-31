@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GameRole } from "@/graphql/enums.generated";
 import type { GameMemberFragment } from "@/features/game-page/manage-editors-dialog.generated";
 import type { UserSearchResultFragment } from "@/features/search/user-search-result.generated";
+import { MADE_UP_TOKEN } from "../../../tests/fixtures/mock-data/games";
 import { foundPeople, type SearchAnswer } from "../../helpers/found-users";
 import { pressOutsideDialog } from "../../helpers/press-outside";
 import { renderWithMessages } from "../../helpers/render-with-messages";
@@ -68,7 +69,14 @@ function added(id: string, u: UserSearchResultFragment) {
 }
 
 function dialog(open: boolean) {
-  return <ManageEditorsDialog gameId="7" open={open} onOpenChange={vi.fn()} />;
+  return (
+    <ManageEditorsDialog
+      gameId="7"
+      shareToken={MADE_UP_TOKEN}
+      open={open}
+      onOpenChange={vi.fn()}
+    />
+  );
 }
 
 async function openDialog() {
@@ -115,7 +123,10 @@ describe("ManageEditorsDialog", () => {
 
     expect(await screen.findByText("Erin Editor")).toBeInTheDocument();
     expect(screen.getByText("Olivia Owner")).toBeInTheDocument();
-    expect(mockReadMembers).toHaveBeenCalledWith({ gameId: "7" }, expect.any(AbortSignal));
+    expect(mockReadMembers).toHaveBeenCalledWith(
+      { gameId: "7", token: MADE_UP_TOKEN },
+      expect.any(AbortSignal),
+    );
   });
 
   it("shows no role badge for a role it does not know", async () => {
@@ -161,7 +172,7 @@ describe("ManageEditorsDialog", () => {
 
   it("stays open after a press outside, and closes by the X", async () => {
     const onOpenChange = vi.fn();
-    renderWithMessages(<ManageEditorsDialog gameId="7" open onOpenChange={onOpenChange} />);
+    renderWithMessages(<ManageEditorsDialog gameId="7" shareToken={null} open onOpenChange={onOpenChange} />);
     await screen.findByText("Erin Editor");
 
     pressOutsideDialog();
@@ -338,7 +349,7 @@ describe("ManageEditorsDialog", () => {
   it("closes when ownership was transferred, without reading the members again", async () => {
     mockTransfer.mockResolvedValue(worked);
     const onOpenChange = vi.fn();
-    renderWithMessages(<ManageEditorsDialog gameId="7" open onOpenChange={onOpenChange} />);
+    renderWithMessages(<ManageEditorsDialog gameId="7" shareToken={null} open onOpenChange={onOpenChange} />);
     await screen.findByText("Erin Editor");
 
     await confirm("Transfer Ownership");
@@ -356,7 +367,7 @@ describe("ManageEditorsDialog", () => {
     const answer = Promise.withResolvers<unknown>();
     mockAddEditor.mockReturnValue(answer.promise);
     const onOpenChange = vi.fn();
-    renderWithMessages(<ManageEditorsDialog gameId="7" open onOpenChange={onOpenChange} />);
+    renderWithMessages(<ManageEditorsDialog gameId="7" shareToken={null} open onOpenChange={onOpenChange} />);
     await screen.findByText("Erin Editor");
     await pressAdd();
     await waitFor(() => expect(screen.getByRole("button", { name: "Add Editor" })).toBeDisabled());

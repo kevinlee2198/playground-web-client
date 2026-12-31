@@ -42,6 +42,7 @@ import type { GameMemberFragment } from "./manage-editors-dialog.generated";
 
 interface ManageEditorsDialogProps {
   gameId: string;
+  shareToken: string | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   finalFocus?: () => HTMLElement | null;
@@ -49,6 +50,7 @@ interface ManageEditorsDialogProps {
 
 export function ManageEditorsDialog({
   gameId,
+  shareToken: token,
   open,
   onOpenChange,
   finalFocus,
@@ -85,7 +87,7 @@ export function ManageEditorsDialog({
   useEffect(() => {
     if (!open) return;
     const reading = new AbortController();
-    void readGameMembers({ gameId }, reading.signal).then((result) => {
+    void readGameMembers({ gameId, token },reading.signal).then((result) => {
       if (reading.signal.aborted) return;
       setIsReadingAgain(false);
       if (result.kind === "loaded") {
@@ -96,7 +98,7 @@ export function ManageEditorsDialog({
       }
     });
     return () => reading.abort();
-  }, [open, gameId, attempt]);
+  }, [open, gameId, token, attempt]);
 
   const readAgain = () => {
     setIsReadingAgain(true);

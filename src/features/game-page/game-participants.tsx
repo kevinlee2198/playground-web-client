@@ -99,6 +99,7 @@ export function GameParticipants({
         <SinglesList
           sides={sides}
           gameId={game.id}
+          shareToken={game.shareToken}
           currentUserId={currentUserId}
           isComing={isComing}
           canJoin={game.canJoin}

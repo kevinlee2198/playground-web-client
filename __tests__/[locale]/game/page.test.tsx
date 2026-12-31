@@ -41,6 +41,7 @@ import { PagePerson } from "@/components/auth/page-person";
 import { SignInState } from "@/components/playground/sign-in-state";
 import { GameStatus, GameVisibility } from "@/graphql/enums.generated";
 import { mockGameStats } from "../../../tests/fixtures/mock-data/game-stats";
+import { MADE_UP_TOKEN } from "../../../tests/fixtures/mock-data/games";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { NOBODY, SIGNED_IN } from "../../helpers/token-results";
@@ -59,7 +60,11 @@ function answerOf(data: unknown, ...classifications: string[]) {
   return { kind: "answer", data, errors };
 }
 
-const openGame = () => GameDetailPage({ params: Promise.resolve({ locale: "en", id: "1" }) });
+const openGame = (search: { token?: string | string[] } = {}) =>
+  GameDetailPage({
+    params: Promise.resolve({ locale: "en", id: "1" }),
+    searchParams: Promise.resolve(search),
+  });
 
 async function openPage() {
   renderWithMessages(<>{await openGame()}</>);
@@ -148,6 +153,15 @@ describe("the game page for someone who is signed in", () => {
 describe("the game page for a visitor", () => {
   beforeEach(() => {
     readToken.mockResolvedValue(NOBODY);
+  });
+
+  it.each([
+    ["the link's token", { token: MADE_UP_TOKEN }, MADE_UP_TOKEN],
+    ["no token when the address has two", { token: [MADE_UP_TOKEN, "another"] }, undefined],
+  ])("reads the game with %s", async (_what, search, token) => {
+    renderWithMessages(<>{await openGame(search)}</>);
+
+    expect(authExchange.mock.calls[0][1]).toEqual({ id: "1", token });
   });
 
   it("reads the game with its statistics, and no viewer", async () => {

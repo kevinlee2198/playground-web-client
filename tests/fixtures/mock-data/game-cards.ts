@@ -30,6 +30,7 @@ export function mockGameCard(overrides: Partial<GameCardFragment> = {}): GameCar
     participationType: participationTypeOf(metadata),
     gameStatus: "SCHEDULED",
     visibility: "PUBLIC",
+    shareToken: null,
     viewerInvitation: null,
     ...nobodyAnswered,
     viewerFollowingUsers: { nodes: [] },

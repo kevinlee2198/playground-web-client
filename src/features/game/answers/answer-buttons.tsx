@@ -35,12 +35,15 @@ export function AnswerButtons({ game, onAnswered }: AnswerButtonsProps) {
   if (isAskingToGiveUp && !isPlaceWanted) setIsAskingToGiveUp(false);
 
   function say(newAnswer: GameAnswer) {
-    send((owner) => answerGame(owner, { gameId: game.id, answer: newAnswer }), {
-      worked: (answered) => {
-        setIsAskingToGiveUp(false);
-        onAnswered(answered.game);
+    send(
+      (owner) => answerGame(owner, { gameId: game.id, answer: newAnswer, token: game.shareToken }),
+      {
+        worked: (answered) => {
+          setIsAskingToGiveUp(false);
+          onAnswered(answered.game);
+        },
       },
-    });
+    );
   }
 
   function comingLabel() {

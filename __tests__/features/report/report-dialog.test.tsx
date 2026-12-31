@@ -11,6 +11,7 @@ import { toast } from "@/components/ui/toast";
 import { blockUser } from "@/features/people/actions";
 import { report } from "@/features/report/actions";
 import { ReportDialog } from "@/features/report/report-dialog";
+import { MADE_UP_TOKEN } from "../../../tests/fixtures/mock-data/games";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 type Sent = Awaited<ReturnType<typeof report>>;
@@ -83,6 +84,17 @@ it.each([
     reason: "INTIMATE_IMAGE",
     note: undefined,
   });
+});
+
+it("sends the link of a game that has one", async () => {
+  show({ reported: { ...game, shareToken: MADE_UP_TOKEN } });
+  choose("An intimate picture");
+  await press("Send");
+
+  expect(report).toHaveBeenCalledExactlyOnceWith(
+    "me",
+    expect.objectContaining({ subject: game.subject, shareToken: MADE_UP_TOKEN }),
+  );
 });
 
 describe("what is said before sending", () => {

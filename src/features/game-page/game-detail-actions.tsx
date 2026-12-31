@@ -284,6 +284,7 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
 
       <ManageEditorsDialog
         gameId={game.id}
+        shareToken={game.shareToken}
         open={showEditorsDialog}
         onOpenChange={setShowEditorsDialog}
         finalFocus={menuIfOpenerIsGone}
@@ -291,6 +292,7 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
 
       <InviteUsersDialog
         gameId={game.id}
+        shareToken={game.shareToken}
         open={showInviteDialog}
         onOpenChange={setShowInviteDialog}
       />
@@ -298,7 +300,11 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
       <ReportDialog
         open={showReportDialog}
         onOpenChange={setShowReportDialog}
-        reported={{ thing: "game", subject: { gameId: game.id } }}
+        reported={{
+          thing: "game",
+          subject: { gameId: game.id },
+          shareToken: game.shareToken,
+        }}
       />
 
       <Dialog

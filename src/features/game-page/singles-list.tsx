@@ -23,6 +23,7 @@ const NOBODY = { name: null, user: null };
 interface SinglesListProps {
   sides: GameSideFragment[];
   gameId: string;
+  shareToken: string | null;
   currentUserId: string | null;
   isComing: boolean;
   canJoin: boolean;
@@ -35,6 +36,7 @@ interface SinglesListProps {
 export function SinglesList({
   sides,
   gameId,
+  shareToken,
   currentUserId,
   isComing,
   canJoin,
@@ -73,7 +75,7 @@ export function SinglesList({
 
   function handleJoinGame(): void {
     if (currentUserId === null) return;
-    addAthlete({ gameId, athlete: { userId: currentUserId } });
+    addAthlete({ gameId, athlete: { userId: currentUserId }, token: shareToken });
   }
 
   function handleLeaveGame(): void {

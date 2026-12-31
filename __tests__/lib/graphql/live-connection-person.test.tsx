@@ -65,7 +65,10 @@ function Chat() {
 }
 
 function Game() {
-  const { status } = useGameEvents("42", { onGame: () => {}, onStats: () => {} });
+  const { status } = useGameEvents(
+    { id: "42", shareToken: null },
+    { onGame: () => {}, onStats: () => {} },
+  );
   return <output>{status}</output>;
 }
 

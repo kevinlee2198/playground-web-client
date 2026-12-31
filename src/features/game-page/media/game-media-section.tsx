@@ -14,6 +14,7 @@ import { followPage, type MediaPages } from "./game-media-pages";
 
 interface GameMediaSectionProps {
   gameId: string;
+  shareToken: string | null;
   initialMedia: Edge<GameMediaFragment>[];
   initialPageInfo: ForwardPageInfo;
   canContribute: boolean;
@@ -24,6 +25,7 @@ interface GameMediaSectionProps {
 
 export function GameMediaSection({
   gameId,
+  shareToken,
   initialMedia,
   initialPageInfo,
   canContribute,
@@ -114,6 +116,7 @@ export function GameMediaSection({
 
       <GameMediaGallery
         gameId={gameId}
+        shareToken={shareToken}
         headingId={headingId}
         media={media}
         pageInfo={pageInfo}

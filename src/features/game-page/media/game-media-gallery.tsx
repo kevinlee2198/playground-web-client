@@ -40,6 +40,7 @@ import { thingOf } from "./reported-media";
 
 interface GameMediaGalleryProps {
   gameId: string;
+  shareToken: string | null;
   headingId: string;
   media: Edge<GameMediaFragment>[];
   pageInfo: ForwardPageInfo;
@@ -66,6 +67,7 @@ function mediaItemId(mediaId: string): string {
 
 export function GameMediaGallery({
   gameId,
+  shareToken,
   headingId,
   media,
   pageInfo,
@@ -113,7 +115,7 @@ export function GameMediaGallery({
     setIsLoading(true);
 
     const after = pageInfo.endCursor;
-    const result = await readGameMedia({ gameId, after });
+    const result = await readGameMedia({ gameId, token: shareToken, after });
 
     if (result.kind === "loaded") {
       onMediaLoaded(after, result.data);
@@ -354,7 +356,11 @@ export function GameMediaGallery({
         <ReportDialog
           open={reportDialogOpen}
           onOpenChange={setReportDialogOpen}
-          reported={{ thing: thingOf(mediaToReport), subject: { gameMediaId: mediaToReport.id } }}
+          reported={{
+            thing: thingOf(mediaToReport),
+            subject: { gameMediaId: mediaToReport.id },
+            shareToken,
+          }}
           onReadAgain={onReadAgain}
         />
       ) : null}

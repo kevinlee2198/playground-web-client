@@ -47,7 +47,7 @@ export function GameDetailClient({
     setGame((held) => (next.revision < held.revision ? held : next));
   }
 
-  const liveState = useGameEvents(pageGame.id, { onGame: swapGame, onStats: statsStore.swap });
+  const liveState = useGameEvents(pageGame, { onGame: swapGame, onStats: statsStore.swap });
 
   const prevPageGameRef = useRef(pageGame);
   useLayoutEffect(() => {
@@ -146,6 +146,7 @@ export function GameDetailClient({
       <section className="mt-8">
         <GameMediaSection
           gameId={game.id}
+          shareToken={game.shareToken}
           initialMedia={initialMedia}
           initialPageInfo={initialMediaPageInfo}
           canContribute={canContribute}

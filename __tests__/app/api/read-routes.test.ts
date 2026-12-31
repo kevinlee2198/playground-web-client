@@ -8,6 +8,7 @@ import { basketballGameList } from "../../helpers/basketball-game-card";
 import { APP_URL, createCookieJar, createSignedInJar, loadAuth, type CookieJar } from "../../helpers/keycloak-auth";
 import { runRouteHandler } from "../../helpers/next-request";
 import { buildConnection } from "../../../tests/fixtures/mock-data/connection";
+import { MADE_UP_TOKEN } from "../../../tests/fixtures/mock-data/games";
 import { mockDecision } from "../../../tests/fixtures/mock-data/reports";
 import { mockMyLeagues, mockSeasonGames } from "../../../tests/fixtures/mock-data/league";
 
@@ -190,21 +191,21 @@ it.each([
   {
     path: "game-invitations",
     load: () => import("@/app/api/read/game-invitations/route"),
-    variables: { gameId: "7" },
+    variables: { gameId: "7", token: MADE_UP_TOKEN },
     data: { game: invitations },
     list: invitations,
     asksFor:
-      "($gameId:ID!){game(id:$gameId){" +
+      "($gameId:ID!$token:String){game(id:$gameId token:$token){" +
       "pending:invitations(status:PENDING first:50){edges{node{...GameInvitation}}}" +
       "accepted:invitations(status:ACCEPTED first:50){edges{node{...GameInvitation}}}}}",
   },
   {
     path: "game-members",
     load: () => import("@/app/api/read/game-members/route"),
-    variables: { gameId: "7" },
+    variables: { gameId: "7", token: MADE_UP_TOKEN },
     data: { game: { members } },
     list: members,
-    asksFor: "($gameId:ID!){game(id:$gameId){members(first:50){",
+    asksFor: "($gameId:ID!$token:String){game(id:$gameId token:$token){members(first:50){",
   },
   {
     path: "mutual-follows",
@@ -288,10 +289,10 @@ it.each([
   {
     path: "game-media",
     load: () => import("@/app/api/read/game-media/route"),
-    variables: { gameId: "7", after: "cursor-12" },
+    variables: { gameId: "7", token: MADE_UP_TOKEN, after: "cursor-12" },
     data: { game: { media: moreMedia } },
     page: moreMedia,
-    asksFor: "game(id:$gameId){media(first:12 after:$after){",
+    asksFor: "game(id:$gameId token:$token){media(first:12 after:$after){",
   },
   {
     path: "season-games",

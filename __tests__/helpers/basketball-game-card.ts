@@ -28,6 +28,7 @@ export function basketballGameCard(overrides: Partial<GameCardFragment> = {}): G
     },
     gameStatus: GameStatus.COMPLETE,
     visibility: GameVisibility.PUBLIC,
+    shareToken: null,
     viewerInvitation: null,
     ...nobodyAnswered,
     viewerFollowingUsers: { nodes: [] },
