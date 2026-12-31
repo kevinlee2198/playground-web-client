@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
+import { ViewerIdDocument } from "@/components/auth/viewer-id.generated";
 import { LogGameDocument } from "@/features/game-page/game-lifecycle.generated";
 import { SearchUsersDocument } from "@/features/search/reads/search-users.generated";
 import type { LogGameInput } from "@/graphql/inputs.generated";
@@ -11,6 +12,7 @@ import { mockFoundUser, mockFoundUsers } from "../fixtures/mock-data/search";
 import { scrollsSideways } from "../fixtures/scrolls-sideways";
 import { openWithoutSession } from "../fixtures/sign-in-state";
 import { expect, test } from "../fixtures/test-fixtures";
+import { TEST_BACKEND_USER_ID } from "../fixtures/test-ids";
 import { answerViewer } from "../fixtures/viewer-answers";
 
 const ADDRESS = "/en/game/played";
@@ -66,6 +68,31 @@ test("the keyboard goes from planning a game to adding a played one, and back", 
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/en\/game$/);
   await expect(page.getByRole("button", { name: /^Start Date/ })).toBeVisible();
+});
+
+test("the planning form makes room at once, so that nothing is entered in it by mistake", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  const answered = Promise.withResolvers<void>();
+  next.onFetch(
+    answer(ViewerIdDocument, async () => {
+      await answered.promise;
+      return { data: { me: { id: TEST_BACKEND_USER_ID } } };
+    }),
+  );
+  answerGroupsToAddTo(next, []);
+  await page.goto("/en/game");
+  await expect(page.getByPlaceholder("Select a sport")).toBeVisible();
+  await page.getByRole("link", { name: "Add a played game" }).click();
+
+  await expect(page.getByPlaceholder("Select a sport")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Add a played game" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  answered.resolve();
+  await expect(page.getByRole("group", { name: "Who played?" })).toBeVisible();
 });
 
 test("a 5v5 game with an account and a typed name is saved, and opens with its link", async ({

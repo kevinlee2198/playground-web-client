@@ -129,8 +129,9 @@ describe("the pages of the app", () => {
 describe("the loading files of the app", () => {
   const abovePersonPages = globSync("**/loading.tsx", { cwd: APP_DIR }).filter(isAbovePersonPage);
 
-  it("stand above a page for a person in the games and the settings", () => {
+  it("stand above a page for a person in a played game, the games and the settings", () => {
     expect(abovePersonPages.sort()).toEqual([
+      "[locale]/game/played/loading.tsx",
       "[locale]/games/loading.tsx",
       "[locale]/settings/loading.tsx",
     ]);
