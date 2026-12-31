@@ -36,7 +36,9 @@ export function AnswerPanel({ game, isComing, isSignedIn }: AnswerPanelProps) {
   if (!isComing) return null;
 
   const { count, waitingCount } = game.answers;
-  const mayAnswer = game.canAnswer || game.viewerAthlete?.answer === GameAnswer.IN;
+  const answer = game.viewerAthlete?.answer;
+  const mayAnswer =
+    game.canAnswer || answer === GameAnswer.IN || answer === GameAnswer.WAITING;
   const mayBring =
     !isLeagueGame(game) && (game.canBringGuest || (game.canAddParticipants && !isFull(game)));
 

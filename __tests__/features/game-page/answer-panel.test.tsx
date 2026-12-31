@@ -75,6 +75,19 @@ describe("who may answer", () => {
     show({ canAnswer: false, viewerAthlete: { answer: "IN", waitingPosition: null } });
     expect(buttons()).toEqual(["I'm in", "Can't make it"]);
   });
+
+  it("lets somebody who waits say they can't come, also when they may no longer say I'm in", () => {
+    show({
+      canAnswer: false,
+      places: 1,
+      viewerAthlete: { answer: "WAITING", waitingPosition: 1 },
+      answers: mockAnswers({
+        count: { in: 1, notAnswered: null, cannot: null },
+        waitingCount: 1,
+      }),
+    });
+    expect(buttons()).toEqual(["On the waiting list", "Can't make it"]);
+  });
 });
 
 it("goes away at the start, and reads the page again for what may be done from then on", () => {
