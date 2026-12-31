@@ -12,10 +12,11 @@ interface ReportedCopyProps {
 
 export function ReportedCopy({ caseId, copy: { number, createdDate, lines, file } }: ReportedCopyProps) {
   const t = useTranslations("report.staff");
+  const dateId = `copy-${number}-date`;
 
   return (
     <div className="flex flex-col gap-4 rounded-xl border bg-card p-4">
-      <StaffDate date={createdDate} sentence="copies.asOf" />
+      <StaffDate date={createdDate} sentence="copies.asOf" id={dateId} />
       {lines.length > 0 ? (
         <ul className="flex flex-col gap-3">
           {lines.map(({ part, text, author, writtenAt }, index) => (
@@ -33,7 +34,12 @@ export function ReportedCopy({ caseId, copy: { number, createdDate, lines, file 
         </ul>
       ) : null}
       {file ? (
-        <ReportedFile caseId={caseId} copyNumber={number} isVideo={file.isVideo} />
+        <ReportedFile
+          caseId={caseId}
+          copyNumber={number}
+          isVideo={file.isVideo}
+          copyDateId={dateId}
+        />
       ) : null}
       {lines.length === 0 && !file ? <TypographyP>{t("copies.empty")}</TypographyP> : null}
     </div>

@@ -505,17 +505,16 @@ describe("UpdateGameForm's place and court", () => {
     expect(await savedInput()).toEqual({ id: "1", court: sent });
   });
 
-  const EVERYONE =
-    "Everyone can see this address, unless you change who can see this game.";
+  const WHO_SEES_IT = "Everyone who can see this game can see this address until the game is over.";
   const PICK = "Pick the park or an address so that people nearby can find this game.";
 
-  it("say that everyone can see the address, as soon as the game is not private", () => {
+  it("say who can see the address, as soon as the game is not private", () => {
     renderForm({ ...atPark, currentVisibility: GameVisibility.PRIVATE });
     expect(where()).not.toHaveAccessibleDescription();
 
     for (const name of ["Everyone, joining by invitation", "Everyone"]) {
       choose(name);
-      expect(where()).toHaveAccessibleDescription(EVERYONE);
+      expect(where()).toHaveAccessibleDescription(WHO_SEES_IT);
     }
   });
 

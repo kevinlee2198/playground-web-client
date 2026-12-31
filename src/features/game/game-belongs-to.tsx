@@ -18,7 +18,7 @@ export function GameBelongsTo({ game: { group, league, season }, className }: Ga
     <TypographyMuted className={classNames}>
       <Link
         href={`/league/${league.id}?season=${season.id}`}
-        className="rounded-sm underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-block rounded-sm py-0.5 underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {`${league.name} · ${season.name}`}
       </Link>
