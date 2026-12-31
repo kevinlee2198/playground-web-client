@@ -7,11 +7,14 @@ import {
   DeclineFollowRequestDocument,
 } from "@/features/people/actions.generated";
 import type { NotificationEntryFragment } from "@/features/notifications/notification-item.generated";
+import { GameAnswer, GameStatus, SportType } from "@/graphql/enums.generated";
 import { test, expect } from "../fixtures/test-fixtures";
+import { answerGamePage } from "../fixtures/game-answers";
 import { answerFeed } from "../fixtures/game-list-answers";
 import { answer } from "../fixtures/graphql-mock";
 import { buildConnection } from "../fixtures/mock-data/connection";
 import { mockFollowRequestNotification } from "../fixtures/mock-data/follow-requests";
+import { mockGame, startInNewYork } from "../fixtures/mock-data/games";
 import { serveNotificationEvents } from "../fixtures/notification-events";
 
 const started: NotificationEntryFragment = {
@@ -185,6 +188,96 @@ test.describe("Notifications", () => {
     await expect(
       panel.getByRole("link", { name: /Already answered or withdrawn$/ }),
     ).toBeFocused();
+  });
+
+  test("what the app asks and tells about a game leads to that game", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const { startDate, localStart, timeZone } = startInNewYork(
+      new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+    );
+    const plan = {
+      sportType: SportType.SOCCER,
+      gameStatus: GameStatus.SCHEDULED,
+      startDate,
+      localStart,
+      startDay: null,
+      timeZone,
+    };
+    const entry = { isRead: true, createdDate: "2026-12-26T09:00:00.123456Z" };
+    const isIn = { answer: GameAnswer.IN };
+    const answers = { count: { in: 9 } };
+    const notices: [string, RegExp, NotificationEntryFragment][] = [
+      [
+        "question",
+        /Soccer: Are you in on .+\?/,
+        {
+          __typename: "GameQuestionNotification",
+          id: "notif-question",
+          ...entry,
+          game: { ...plan, id: "question", viewerAthlete: null },
+        },
+      ],
+      [
+        "reminder",
+        /Soccer: Tomorrow .+\. 9 in\. Still coming\?/,
+        {
+          __typename: "GameReminderNotification",
+          id: "notif-reminder",
+          ...entry,
+          game: { ...plan, id: "reminder", kind: null, viewerAthlete: isIn, answers },
+        },
+      ],
+      [
+        "changed",
+        /You're in: Soccer, /,
+        {
+          __typename: "YourAnswerChangedNotification",
+          id: "notif-changed",
+          ...entry,
+          answer: GameAnswer.IN,
+          changedBy: null,
+          games: [{ ...plan, id: "changed", viewerAthlete: isIn }],
+        },
+      ],
+      [
+        "free",
+        /Soccer, .+: A place came free/,
+        {
+          __typename: "PlaceFreeNotification",
+          id: "notif-free",
+          ...entry,
+          game: { ...plan, id: "free" },
+        },
+      ],
+      [
+        "cannot",
+        /Soccer, .+: Ben can't make it\. 9 of 10 in\./,
+        {
+          __typename: "AthleteCannotComeNotification",
+          id: "notif-cannot",
+          ...entry,
+          user: { displayName: "Ben" },
+          game: { ...plan, id: "cannot", places: 10, answers },
+        },
+      ],
+    ];
+    answerNotifications(next, () => notices.map(([, , notice]) => notice));
+    answerFeed(next);
+    await page.goto("/en");
+    const panel = page.getByRole("dialog");
+
+    for (const [id, sentence] of notices) {
+      const court = `Court of ${id}`;
+      answerGamePage(next, { id, place: { ...mockGame().place!, name: court } });
+      await page.getByRole("button", { name: "Notifications" }).click();
+      await expect(panel.getByRole("link")).toHaveCount(notices.length);
+      await panel.getByRole("link", { name: sentence }).click();
+
+      await expect(page).toHaveURL(`/en/game/${id}`);
+      await expect(page.getByRole("main").getByText(court).first()).toBeVisible();
+    }
   });
 
   test("[CRITICAL] a started game and an invitation whose game is gone keep their sentences, without links", async ({
