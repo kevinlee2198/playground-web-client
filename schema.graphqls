@@ -1,4 +1,4 @@
-# From the backend at 5f5ef5a36cea5374a22bfb15f2a3df8908e13213
+# From the backend at a9a014e6a41479329a7d53f528d3c00c75a18b1e
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -5796,7 +5796,8 @@ type Query {
   Query and filter games
   Filters are AND-ed together
   Sort entries are sorted in-order of the list
-  Leaves out games whose owner has blocked you or whom you have blocked, except games you play in.
+  Leaves out games whose owner has blocked you or whom you have blocked, except games you play in, wait for
+  or have said you can't come to.
   Without userId, myGames, organizedByMe, notAnsweredByMe or venueId this is the list for everybody, without a game whose
   visibility is LINK or PRIVATE, not even one of yours. Every other list has a PLANNED game with the visibility LINK only
   for its own people.
@@ -7833,7 +7834,7 @@ type User implements Node {
     Whether you may see this user's game list: their profile is visible to you (public, or private and you follow them)
     and their Show game history setting is on. Always true for yourself. When false, games filtered by this user's id
     return no games. Blocks are not considered: games filtered by this user's id still leave out games whose owner is
-    in a block with you, except games you play in.
+    in a block with you, except games you play in, wait for or have said you can't come to.
     """
     gameHistoryVisible: Boolean!
     """Null when the profile is private and viewer is not a follower. Always visible to yourself."""
