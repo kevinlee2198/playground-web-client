@@ -66,6 +66,24 @@ test("a member plans a game from their group, and is asked on its page whether t
   expect(sent[1]).toEqual(sent[0]);
 });
 
+test("after choosing a group the keyboard comes to the chosen answer of who can see the game", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  answerGroupsToAddTo(next, [sundayTennis]);
+  await page.goto("/en/game");
+  const group = page.getByRole("combobox", { name: "Group" });
+  await waitUntilLive(group);
+  await group.press("Enter");
+  await page.getByRole("option", { name: "Sunday Tennis" }).click();
+  await expect(group).toContainText("Sunday Tennis");
+  await group.press("Tab");
+
+  const onlyTheGroup = page.getByRole("radio", { name: "Only Sunday Tennis" });
+  await expect(onlyTheGroup).toBeFocused();
+  await expect(onlyTheGroup).toBeChecked();
+});
+
 test("a game is moved into a group and taken out again, and a failed save keeps the choice", async ({
   authenticatedPage: page,
   next,
