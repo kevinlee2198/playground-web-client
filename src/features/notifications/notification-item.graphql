@@ -39,6 +39,7 @@ fragment NotificationEntry on Notification {
       id
       sportType
       ...GamePlan
+      gameStatus
     }
   }
   ... on GamesChangedNotification {

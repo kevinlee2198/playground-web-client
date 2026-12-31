@@ -91,15 +91,28 @@ function getNotificationContent(
         href: null,
       };
     }
-    case "GameCancelledNotification":
-    case "GameResumedNotification": {
-      const { __typename, game } = notification;
+    case "GameCancelledNotification": {
+      const { game } = notification;
       return {
-        title: tNotif(`title.${__typename}`),
-        body: tNotif.rich(`body.${__typename}`, {
+        title: tNotif("title.GameCancelledNotification"),
+        body: tNotif.rich("body.GameCancelledNotification", {
           hasGame: game ? "yes" : "no",
           sportType: game ? tSports(game.sportType) : "",
           date: game ? formatGameDate(format, game, "short") : "",
+          link: renderLink,
+        }),
+        href: game ? `/game/${game.id}` : null,
+      };
+    }
+    case "GameResumedNotification": {
+      const { game } = notification;
+      return {
+        title: tNotif("title.GameResumedNotification"),
+        body: tNotif.rich("body.GameResumedNotification", {
+          hasGame: game ? "yes" : "no",
+          sportType: game ? tSports(game.sportType) : "",
+          date: game ? formatGameDate(format, game, "short") : "",
+          asks: game && isComing(game, now) ? "yes" : "no",
           link: renderLink,
         }),
         href: game ? `/game/${game.id}` : null,

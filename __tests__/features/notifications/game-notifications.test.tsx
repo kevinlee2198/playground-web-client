@@ -40,7 +40,7 @@ import type {
   NotificationEntryFragment,
 } from "@/features/notifications/notification-item.generated";
 
-type PlannedGame = NonNullable<GameResumedNotification["game"]>;
+type PlannedGame = NonNullable<GameCancelledNotification["game"]>;
 
 const sunday: PlannedGame = {
   id: "42",
@@ -100,7 +100,7 @@ function gameRescheduled(
   };
 }
 
-function gameResumed(game: PlannedGame | null): GameResumedNotification {
+function gameResumed(game: GameResumedNotification["game"]): GameResumedNotification {
   return {
     __typename: "GameResumedNotification",
     id: "notif-6",
@@ -276,16 +276,23 @@ describe("GameCancelledNotification", () => {
 });
 
 describe("GameResumedNotification", () => {
-  it("names the sport, the day and the hour, asks, and links to the game", () => {
-    renderItem(gameResumed(sunday));
+  it.each([
+    { when: "while it is ahead", asks: true },
+    { when: "once it started", startsInMs: -60_000, asks: false },
+    { when: "when it was cancelled again", gameStatus: GameStatus.CANCELLED, asks: false },
+  ])(
+    "names the game and links to it, and asks who is still coming $when: $asks",
+    ({ startsInMs = 3_600_000, gameStatus = GameStatus.SCHEDULED, asks }) => {
+      const startDate = new Date(Date.now() + startsInMs).toISOString();
+      renderItem(gameResumed({ ...sunday, startDate, gameStatus }));
 
-    expect(screen.getByText("On After All")).toBeInTheDocument();
-    const link = screen.getByRole("link");
-    expect(link).toHaveAttribute("href", "/game/42");
-    expect(link).toHaveTextContent(
-      "Soccer, Nov 22 · 10:00 PM: It's on after all. Still coming?",
-    );
-  });
+      expect(screen.getByText("On After All")).toBeInTheDocument();
+      const link = screen.getByRole("link");
+      expect(link).toHaveAttribute("href", "/game/42");
+      expect(link).toHaveTextContent("Soccer, Nov 22 · 10:00 PM: It's on after all");
+      expect(screen.queryByText(/Still coming\?/) !== null).toBe(asks);
+    },
+  );
 
   it("says a game is on after all, without a link, when the game is gone", () => {
     renderItem(gameResumed(null));

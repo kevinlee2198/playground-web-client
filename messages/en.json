@@ -1293,7 +1293,7 @@
         "GameStartedNotification": "{hasGame, select, yes {A <link>{sportType}</link> game has started} other {A game has started}}",
         "GameRescheduledNotification": "{changed, select, start {{hasGame, select, yes {<link>{sportType}</link>: Moved to {date}} other {A game was moved to another time}}} other {The place of {hasGame, select, yes {a <link>{sportType}</link> game on {date}} other {a game}} has changed}}{asks, select, yes {. Are you in?} other {}}",
         "GameCancelledNotification": "{hasGame, select, yes {A <link>{sportType}</link> game on {date} was cancelled} other {A game was cancelled}}",
-        "GameResumedNotification": "{hasGame, select, yes {<link>{sportType}</link>, {date}: It's on after all. Still coming?} other {A game is on after all}}",
+        "GameResumedNotification": "{hasGame, select, yes {<link>{sportType}</link>, {date}: It's on after all{asks, select, yes {. Still coming?} other {}}} other {A game is on after all}}",
         "GamesChangedNotification": "{count, plural, one {A game} other {Games}} of {hasGroup, select, yes {<link>{groupName}</link>} other {a group}} {count, plural, one {has} other {have}} changed",
         "AddedToGameNotification": "{hasAddedBy, select, yes {<link>{displayName}</link>} other {Someone}} added you to {hasGame, select, yes {a {sportType} game on {date}} other {a game}}",
         "GameInvitationReceivedNotification": "<link>{inviterName}</link> invited you to {hasGame, select, yes {a {sportType} game} other {a game that's no longer available}}",
