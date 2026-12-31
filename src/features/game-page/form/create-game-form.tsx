@@ -32,7 +32,7 @@ import { useForm, useSelector } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { z } from "zod";
-import { homeIn, plannedAudience } from "./audience-choices";
+import { plannedAudience } from "./audience-choices";
 import {
   createGameFormSchema,
   InputRefused,
@@ -51,7 +51,7 @@ interface CreateGameFormProps {
   startDate: Date;
   venue?: VenueDetailsFragment | null;
   groups: GroupToAddToFragment[];
-  openedFrom?: GroupToAddToFragment | null;
+  openedFrom?: GroupToAddToFragment;
 }
 
 function sportInput(
@@ -81,7 +81,7 @@ export function CreateGameForm({
   startDate,
   venue = null,
   groups,
-  openedFrom = null,
+  openedFrom,
 }: CreateGameFormProps) {
   const t = useTranslations();
   const router = useRouter();
@@ -100,7 +100,7 @@ export function CreateGameForm({
       rules: {} as Partial<GameRules>,
       place: (venue && { ...venue, venue }) as PickedPlace | null,
       court: "",
-      group: openedFrom,
+      group: openedFrom ?? null,
       visibility: undefined as GameVisibility | undefined,
       statEntryMode: StatEntryMode.OPEN as StatEntryMode,
     },
@@ -133,6 +133,8 @@ export function CreateGameForm({
 
   const selectedSportType = useSelector(form.store, (s) => s.values.sportType);
   const selectedGroup = useSelector(form.store, (s) => s.values.group);
+  const pickedVisibility = useSelector(form.store, (s) => s.values.visibility);
+  const { home, choices, visibility } = plannedAudience(selectedGroup, pickedVisibility);
 
   const availableFormats =
     selectedSportType && selectedSportType in SportType
@@ -220,11 +222,11 @@ export function CreateGameForm({
       </form.Field>
 
       <form.Subscribe selector={({ values }) => values}>
-        {({ place, court, group, visibility }) => (
+        {({ place, court }) => (
           <PlaceFields
             place={place}
             court={court}
-            visibility={plannedAudience(group, visibility).visibility}
+            visibility={visibility}
             onPlaceChange={(changed) => form.setFieldValue("place", changed)}
             onCourtChange={(changed) => form.setFieldValue("court", changed)}
             readOnly={isPending}
@@ -244,10 +246,8 @@ export function CreateGameForm({
       </form.Field>
 
       <form.Field name="visibility">
-        {(field) => {
-          const { choices, visibility } = plannedAudience(selectedGroup, field.state.value);
-          const home = homeIn(selectedGroup);
-          return choices.length > 1 ? (
+        {(field) =>
+          choices.length > 1 ? (
             <VisibilityRadioGroup
               home={home}
               choices={choices}
@@ -257,9 +257,9 @@ export function CreateGameForm({
             />
           ) : (
             <GameAudience game={{ ...home, visibility }} />
-          );
-        }}
-      </form.Field>
+          )
+        }
+</form.Field>
 
       <form.Field name="statEntryMode">
         {(field) => (

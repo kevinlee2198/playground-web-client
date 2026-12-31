@@ -27,7 +27,7 @@ export function plannedAudience(
   group: GroupToAddToFragment | null,
   picked: GameVisibility | undefined,
 ) {
-  const choices =
-    group && !group.canUpdate ? [PRIVATE] : audienceChoices(homeIn(group).belongsTo, false);
-  return { choices, visibility: picked && choices.includes(picked) ? picked : choices[0] };
+  const home = homeIn(group);
+  const choices = group && !group.canUpdate ? [PRIVATE] : audienceChoices(home.belongsTo, false);
+  return { home, choices, visibility: picked && choices.includes(picked) ? picked : choices[0] };
 }
