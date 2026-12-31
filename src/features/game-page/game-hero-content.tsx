@@ -5,9 +5,9 @@ import { GameScoreBlock } from "@/features/game-page/game-score-block";
 import { GameAudience } from "@/features/game/game-audience";
 import { GameTime } from "@/features/game/game-time";
 import { Badge } from "@/components/ui/badge";
-import { TypographyLarge, TypographyMuted } from "@/components/ui/typography";
+import { TypographyLarge, TypographyMuted, TypographyP } from "@/components/ui/typography";
 import { GameStatus } from "@/graphql/enums.generated";
-import { GameStatusBadgeVariant } from "@/lib/constants";
+import { GameStatusBadgeVariant, isBeforePlay } from "@/lib/constants";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
@@ -37,7 +37,7 @@ export function GameHeroContent({ game }: GameHeroContentProps) {
     </Badge>
   ) : null;
 
-  if (game.gameStatus === GameStatus.SCHEDULED) {
+  if (isBeforePlay(game.gameStatus)) {
     return (
       <div className="flex flex-col items-center gap-2 py-4 text-center">
         <TypographyMuted>{t("game.detail.hero.scheduled")}</TypographyMuted>
@@ -46,6 +46,11 @@ export function GameHeroContent({ game }: GameHeroContentProps) {
         </TypographyLarge>
         <GameAudience game={game} />
         {statusPill}
+        {game.cancelNote ? (
+          <TypographyP className="max-w-prose whitespace-pre-line text-pretty wrap-anywhere">
+            {game.cancelNote}
+          </TypographyP>
+        ) : null}
       </div>
     );
   }

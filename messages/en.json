@@ -187,6 +187,9 @@
       "end": "End Game",
       "starting": "Starting…",
       "ending": "Ending…",
+      "cancel": "Cancel the game",
+      "cancelling": "Cancelling…",
+      "resume": "It's on after all",
       "finalizeResults": "Confirm Results",
       "unfinalizeResults": "Reopen Results",
       "finalizing": "Confirming…",
@@ -196,6 +199,13 @@
     "endConfirmation": {
       "title": "End this game?",
       "description": "The game can't be started again."
+    },
+    "cancelQuestion": {
+      "title": "Cancel this game?",
+      "description": "Everybody who is in, waiting or asked is told.",
+      "note": "Why? (optional)",
+      "noteExample": "The field is under water",
+      "keep": "Keep the game"
     },
     "deleteConfirmation": {
       "description": "Are you sure you want to delete this game? This action cannot be undone."

@@ -6,11 +6,13 @@ vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
 import {
   addGameEditor,
+  cancelGame,
   createGame,
   deleteGame,
   endGame,
   finalizeGameResults,
   removeGameEditor,
+  resumeGame,
   startGame,
   transferGameOwnership,
   unfinalizeGameResults,
@@ -22,10 +24,12 @@ import {
   TransferGameOwnershipDocument,
 } from "@/features/game-page/game-editors.generated";
 import {
+  CancelGameDocument,
   CreateGameDocument,
   DeleteGameDocument,
   EndGameDocument,
   FinalizeGameResultsDocument,
+  ResumeGameDocument,
   StartGameDocument,
   UnfinalizeGameResultsDocument,
   UpdateGameDocument,
@@ -247,6 +251,20 @@ describeChange("endGame", {
   document: EndGameDocument,
   answer: { endGame: { __typename: "EndGameResponse" } },
   input: { id: "7" },
+});
+
+describeChange("cancelGame", {
+  call: (owner) => cancelGame(owner, { gameId: "7", note: "The field is under water" }),
+  document: CancelGameDocument,
+  answer: { cancelGame: { __typename: "CancelGameResponse" } },
+  input: { gameId: "7", note: "The field is under water" },
+});
+
+describeChange("resumeGame", {
+  call: (owner) => resumeGame(owner, "7"),
+  document: ResumeGameDocument,
+  answer: { resumeGame: { __typename: "ResumeGameResponse" } },
+  input: { gameId: "7" },
 });
 
 describeChange("finalizeGameResults", {

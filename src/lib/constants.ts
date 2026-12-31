@@ -41,6 +41,10 @@ export function hasResult(status: GameStatus): boolean {
   return status === GameStatus.COMPLETE || status === GameStatus.FINALIZED;
 }
 
+export function isBeforePlay(status: GameStatus): boolean {
+  return status === GameStatus.SCHEDULED || status === GameStatus.CANCELLED;
+}
+
 export function isKnownSport(value: unknown): value is SportType {
   return isValueOf(SportType, value);
 }

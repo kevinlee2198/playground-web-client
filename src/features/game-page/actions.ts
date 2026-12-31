@@ -1,6 +1,6 @@
 "use server";
 
-import type { CreateGameInput } from "@/graphql/inputs.generated";
+import type { CancelGameInput, CreateGameInput } from "@/graphql/inputs.generated";
 import { change, type Owner } from "@/lib/graphql/change";
 import { refresh } from "next/cache";
 import {
@@ -9,10 +9,12 @@ import {
   TransferGameOwnershipDocument,
 } from "./game-editors.generated";
 import {
+  CancelGameDocument,
   CreateGameDocument,
   DeleteGameDocument,
   EndGameDocument,
   FinalizeGameResultsDocument,
+  ResumeGameDocument,
   StartGameDocument,
   UnfinalizeGameResultsDocument,
   UpdateGameDocument,
@@ -43,6 +45,18 @@ export async function startGame(owner: Owner, id: string) {
 
 export async function endGame(owner: Owner, id: string) {
   const outcome = await change(owner, EndGameDocument, { input: { id } });
+  if (outcome.kind === "worked") refresh();
+  return outcome;
+}
+
+export async function cancelGame(owner: Owner, input: CancelGameInput) {
+  const outcome = await change(owner, CancelGameDocument, { input });
+  if (outcome.kind === "worked") refresh();
+  return outcome;
+}
+
+export async function resumeGame(owner: Owner, gameId: string) {
+  const outcome = await change(owner, ResumeGameDocument, { input: { gameId } });
   if (outcome.kind === "worked") refresh();
   return outcome;
 }

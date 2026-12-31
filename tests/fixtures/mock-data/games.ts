@@ -13,7 +13,10 @@ import { emptyConnection } from "./connection";
 
 export type MockGame = Omit<NonNullable<GamePageQuery["game"]>, "stats">;
 
-type MockAnswers = Pick<MockGame, Extract<keyof MockGame, `can${string}`>>;
+type MockAnswers = Pick<
+  MockGame,
+  Exclude<Extract<keyof MockGame, `can${string}`>, "cancelNote">
+>;
 
 export type MockSide = MockGame["sides"][number];
 
@@ -27,6 +30,8 @@ export const nothingAllowed = {
   canDelete: false,
   canStart: false,
   canEnd: false,
+  canCancel: false,
+  canResume: false,
   canFinalizeResults: false,
   canUnfinalizeResults: false,
   canManageEditors: false,
@@ -45,10 +50,14 @@ export const nothingAllowed = {
 
 function ownerCan({
   gameStatus,
+  startDate,
   recording,
   participationType,
   sides,
-}: Pick<MockGame, "gameStatus" | "recording" | "participationType" | "sides">): MockAnswers {
+}: Pick<
+  MockGame,
+  "gameStatus" | "startDate" | "recording" | "participationType" | "sides"
+>): MockAnswers {
   const isPlanned = recording === null;
   const isOff = gameStatus === "CANCELLED" || gameStatus === "FORFEITED";
   const isScheduled = gameStatus === "SCHEDULED";
@@ -68,6 +77,8 @@ function ownerCan({
     canDelete: true,
     canStart: isScheduled,
     canEnd: isInProgress,
+    canCancel: isScheduled,
+    canResume: gameStatus === "CANCELLED" && Date.parse(startDate) > Date.now(),
     canFinalizeResults: isComplete && isPlanned,
     canUnfinalizeResults: isFinalized,
     canManageEditors: true,
@@ -151,6 +162,7 @@ export function mockGame(overrides: Partial<MockGame> = {}): MockGame {
     metadata,
     participationType: participationTypeOf(metadata),
     gameStatus: "SCHEDULED",
+    cancelNote: null,
     description: "A test game",
     visibility: "PUBLIC",
     statEntryMode: "OPEN",

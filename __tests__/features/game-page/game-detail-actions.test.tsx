@@ -10,6 +10,8 @@ vi.mock("next-intl", () => ({
       "game.actions.ending": "Ending…",
       "game.actions.edit": "Edit",
       "game.actions.delete": "Delete",
+      "game.actions.cancel": "Cancel the game",
+      "game.actions.resume": "It's on after all",
       "common.actions.moreOptions": "More options",
       "common.actions.cancel": "Cancel",
       "game.endConfirmation.title": "End this game?",
@@ -27,6 +29,7 @@ vi.mock("next-intl", () => ({
 vi.mock("@/features/game-page/actions", () => ({
   startGame: vi.fn(),
   endGame: vi.fn(),
+  resumeGame: vi.fn(),
   finalizeGameResults: vi.fn(),
   unfinalizeGameResults: vi.fn(),
   updateGame: vi.fn(),
@@ -41,6 +44,11 @@ vi.mock("@/components/ui/toast", () => ({
 vi.mock("@/features/game-page/delete-game-dialog", () => ({
   DeleteGameDialog: ({ open }: { open: boolean }) =>
     open ? <div data-testid="delete-dialog">Delete Dialog</div> : null,
+}));
+
+vi.mock("@/features/game-page/cancel-game-dialog", () => ({
+  CancelGameDialog: ({ open }: { open: boolean }) =>
+    open ? <div data-testid="cancel-dialog">Cancel Dialog</div> : null,
 }));
 
 vi.mock("@/features/report/report-dialog", () => ({
@@ -79,6 +87,7 @@ vi.mock("@/features/game-page/form/update-game-form", () => ({
 import {
   endGame,
   finalizeGameResults,
+  resumeGame,
   startGame,
   unfinalizeGameResults,
   updateGame,
@@ -372,15 +381,40 @@ describe("GameDetailActions", () => {
     expect(screen.getByTestId("update-form")).toHaveTextContent("2026-07-04T19:00");
   });
 
-  describe("start, confirm and reopen", () => {
+  it("offers to cancel the game only when canCancel, and closes the question when it is no longer so", () => {
+    const { rerender } = render(<GameDetailActions isSignedIn game={makeGame({ canUpdate: true })} />);
+    openMenu();
+    expect(screen.queryByRole("menuitem", { name: "Cancel the game" })).not.toBeInTheDocument();
+
+    rerender(<GameDetailActions isSignedIn game={makeGame({ canCancel: true })} />);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Cancel the game" }));
+    expect(screen.getByTestId("cancel-dialog")).toBeInTheDocument();
+
+    rerender(<GameDetailActions isSignedIn game={makeGame()} />);
+    expect(screen.queryByTestId("cancel-dialog")).not.toBeInTheDocument();
+  });
+
+  it("offers It's on after all only when canResume", () => {
+    const cancelled = { gameStatus: GameStatus.CANCELLED };
+    const { rerender } = render(<GameDetailActions isSignedIn game={makeGame(cancelled)} />);
+    expect(screen.queryByRole("button", { name: "It's on after all" })).not.toBeInTheDocument();
+
+    rerender(<GameDetailActions isSignedIn game={makeGame({ ...cancelled, canResume: true })} />);
+    expect(screen.getByRole("button", { name: "It's on after all" })).toBeInTheDocument();
+  });
+
+  describe("start, on after all, confirm and reopen", () => {
     const everything = makeGame({
       canStart: true,
       canEnd: true,
+      canResume: true,
       canFinalizeResults: true,
       canUnfinalizeResults: true,
     });
 
     const pressStart = () => fireEvent.click(screen.getByRole("button", { name: "Start Game" }));
+    const pressResume = () =>
+      fireEvent.click(screen.getByRole("button", { name: "It's on after all" }));
     const pressMenuItem = (name: string) => () => {
       openMenu();
       fireEvent.click(screen.getByRole("menuitem", { name }));
@@ -388,6 +422,7 @@ describe("GameDetailActions", () => {
 
     it.each([
       ["Start Game", startGame, pressStart, "Starting…"],
+      ["It's on after all", resumeGame, pressResume, "Start Game"],
       ["Confirm Results", finalizeGameResults, pressMenuItem("Confirm Results"), "Start Game"],
       ["Reopen Results", unfinalizeGameResults, pressMenuItem("Reopen Results"), "Start Game"],
     ])(
@@ -400,7 +435,7 @@ describe("GameDetailActions", () => {
         press();
         await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
 
-        for (const name of [startText, "End Game", "More options"]) {
+        for (const name of [startText, "End Game", "It's on after all", "More options"]) {
           expect(screen.getByRole("button", { name })).toBeDisabled();
         }
 
