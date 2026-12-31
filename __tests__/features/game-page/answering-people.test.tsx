@@ -116,6 +116,29 @@ describe("who is in, waits or can't come", () => {
   });
 });
 
+it.each([
+  ["a team game", "TEAM" as const, [mockTeam({ name: "Reds" })]],
+  ["a singles game", "INDIVIDUAL" as const, []],
+])("lets somebody who is in without a side leave %s once it started", async (_of, participationType, sides) => {
+  const game = {
+    participationType,
+    sides,
+    canLeave: true,
+    answers: mockAnswers({ withoutSide: mockAthletes(me, bob) }),
+  };
+  const { rerender } = show(game);
+  expect(screen.queryByRole("button", { name: "Leave Game" })).toBeNull();
+
+  rerender(participants(game, false));
+  press("Leave Game");
+  await waitFor(() =>
+    expect(removeAthletes).toHaveBeenCalledExactlyOnceWith("alice", {
+      gameId: "1",
+      athleteIds: ["athlete-1"],
+    }),
+  );
+});
+
 describe("joining a team before the start", () => {
   it("answers for that team, and reads the page again", async () => {
     show({ sides: [mockTeam({ id: "7", name: "Reds", athletes: mockAthletes(bob), canAnswer: true })] });

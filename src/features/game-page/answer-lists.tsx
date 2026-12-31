@@ -2,11 +2,14 @@
 
 import { LoadError } from "@/components/playground/load-error";
 import { LoadMore } from "@/components/playground/load-more";
+import { Button } from "@/components/ui/button";
 import { LoadingStatus } from "@/components/ui/loading-status";
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import { isFull } from "@/features/game/answers/answerable-game";
 import type { GameAthleteFragment, GameDetailFragment } from "@/features/game/game-detail.generated";
+import { ownAthlete } from "@/features/game/own-athlete";
 import type { NotAnsweredQuery } from "@/features/game-page/reads/not-answered.generated";
+import { removeAthletes } from "@/features/game-page/participant-actions";
 import { readNotAnswered } from "@/features/game-page/reads/read-not-answered";
 import type { HasNumbers } from "@/features/stats/stats-grid/use-stats-store";
 import { ParticipationType } from "@/graphql/enums.generated";
@@ -16,6 +19,7 @@ import { useNextPages } from "@/hooks/use-next-pages";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useId } from "react";
 import { type AthleteOptions, AthleteRows, type AthleteRowsContext } from "./athlete-rows";
+import { focusParticipantsTitle } from "./participants-title";
 
 type NotAnsweredPage = NonNullable<
   NonNullable<NotAnsweredQuery["game"]>["answers"]["notAnswered"]
@@ -30,12 +34,22 @@ interface AnswerListsProps {
 
 export function AnswerLists({ game, isComing, currentUserId, hasNumbers }: AnswerListsProps) {
   const t = useTranslations("game.answers");
+  const tParticipants = useTranslations("game.participants");
   const change = useChange();
   const { sides, answers, canAddParticipants } = game;
   const isTeamBased = game.participationType === ParticipationType.TEAM;
   const teams = isTeamBased ? sides : [];
   const canPutIn = canAddParticipants && !isFull(game);
   const rowProps = { gameId: game.id, isComing, currentUserId, hasNumbers, change };
+
+  const [isPending, send] = change;
+  const ownPlace = ownAthlete([{ athletes: answers.withoutSide }], currentUserId);
+
+  function leave(athleteId: string): void {
+    send((owner) => removeAthletes(owner, { gameId: game.id, athleteIds: [athleteId] }), {
+      worked: focusParticipantsTitle,
+    });
+  }
 
   const canTakeOff = ({ broughtByViewer }: GameAthleteFragment) =>
     canAddParticipants || broughtByViewer;
@@ -79,6 +93,19 @@ export function AnswerLists({ game, isComing, currentUserId, hasNumbers }: Answe
           <AthleteRows {...list} {...rowProps} />
         </AnswerList>
       ))}
+      {ownPlace && game.canLeave && !isComing ? (
+        <div className="mt-2 flex justify-end">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => leave(ownPlace.id)}
+            disabled={isPending}
+            className="min-h-11"
+          >
+            {tParticipants("leaveGame")}
+          </Button>
+        </div>
+      ) : null}
       {isComing && game.group && answers.count.notAnswered ? (
         <NotAnswered revision={game.revision} canPutIn={canPutIn} {...rowProps} />
       ) : null}
