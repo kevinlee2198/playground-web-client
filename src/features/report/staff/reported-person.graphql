@@ -1,0 +1,6 @@
+fragment ReportedPerson on ReportPerson {
+  username
+  firstName
+  lastName
+  displayName
+}

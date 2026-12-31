@@ -1,0 +1,12 @@
+fragment DecisionRow on ReportAction {
+  id
+  decision
+  createdDate
+  decidedBy {
+    ...ReportedPerson
+  }
+  reportCase {
+    id
+    kind
+  }
+}

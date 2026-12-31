@@ -21,6 +21,9 @@ const { readCurrentUser, signOutEverywhere, notify, toastAdd, session } = vi.hoi
 }));
 
 vi.mock("@/components/auth/reads/read-current-user", () => ({ readCurrentUser }));
+vi.mock("@/features/report/reads/read-decides-reports", () => ({
+  readDecidesReports: async () => ({ kind: "loaded", data: false }),
+}));
 vi.mock("@/lib/sign-out", () => ({ signOutEverywhere }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: toastAdd, close: vi.fn() } }));
 vi.mock("@/lib/auth-client", () => ({

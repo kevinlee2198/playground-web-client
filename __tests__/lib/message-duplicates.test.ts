@@ -98,6 +98,14 @@ const ALLOWED: { keys: string[]; reason: string }[] = [
     ],
     reason: "the verb on the button; the noun of the page title",
   },
+  {
+    keys: ["game.answers.lists.waiting", "report.staff.view.waiting"],
+    reason: "people who wait for a place in a game; reports nobody decided yet",
+  },
+  {
+    keys: ["profile.message", "report.staff.kind.CHAT_MESSAGE"],
+    reason: "the verb on the button; the noun for what was reported",
+  },
 ];
 
 function normalized(text: string): string {

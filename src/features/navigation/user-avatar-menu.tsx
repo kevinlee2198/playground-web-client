@@ -8,9 +8,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { LogOut, Settings, User } from "lucide-react";
+import { readDecidesReports } from "@/features/report/reads/read-decides-reports";
+import { Flag, LogOut, Settings, User } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState, type RefObject } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import { Link } from "@/i18n/navigation";
 
 interface UserAvatarMenuProps {
@@ -27,7 +28,14 @@ interface UserAvatarMenuProps {
 export function UserAvatarMenu({ buttonRef, onSignOut, user }: UserAvatarMenuProps) {
   const t = useTranslations();
   const [isOpen, setIsOpen] = useState(false);
+  const [decidesReports, setDecidesReports] = useState(false);
   const close = () => setIsOpen(false);
+
+  useEffect(() => {
+    void readDecidesReports({}).then((result) => {
+      if (result.kind === "loaded") setDecidesReports(result.data);
+    });
+  }, []);
 
   const getInitials = (): string => {
     if (user.name) {
@@ -79,6 +87,15 @@ export function UserAvatarMenu({ buttonRef, onSignOut, user }: UserAvatarMenuPro
           <Settings className="mr-2 h-4 w-4" />
           {t("profile.settings")}
         </DropdownMenuItem>
+        {decidesReports ? (
+          <DropdownMenuItem
+            closeOnClick={false}
+            render={<Link href="/reports" onNavigate={close} />}
+          >
+            <Flag className="mr-2 h-4 w-4" />
+            {t("report.staff.title")}
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onClick={onSignOut}

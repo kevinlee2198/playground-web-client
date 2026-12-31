@@ -1,0 +1,13 @@
+query ReportDecisions($after: String) {
+  reportDecisions(first: 20, after: $after) {
+    edges {
+      node {
+        ...DecisionRow
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}

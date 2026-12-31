@@ -1162,7 +1162,71 @@
     "notTold": "We don’t tell them who reported it.",
     "mayGuess": "If we remove it, they may guess.",
     "askOrganizer": "A wrong score or time? Ask the organizer.",
-    "thanks": "Thank you. We look at every report, and at urgent ones within a day."
+    "thanks": "Thank you. We look at every report, and at urgent ones within a day.",
+    "staff": {
+      "title": "Reports",
+      "view": {
+        "waiting": "Waiting",
+        "decided": "Decided"
+      },
+      "nothingWaiting": "Nothing is waiting.",
+      "nothingDecided": "Nothing was decided yet.",
+      "firstWaiting": "The first {count, number}",
+      "kind": {
+        "PERSON": "Person",
+        "GAME": "Game",
+        "CHAT_MESSAGE": "Message",
+        "GAME_MEDIA": "Picture or video"
+      },
+      "urgent": "Urgent",
+      "reports": "{count, plural, one {# report} other {# reports}}",
+      "since": "since {date}",
+      "decision": {
+        "DISMISS": "Dismissed by {name}"
+      },
+      "copies": {
+        "title": "What was reported",
+        "asOf": "As it was on {date}",
+        "empty": "No text and no picture.",
+        "picture": "A picture"
+      },
+      "part": {
+        "MESSAGE": "Reported message",
+        "EARLIER_MESSAGE": "Before it",
+        "CHAT_NAME": "Name of the chat",
+        "DISPLAY_NAME": "Display name",
+        "BIOGRAPHY": "Biography",
+        "DESCRIPTION": "Description",
+        "TEAM_NAME": "Name of a team",
+        "GUEST_NAME": "Name of a guest",
+        "PLACE_NAME": "Name of the place",
+        "TITLE": "Title",
+        "ADDRESS": "Address of the link"
+      },
+      "file": {
+        "showPicture": "Show the picture",
+        "showVideo": "Show the video",
+        "hidePicture": "Hide the picture",
+        "hideVideo": "Hide the video",
+        "picture": "The reported picture",
+        "video": "The reported video"
+      },
+      "responsible": {
+        "title": "The person behind it",
+        "nobody": "Nobody with an account."
+      },
+      "reportsTitle": "The reports",
+      "decisionsTitle": "Decided before",
+      "dismiss": {
+        "action": "Dismiss",
+        "question": "Dismiss these reports?",
+        "description": "Nothing changes, and the person behind it learns nothing. Whoever reported it reads that we took no action."
+      },
+      "procedure": {
+        "title": "Procedure for urgent reports",
+        "notWritten": "Not written yet."
+      }
+    }
   },
   "settings": {
     "display": {

@@ -7,6 +7,8 @@ import { ChatRoomRole, GameInvitationStatus, GameRole, GameSortField, GameStatus
 import { basketballGameList } from "../../helpers/basketball-game-card";
 import { APP_URL, createCookieJar, createSignedInJar, loadAuth, type CookieJar } from "../../helpers/keycloak-auth";
 import { runRouteHandler } from "../../helpers/next-request";
+import { buildConnection } from "../../../tests/fixtures/mock-data/connection";
+import { mockDecision } from "../../../tests/fixtures/mock-data/reports";
 import { mockMyLeagues, mockSeasonGames } from "../../../tests/fixtures/mock-data/league";
 
 let keycloak: KeycloakStub;
@@ -61,6 +63,7 @@ it.each([
   ["chat-room-members", () => import("@/app/api/read/chat-room-members/route")],
   ["chat-rooms", () => import("@/app/api/read/chat-rooms/route")],
   ["current-user", () => import("@/app/api/read/current-user/route")],
+  ["decides-reports", () => import("@/app/api/read/decides-reports/route")],
   ["feed-games", () => import("@/app/api/read/feed-games/route")],
   ["follow-requests", () => import("@/app/api/read/follow-requests/route")],
   ["game-invitations", () => import("@/app/api/read/game-invitations/route")],
@@ -71,6 +74,8 @@ it.each([
   ["my-leagues", () => import("@/app/api/read/my-leagues/route")],
   ["not-answered", () => import("@/app/api/read/not-answered/route")],
   ["notifications", () => import("@/app/api/read/notifications/route")],
+  ["report-decisions", () => import("@/app/api/read/report-decisions/route")],
+  ["reported-file", () => import("@/app/api/read/reported-file/route")],
 ])(
   "%s asks for a sign-in and sends nothing when there is no session",
   async (path, load) => {
@@ -116,6 +121,7 @@ const members = {
   edges: [{ node: { id: "1", role: GameRole.OWNER, user: { id: "11", displayName: "Ada" } } }],
 };
 const myLeagues = mockMyLeagues();
+const reportDecisions = buildConnection([mockDecision()]);
 const mutualFollows = {
   edges: [{ node: { id: "11", username: "ada", displayName: "Ada", profilePicture: null } }],
   pageInfo: { hasNextPage: false, endCursor: null },
@@ -216,6 +222,14 @@ it.each([
     list: myLeagues,
     asksFor: "($after:String){myLeagues(first:20 after:$after){edges{node{",
   },
+  {
+    path: "report-decisions",
+    load: () => import("@/app/api/read/report-decisions/route"),
+    variables: { after: "cursor-20" },
+    data: { reportDecisions },
+    list: reportDecisions,
+    asksFor: "($after:String){reportDecisions(first:20 after:$after){edges{node{",
+  },
 ])("$path gives a person what they asked for, with their token", async ({ data, list, asksFor, ...call }) => {
   const { result, sent } = await readAs(signedIn, call, data);
 
@@ -307,6 +321,32 @@ it.each([
       query: expect.stringContaining(asksFor),
     }),
   ]);
+});
+
+it.each([
+  [1, { kind: "loaded", data: "https://files.example/first" }],
+  [2, { kind: "notFound" }],
+  [3, { kind: "loaded", data: "https://files.example/third" }],
+  [4, { kind: "notFound" }],
+])("reported-file gives the address of copy %i alone", async (copyNumber, result) => {
+  const copies = [
+    { number: 1, file: { url: "https://files.example/first" } },
+    { number: 2, file: null },
+    { number: 3, file: { url: "https://files.example/third" } },
+  ];
+
+  const read = await readAs(
+    signedIn,
+    {
+      path: "reported-file",
+      load: () => import("@/app/api/read/reported-file/route"),
+      variables: { caseId: "7", copyNumber },
+    },
+    { reportCase: { copies } },
+  );
+
+  expect(read.result).toEqual(result);
+  expect(read.sent).toEqual([expect.objectContaining({ hasToken: true, variables: { caseId: "7" } })]);
 });
 
 it("place-search answers a visitor, without a token", async () => {

@@ -3,6 +3,7 @@ import { test as base, expect } from "next/experimental/testmode/playwright";
 import type { Page } from "@playwright/test";
 import { CurrentUserDocument } from "@/components/auth/reads/current-user.generated";
 import { setAuthCookies } from "./auth.fixture";
+import { DecidesReportsDocument } from "@/features/report/reads/decides-reports.generated";
 import { answer, trackAnswers } from "./graphql-mock";
 import { mockCurrentUser } from "./mock-data/me";
 
@@ -21,6 +22,7 @@ export const test = base.extend<TestFixtures>({
     );
     next.onFetch(answers.refuseUnanswered);
     next.onFetch(answer(CurrentUserDocument, () => ({ data: { me: mockCurrentUser() } })));
+    next.onFetch(answer(DecidesReportsDocument, () => ({ data: { me: { decidesReports: false } } })));
 
     await use({
       onFetch(handler) {
