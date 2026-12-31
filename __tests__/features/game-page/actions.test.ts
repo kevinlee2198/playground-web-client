@@ -93,6 +93,7 @@ describeChange("createGame", {
   answer: { createGame: { __typename: "CreateGameResponse", game } },
   input: newGame,
   refreshes: false,
+  checksInput: true,
 });
 
 describeChange("updateGame", {
@@ -140,6 +141,7 @@ describe("updateGame's input", () => {
       description: null,
       place: null,
       court: null,
+      groupId: null,
     };
 
     expect(await sentInput(cleared)).toStrictEqual(cleared);

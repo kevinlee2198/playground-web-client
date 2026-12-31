@@ -6,6 +6,7 @@ fragment GameDetail on Game {
   ...AnswerableGame
   canUpdate: can(action: UPDATE)
   canSetVisibility: can(action: SET_VISIBILITY)
+  canChangeGroup: can(action: CHANGE_GROUP)
   canDelete: can(action: DELETE)
   canStart: can(action: START)
   canEnd: can(action: END)

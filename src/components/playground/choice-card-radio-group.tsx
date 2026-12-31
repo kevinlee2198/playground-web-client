@@ -60,7 +60,7 @@ export function ChoiceCardRadioGroup<T extends string>({
                 }
               />
               <FieldContent>
-                <FieldTitle id={`${id}-${option.value}-title`}>
+                <FieldTitle id={`${id}-${option.value}-title`} className="wrap-anywhere">
                   {option.title}
                 </FieldTitle>
                 {option.description ? (

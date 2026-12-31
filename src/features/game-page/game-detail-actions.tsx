@@ -329,6 +329,7 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
             isRecorded={game.recording !== null}
             home={game}
             canSetVisibility={game.canSetVisibility}
+            canChangeGroup={game.canChangeGroup}
             canLimitPlaces={!isLeagueGame(game) && !isStartFixed}
             isStartFixed={isStartFixed}
             currentLocalStart={game.localStart}

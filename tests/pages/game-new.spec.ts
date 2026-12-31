@@ -5,6 +5,7 @@ import type { Page } from "@playwright/test";
 import { expectToKeepFocus } from "../fixtures/focus";
 import { answerGamePage } from "../fixtures/game-answers";
 import { answer } from "../fixtures/graphql-mock";
+import { answerGroupsToAddTo } from "../fixtures/group-answers";
 import { openWithoutSession } from "../fixtures/sign-in-state";
 import { test, expect } from "../fixtures/test-fixtures";
 
@@ -38,6 +39,8 @@ async function choose(page: Page, placeholder: string, option: string) {
 }
 
 test.describe("Create Game Page", () => {
+  test.beforeEach(({ next }) => answerGroupsToAddTo(next, [], { optional: true }));
+
   test("[CRITICAL] unauthenticated: asks to sign in, at the same address", async ({
     unauthenticatedPage,
   }) => {
