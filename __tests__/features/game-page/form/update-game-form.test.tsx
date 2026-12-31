@@ -606,6 +606,12 @@ describe("UpdateGameForm's choice of who enters stats", () => {
     expect(await savedInput()).toEqual({ id: "1", statEntryMode: "MANAGER_ONLY" });
   });
 
+  it("is not there for a game recorded after it was played, where it is fixed", () => {
+    renderForm({ isRecorded: true, currentStatEntryMode: StatEntryMode.SELF_REPORT });
+
+    expect(choice()).toBeNull();
+  });
+
   it("is not there for a season's game, and nothing is sent about it", async () => {
     renderForm({ home: belongsToSeason });
     expect(choice()).toBeNull();

@@ -261,7 +261,7 @@ export function UpdateGameForm({
         <GameAudience game={{ ...home, visibility: currentVisibility }} />
       )}
 
-      {home.belongsTo !== GameBelongsTo.SEASON && (
+      {!isRecorded && home.belongsTo !== GameBelongsTo.SEASON && (
         <form.Field name="statEntryMode">
           {(field) => (
             <StatEntryModeRadioGroup
