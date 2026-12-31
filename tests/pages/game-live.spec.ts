@@ -169,7 +169,7 @@ test("an event changes the date, the place, the description and who may see the 
 
   await expect(main.getByText("Moved indoors")).toBeVisible();
   await expect(main.getByText(/Jan 15, 2027/)).toBeVisible();
-  await expect(main.getByText("Private", { exact: true })).toBeVisible();
+  await expect(main.getByText("Who can see this: Only the people in this game")).toBeVisible();
   await expect(main.getByText(/Test City/)).toHaveCount(0);
 });
 

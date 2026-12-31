@@ -1,0 +1,48 @@
+import type { Page } from "@playwright/test";
+import { answerGamePage } from "../fixtures/game-answers";
+import { answerGames } from "../fixtures/game-list-answers";
+import { answerLeague, answerSeason } from "../fixtures/league-answers";
+import { mockGameCard } from "../fixtures/mock-data/game-cards";
+import { belongsToSeason } from "../fixtures/mock-data/games";
+import { expect, test } from "../fixtures/test-fixtures";
+
+const leagueGame = { ...belongsToSeason, kind: "REGULAR", visibility: "PRIVATE" } as const;
+
+function seasonLink(page: Page) {
+  return page.getByRole("main").getByRole("link", { name: "City League · Fall 2026" });
+}
+
+async function expectToSayWhereAndWho(page: Page) {
+  await expect(seasonLink(page)).toBeVisible();
+  await expect(
+    page.getByRole("main").getByText("Who can see this: Only City League"),
+  ).toBeVisible();
+}
+
+test("a card and the game's page say the same about a league's game, and lead to its season", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  answerGames(next, [mockGameCard(leagueGame)]);
+  answerGamePage(next, leagueGame);
+  answerLeague(next, {
+    name: "City League",
+    seasons: { edges: [{ node: { id: "71", name: "Fall 2026" } }] },
+  });
+  answerSeason(next);
+
+  await page.goto("/en/games");
+  await expectToSayWhereAndWho(page);
+
+  const { width, height } = (await seasonLink(page).boundingBox())!;
+  await seasonLink(page).click({ trial: true, position: { x: width / 2, y: height - 2 }, timeout: 5000 });
+
+  await page.getByRole("main").getByRole("link", { name: /Only City League/ }).click();
+  await expect(page).toHaveURL(/\/en\/game\/game-1$/);
+  await expectToSayWhereAndWho(page);
+
+  await seasonLink(page).click();
+  await expect(page).toHaveURL(/\/en\/league\/7\?season=71$/);
+  await expect(page.getByRole("heading", { name: "City League" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Reds/ }).first()).toBeVisible();
+});

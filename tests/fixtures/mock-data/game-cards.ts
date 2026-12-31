@@ -1,10 +1,10 @@
 import type { GameCardFragment } from "@/features/game/game-card.generated";
 import type { GameListFragment } from "@/features/game/game-list.generated";
-import { mockLoggedGame, participationTypeOf, startInNewYork } from "./games";
+import { belongsToNothing, mockLoggedGame, participationTypeOf, startInNewYork } from "./games";
 
 export const nobodyAnswered = {
   kind: null,
-  group: null,
+  ...belongsToNothing,
   places: null,
   viewerAthlete: null,
   answers: { count: { in: 0 }, waitingCount: 0 },

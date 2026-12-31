@@ -33,6 +33,7 @@ import {
 import { readNotAnswered } from "@/features/game-page/reads/read-not-answered";
 import { StatsStoreProvider } from "@/features/stats/stats-grid/use-stats-store";
 import {
+  belongsToGroup,
   mockAnswers,
   mockAthletes,
   mockGame,
@@ -230,7 +231,7 @@ describe("what an organizer may do", () => {
 
 describe("the members of the group who have not answered", () => {
   const game = {
-    group: { id: "g" },
+    ...belongsToGroup,
     canAddParticipants: true,
     sides: [],
     answers: mockAnswers({ count: { in: 0, notAnswered: 1, cannot: 0 } }),

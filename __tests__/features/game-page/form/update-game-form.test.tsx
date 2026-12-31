@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   GameVisibility,
@@ -10,6 +10,11 @@ import type { GameMetadataFragment } from "@/graphql/game.generated";
 import type { GameMetadataInput } from "@/graphql/inputs.generated";
 import { getRules } from "@/features/game/game-rules";
 import messages from "../../../../messages/en.json";
+import {
+  belongsToGroup,
+  belongsToNothing,
+  belongsToSeason,
+} from "../../../../tests/fixtures/mock-data/games";
 import {
   BOSTON_COMMON_LINE,
   bostonCommon,
@@ -104,7 +109,8 @@ function form(overrides: Partial<FormProps> = {}) {
     <Form
       gameId="1"
       isRecorded={false}
-      isOfLeagueOrGroup={false}
+      home={belongsToNothing}
+      isAudienceFixed={false}
       canLimitPlaces
       isStartFixed={false}
       currentLocalStart="2026-07-04T19:00"
@@ -281,7 +287,7 @@ describe("UpdateGameForm's lists", () => {
 
       await screen.findByRole("button", { name: "Save" });
       await pickOption(list, opened);
-      choose("Private");
+      choose("Only the people in this game");
       expect(await savedInput(2)).toEqual({ id: "1", visibility: "PRIVATE" });
     },
   );
@@ -330,7 +336,7 @@ describe("UpdateGameForm's numbers", () => {
     openWith(SportType.BASKETBALL, basketball);
     changeNumber(/periods/i, "");
     changeNumber(/periods/i, "4");
-    choose("Private");
+    choose("Only the people in this game");
 
     expect(await savedInput()).toEqual({ id: "1", visibility: "PRIVATE" });
   });
@@ -339,7 +345,7 @@ describe("UpdateGameForm's numbers", () => {
 describe("UpdateGameForm for a sport the app does not know", () => {
   it("saves the other fields and leaves the metadata out", async () => {
     renderForm(unknownSport);
-    fireEvent.click(screen.getByRole("radio", { name: "Private" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Only the people in this game" }));
 
     expect(await savedInput()).toEqual({
       id: "1",
@@ -357,7 +363,7 @@ describe("UpdateGameForm for a sport the app does not know", () => {
 describe("UpdateGameForm with a current value the app does not know", () => {
   it("selects no visibility, and saves another field without sending one", async () => {
     renderForm({ currentVisibility: "SECRET" as GameVisibility });
-    for (const name of ["Public", "Protected", "Private"]) {
+    for (const name of ["Everyone", "Everyone, joining by invitation", "Only the people in this game"]) {
       expect(screen.getByRole("radio", { name })).not.toBeChecked();
     }
     changePeriods("2");
@@ -367,7 +373,7 @@ describe("UpdateGameForm with a current value the app does not know", () => {
 
   it("sends a visibility the person picks instead", async () => {
     renderForm({ currentVisibility: "SECRET" as GameVisibility });
-    fireEvent.click(screen.getByRole("radio", { name: "Public" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Everyone" }));
 
     expect(await savedInput()).toMatchObject({ visibility: "PUBLIC" });
   });
@@ -437,7 +443,7 @@ describe("UpdateGameForm's place and court", () => {
     expect(court()).toHaveValue("Court 3");
     typePlace("City Park, Denver");
     typePlace("City Park, Denver, USA");
-    choose("Private");
+    choose("Only the people in this game");
 
     expect(await savedInput()).toEqual({ id: "1", visibility: "PRIVATE" });
   });
@@ -500,14 +506,14 @@ describe("UpdateGameForm's place and court", () => {
   });
 
   const EVERYONE =
-    "Everyone can see this address. Make the game private to show it only to the people in it.";
+    "Everyone can see this address, unless you change who can see this game.";
   const PICK = "Pick the park or an address so that people nearby can find this game.";
 
   it("say that everyone can see the address, as soon as the game is not private", () => {
     renderForm({ ...atPark, currentVisibility: GameVisibility.PRIVATE });
     expect(where()).not.toHaveAccessibleDescription();
 
-    for (const name of ["Protected", "Public"]) {
+    for (const name of ["Everyone, joining by invitation", "Everyone"]) {
       choose(name);
       expect(where()).toHaveAccessibleDescription(EVERYONE);
     }
@@ -519,7 +525,7 @@ describe("UpdateGameForm's place and court", () => {
     typePlace("The usual spot");
     expect(where()).toHaveAccessibleDescription(PICK);
 
-    choose("Private");
+    choose("Only the people in this game");
     expect(where()).not.toHaveAccessibleDescription();
   });
 
@@ -533,21 +539,43 @@ describe("UpdateGameForm's place and court", () => {
 
 describe("UpdateGameForm's choices of who can see the game", () => {
   const shown = () =>
-    ["Public", "Protected", "Private"].filter((name) => screen.queryByRole("radio", { name }));
+    within(screen.getByRole("radiogroup", { name: "Who can see this" }))
+      .getAllByRole("radio")
+      .map((radio) => document.getElementById(radio.getAttribute("aria-labelledby")!)!.textContent);
 
   it.each([
-    ["all three for an ordinary game", {}, ["Public", "Protected", "Private"]],
-    ["no Protected for a game of a league or group", { isOfLeagueOrGroup: true }, ["Public", "Private"]],
-    ["no Protected for a game recorded after it was played", { isRecorded: true }, ["Public", "Private"]],
+    [
+      "all three for a planned game that belongs to nothing",
+      {},
+      ["Everyone", "Everyone, joining by invitation", "Only the people in this game"],
+    ],
+    [
+      "everyone or its people for a game recorded after it was played",
+      { isRecorded: true },
+      ["Everyone", "Only the people in this game"],
+    ],
+    ["everyone or the group for a group's game", { home: belongsToGroup }, ["Everyone", "Only Tuesday Hoops"]],
+    ["everyone or the league for a league's game", { home: belongsToSeason }, ["Everyone", "Only City League"]],
   ])("offer %s", (_what, game, offered) => {
     renderForm(game);
 
     expect(shown()).toEqual(offered);
   });
 
-  it("keep a Protected that the game already has, and send nothing about it", async () => {
-    renderForm({ isOfLeagueOrGroup: true, currentVisibility: GameVisibility.PROTECTED });
-    expect(screen.getByRole("radio", { name: "Protected" })).toBeChecked();
+  it("are not there when the league decides, only a line that says who can see the game", () => {
+    renderForm({
+      home: belongsToSeason,
+      isAudienceFixed: true,
+      currentVisibility: GameVisibility.PRIVATE,
+    });
+
+    expect(screen.queryByRole("radiogroup", { name: "Who can see this" })).toBeNull();
+    expect(screen.getByText("Who can see this: Only City League")).toBeInTheDocument();
+  });
+
+  it("keep an invitation-only setting that the game already has, and send nothing about it", async () => {
+    renderForm({ home: belongsToGroup, currentVisibility: GameVisibility.PROTECTED });
+    expect(screen.getByRole("radio", { name: "Everyone, joining by invitation" })).toBeChecked();
     const localStart = await changeStartTime();
 
     expect(await savedInput()).toEqual({ id: "1", localStart });
@@ -561,7 +589,7 @@ describe("UpdateGameForm", () => {
     const lists = screen.queryAllByRole("combobox").filter(({ id }) => id !== "place");
     for (const list of lists) expect(list).toHaveTextContent("Not set");
     for (const number of screen.queryAllByRole("spinbutton")) expect(number).toHaveValue(null);
-    choose("Private");
+    choose("Only the people in this game");
 
     expect(await savedInput()).toEqual({ id: "1", visibility: "PRIVATE" });
   });
@@ -575,7 +603,7 @@ describe("UpdateGameForm", () => {
         metadata: { ...basketball, periods: 2 } as GameMetadataFragment,
       }),
     );
-    choose("Private");
+    choose("Only the people in this game");
 
     expect(await savedInput()).toEqual({ id: "1", visibility: "PRIVATE" });
   });
@@ -583,8 +611,8 @@ describe("UpdateGameForm", () => {
   it("closes without a request when nothing differs", async () => {
     const onSuccess = vi.fn();
     renderForm({ onSuccess });
-    choose("Private");
-    choose("Public");
+    choose("Only the people in this game");
+    choose("Everyone");
     fireEvent.change(screen.getByRole("combobox", { name: "Where?" }), { target: { value: "Gym" } });
     press("Clear location");
     fireEvent.click(screen.getByRole("button", { name: /Start Date/ }));
@@ -601,7 +629,7 @@ describe("UpdateGameForm", () => {
   it("closes without a message when the change worked", async () => {
     const onSuccess = vi.fn();
     renderForm({ onSuccess });
-    choose("Private");
+    choose("Only the people in this game");
     await savedInput();
 
     await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
@@ -612,7 +640,7 @@ describe("UpdateGameForm", () => {
     mockUpdateGame.mockResolvedValueOnce({ kind: "failed" });
     const onSuccess = vi.fn();
     renderForm({ onSuccess });
-    choose("Private");
+    choose("Only the people in this game");
     changePeriods("2");
     const first = await savedInput();
 
@@ -623,7 +651,7 @@ describe("UpdateGameForm", () => {
       }),
     );
     expect(onSuccess).not.toHaveBeenCalled();
-    expect(screen.getByRole("radio", { name: "Private" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Only the people in this game" })).toBeChecked();
     expect(screen.getByLabelText(/periods/i)).toHaveValue(2);
     expect(await savedInput(2)).toEqual(first);
   });
@@ -648,7 +676,7 @@ describe("UpdateGameForm", () => {
 it("keeps Save focusable while it sends", async () => {
   mockUpdateGame.mockReturnValue(new Promise(() => {}));
   renderForm();
-  choose("Private");
+  choose("Only the people in this game");
   press("Save");
 
   const saving = await screen.findByRole("button", { name: "Saving…" });
@@ -659,7 +687,7 @@ it("keeps Save focusable while it sends", async () => {
 describe("UpdateGameForm with something wrong", () => {
   it.each(["0", "2.5", "100"])("opens the folded options at %s, and keeps the entries", async (typed) => {
     renderForm();
-    choose("Private");
+    choose("Only the people in this game");
     changePeriods(typed);
     press("Game Rules");
     press("Save");
@@ -691,7 +719,7 @@ describe("UpdateGameForm with something wrong", () => {
 
   it("is not stopped by a stored number above the limit", async () => {
     renderForm({ metadata: { ...basketball, periods: 120 } as GameMetadataFragment });
-    choose("Private");
+    choose("Only the people in this game");
 
     expect(await savedInput()).toEqual({ id: "1", visibility: "PRIVATE" });
   });
@@ -701,7 +729,7 @@ describe("UpdateGameForm with something wrong", () => {
       sportType: SportType.PICKLEBALL,
       metadata: { ...pickleball("RALLY"), pickleballBestOf: 7, pointsPerGame: 9 } as GameMetadataFragment,
     });
-    choose("Private");
+    choose("Only the people in this game");
 
     expect(await savedInput()).toEqual({ id: "1", visibility: "PRIVATE" });
   });

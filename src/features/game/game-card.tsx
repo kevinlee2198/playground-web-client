@@ -3,6 +3,8 @@
 import { BreathingDot } from "@/features/game/breathing-dot";
 import { CardAnswer } from "@/features/game/answers/card-answer";
 import { FollowingAvatars } from "@/features/game/following-avatars";
+import { GameAudience } from "@/features/game/game-audience";
+import { GameBelongsTo } from "@/features/game/game-belongs-to";
 import { GameTime } from "@/features/game/game-time";
 import { GameScore } from "@/features/game/score/game-score";
 import { Matchup } from "@/features/game/score/matchup";
@@ -14,7 +16,6 @@ import { TypographyMuted } from "@/components/ui/typography";
 import {
   GameInvitationStatus,
   GameStatus,
-  GameVisibility,
 } from "@/graphql/enums.generated";
 import { Link } from "@/i18n/navigation";
 import {
@@ -27,7 +28,7 @@ import {
 import { gameDateTimeAttr, isDateOnly } from "@/lib/game-date";
 import { formatDistance } from "@/lib/location-detection";
 import { cn } from "@/lib/utils";
-import { Calendar, CircleCheck, Lock, MapPin } from "lucide-react";
+import { Calendar, CircleCheck, MapPin } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import type { GameCardFragment } from "./game-card.generated";
@@ -158,6 +159,8 @@ export function GameCard({
           )}
         />
 
+        <GameBelongsTo game={game} className="relative px-4 pt-4 sm:px-5 sm:pt-5" />
+
         <Link
           href={`/game/${game.id}`}
           className="relative block space-y-3 p-4 outline-none sm:p-5"
@@ -185,12 +188,6 @@ export function GameCard({
               {game.viewerInvitation?.status === GameInvitationStatus.PENDING && (
                 <Badge variant="secondary" className="text-xs shrink-0">
                   {t("invitations.invited")}
-                </Badge>
-              )}
-              {game.visibility !== GameVisibility.PUBLIC && (
-                <Badge variant="outline" className="text-xs gap-1 shrink-0">
-                  <Lock className="size-3" aria-hidden="true" />
-                  {t(`game.visibility.name.${game.visibility}`)}
                 </Badge>
               )}
             </div>
@@ -239,6 +236,9 @@ export function GameCard({
                 </span>
               </TypographyMuted>
             ) : null}
+            <div className="basis-full">
+              <GameAudience game={game} />
+            </div>
           </div>
         </Link>
 

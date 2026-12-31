@@ -21,7 +21,11 @@ fragment GameDetail on Game {
   canLeave: can(action: LEAVE)
   canAnswer: can(action: ANSWER)
   canBringGuest: can(action: BRING_GUEST)
-  visibility
+  ...GameBelongsTo
+  ...GameAudience
+  league {
+    visibility
+  }
   kind
   group {
     id

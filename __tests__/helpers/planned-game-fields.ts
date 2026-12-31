@@ -1,5 +1,5 @@
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
-import { mockAnswers } from "../../tests/fixtures/mock-data/games";
+import { belongsToNothing, mockAnswers } from "../../tests/fixtures/mock-data/games";
 
 export const plannedGameFields = {
   revision: 0,
@@ -9,7 +9,7 @@ export const plannedGameFields = {
   timeZone: "America/New_York",
   recording: null,
   kind: null,
-  group: null,
+  ...belongsToNothing,
   places: null,
   viewerAthlete: null,
   answers: mockAnswers(),

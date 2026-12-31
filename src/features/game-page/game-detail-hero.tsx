@@ -1,6 +1,8 @@
 "use client";
 
 import { GameDescription } from "@/features/game-page/game-description";
+import { GameAudience } from "@/features/game/game-audience";
+import { GameBelongsTo } from "@/features/game/game-belongs-to";
 import { GamePlace } from "@/features/game/game-place";
 import { GameRulesLine } from "@/features/game/game-rules-line";
 import { GameTime } from "@/features/game/game-time";
@@ -10,7 +12,7 @@ import { SportBadge } from "@/features/game/sport-badge";
 import { SportIcon } from "@/features/game/sport-icon";
 import { Badge } from "@/components/ui/badge";
 import { TypographyMuted } from "@/components/ui/typography";
-import { GameStatus, GameVisibility } from "@/graphql/enums.generated";
+import { GameStatus } from "@/graphql/enums.generated";
 import { Link } from "@/i18n/navigation";
 import {
   getFormatFromMetadata,
@@ -19,7 +21,7 @@ import {
 } from "@/lib/constants";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { cn } from "@/lib/utils";
-import { Calendar, Lock } from "lucide-react";
+import { Calendar } from "lucide-react";
 import { useTranslations } from "next-intl";
 
 interface GameDetailHeroProps {
@@ -49,17 +51,13 @@ export function GameDetailHero({ game }: GameDetailHeroProps) {
         )}
       />
       <div className="relative flex flex-col items-center gap-4">
+        <GameBelongsTo game={game} className="text-center" />
+
         <div className="flex items-center justify-center gap-2">
           <SportBadge sportType={game.sportType} />
           {sportFormat != null && t.has(`sportFormats.${sportFormat}`) && (
             <Badge variant="outline" className="text-xs">
               {t(`sportFormats.${sportFormat}`)}
-            </Badge>
-          )}
-          {game.visibility !== GameVisibility.PUBLIC && (
-            <Badge variant="outline" className="text-xs gap-1">
-              <Lock className="size-3" aria-hidden="true" />
-              {t(`game.visibility.name.${game.visibility}`)}
             </Badge>
           )}
         </div>
@@ -106,6 +104,8 @@ export function GameDetailHero({ game }: GameDetailHeroProps) {
             ) : null}
           </TypographyMuted>
         ) : null}
+
+        <GameAudience game={game} />
 
         <GamePlace game={game} />
       </div>

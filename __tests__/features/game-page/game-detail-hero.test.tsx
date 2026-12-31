@@ -45,7 +45,7 @@ vi.mock("@/features/game/sport-badge", () => ({
 }));
 
 import { GameDetailHero } from "@/features/game-page/game-detail-hero";
-import { GameStatus, type GameVisibility, SportType } from "@/graphql/enums.generated";
+import { GameStatus, SportType } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { mockTeam } from "../../../tests/fixtures/mock-data/games";
@@ -88,13 +88,6 @@ describe("GameDetailHero", () => {
     });
 
     expect(container.querySelectorAll('[data-slot="badge"]')).toHaveLength(0);
-  });
-
-  it("shows only the lock for a visibility it does not know", () => {
-    const { container } = renderHero({ visibility: "SECRET" as GameVisibility });
-
-    expect(container.querySelector(".lucide-lock")).toBeInTheDocument();
-    expect(screen.queryByText(/SECRET/)).not.toBeInTheDocument();
   });
 
   it("renders GameHeroContent for IN_PROGRESS game", () => {

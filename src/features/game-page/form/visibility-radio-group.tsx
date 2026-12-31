@@ -1,21 +1,22 @@
 "use client";
 
-import { GameVisibility } from "@/graphql/enums.generated";
+import type { GameHomeFragment } from "@/features/game/game-audience.generated";
+import { useAudienceName } from "@/features/game/use-audience-name";
+import type { GameVisibility } from "@/graphql/enums.generated";
 import { useTranslations } from "next-intl";
 import { ChoiceCardRadioGroup } from "@/components/playground/choice-card-radio-group";
 
 interface VisibilityRadioGroupProps {
+  home: GameHomeFragment;
+  choices: GameVisibility[];
   value: GameVisibility;
   onChange: (value: GameVisibility) => void;
-  choices?: GameVisibility[];
   disabled?: boolean;
 }
 
-export function VisibilityRadioGroup({
-  choices = Object.values(GameVisibility),
-  ...props
-}: VisibilityRadioGroupProps) {
-  const t = useTranslations("game.visibility");
+export function VisibilityRadioGroup({ home, choices, ...props }: VisibilityRadioGroupProps) {
+  const t = useTranslations("game.audience");
+  const audienceName = useAudienceName(home);
 
   return (
     <ChoiceCardRadioGroup
@@ -23,8 +24,7 @@ export function VisibilityRadioGroup({
       legend={t("label")}
       options={choices.map((visibility) => ({
         value: visibility,
-        title: t(`name.${visibility}`),
-        description: t(`description.${visibility}`),
+        title: audienceName(visibility),
       }))}
     />
   );

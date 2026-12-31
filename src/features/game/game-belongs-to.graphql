@@ -1,0 +1,13 @@
+fragment GameBelongsTo on Game {
+  group {
+    name
+  }
+  league {
+    id
+    name
+  }
+  season {
+    id
+    name
+  }
+}
