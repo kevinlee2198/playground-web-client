@@ -121,6 +121,7 @@ function form(overrides: Partial<FormProps> = {}) {
       canLimitPlaces
       isStartFixed={false}
       currentLocalStart="2026-07-04T19:00"
+      currentDescription={null}
       metadata={basketball}
       sportType={SportType.BASKETBALL}
       currentPlaces={null}
@@ -586,8 +587,9 @@ describe("UpdateGameForm's place and court", () => {
     }
   });
 
-  it("ask for no place on the map in a game recorded after it was played, which nobody nearby can find", () => {
-    renderForm({ isRecorded: true, currentVisibility: GameVisibility.LINK });
+  it("say nothing about the address or the map in a game recorded after it was played", () => {
+    renderForm({ ...atPark, isRecorded: true, currentVisibility: GameVisibility.LINK });
+    expect(where()).not.toHaveAccessibleDescription();
     typePlace("The usual spot");
 
     expect(where()).not.toHaveAccessibleDescription();
@@ -826,6 +828,47 @@ describe("UpdateGameForm's group", () => {
     rerender(form({ canSetVisibility: false, home: belongsToGroup }));
 
     expect(await savedInput()).toEqual({ id: "1", localStart });
+  });
+});
+
+describe("UpdateGameForm's note", () => {
+  const played = { isRecorded: true, isStartFixed: true, currentVisibility: GameVisibility.LINK };
+
+  function write(note: string) {
+    fireEvent.change(screen.getByLabelText("Note"), { target: { value: note } });
+  }
+
+  it.each([
+    ["the changed words", " Rain in the third. ", "Rain in the third."],
+    ["null when it was emptied", " ", null],
+  ])("sends only %s", async (_what, typed, sent) => {
+    renderForm({ ...played, currentDescription: "Sun all day." });
+    expect(screen.getByLabelText("Note")).toHaveValue("Sun all day.");
+    write(typed);
+
+    expect(await savedInput()).toEqual({ id: "1", description: sent });
+  });
+
+  it("is not sent when it did not change", async () => {
+    renderForm({ ...played, currentDescription: "Sun all day." });
+    choose("Only the people in this game");
+
+    expect(await savedInput()).toEqual({ id: "1", visibility: "PRIVATE" });
+  });
+
+  it("stops the save when it is too long", async () => {
+    renderForm(played);
+    write("x".repeat(1001));
+    press("Save");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Must be 1,000 characters or less");
+    expect(screen.getByLabelText("Note")).toHaveFocus();
+    expect(mockUpdateGame).not.toHaveBeenCalled();
+  });
+
+  it("is not there for a planned game", () => {
+    renderForm();
+    expect(screen.queryByLabelText("Note")).not.toBeInTheDocument();
   });
 });
 

@@ -2,7 +2,11 @@
 
 import { updateGame } from "@/features/game-page/actions";
 import { Button } from "@/components/ui/button";
-import { FormDateTimeField, FormSwitchField } from "@/components/ui/form-field";
+import {
+  FormDateTimeField,
+  FormSwitchField,
+  FormTextareaField,
+} from "@/components/ui/form-field";
 import { TypographyMuted } from "@/components/ui/typography";
 import type { useChange } from "@/hooks/use-change";
 import { GameAudience } from "@/features/game/game-audience";
@@ -17,10 +21,12 @@ import {
 import type { GameMetadataFragment } from "@/graphql/game.generated";
 import type { GameUpdate } from "@/features/game-page/form/update-schemas";
 import type { GroupToAddToFragment } from "@/features/game-page/reads/groups-to-add-to.generated";
+import { NOTE_MAX_LENGTH } from "@/lib/constants";
 import { type PickedPlace, placeInputOf } from "@/lib/place";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useRef, useState } from "react";
+import { z } from "zod";
 import { audienceChoices, homeIn } from "./audience-choices";
 import {
   InputRefused,
@@ -44,6 +50,7 @@ interface UpdateGameFormProps {
   canLimitPlaces: boolean;
   isStartFixed: boolean;
   currentLocalStart: string;
+  currentDescription: string | null;
   metadata: GameMetadataFragment;
   sportType: SportType;
   currentPlaces: number | null;
@@ -58,6 +65,7 @@ interface UpdateGameFormProps {
 
 function buildDefaultValues(
   currentLocalStart: string,
+  currentDescription: string | null,
   metadata: GameMetadataFragment,
   currentPlaces: number | null,
   currentPlace: PickedPlace | null,
@@ -67,6 +75,7 @@ function buildDefaultValues(
 ) {
   return {
     localStart: currentLocalStart,
+    description: currentDescription ?? "",
     rules: rulesOf(metadata),
     places: currentPlaces ?? undefined,
     place: currentPlace,
@@ -109,10 +118,11 @@ function changedInput(
   const isMoved = groupId !== undefined;
   if (!areRulesChanged && !isMoved && Object.keys(changedGame).length === 0) return null;
 
-  const { localStart, places, place, visibility, statEntryMode } = changedGame;
+  const { localStart, description, places, place, visibility, statEntryMode } = changedGame;
   return {
     id: gameId,
     localStart,
+    description: description === undefined ? undefined : description.trim() || null,
     places,
     place: place && placeInputOf(place),
     court: changedCourt(changedGame, value.court),
@@ -165,6 +175,7 @@ export function UpdateGameForm({
   canLimitPlaces,
   isStartFixed,
   currentLocalStart,
+  currentDescription,
   metadata,
   sportType,
   currentPlaces,
@@ -183,6 +194,7 @@ export function UpdateGameForm({
   const [opened] = useState(() =>
     buildDefaultValues(
       currentLocalStart,
+      currentDescription,
       metadata,
       currentPlaces,
       currentPlace,
@@ -303,6 +315,22 @@ export function UpdateGameForm({
           />
         )}
       </form.Subscribe>
+
+      {isRecorded && (
+        <form.Field
+          name="description"
+          validators={{
+            onSubmit: z
+              .string()
+              .trim()
+              .max(NOTE_MAX_LENGTH, t("common.errors.tooLong", { max: NOTE_MAX_LENGTH })),
+          }}
+        >
+          {(field) => (
+            <FormTextareaField field={field} label={t("game.form.note")} readOnly={isPending} />
+          )}
+        </form.Field>
+      )}
 
       {canMoveIn && (
         <form.Field name="group">
