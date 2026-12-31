@@ -8,6 +8,7 @@ import { AddAthleteDocument } from "@/features/game-page/game-participants.gener
 import { answerGamePage, answerVisitedGamePage } from "../fixtures/game-answers";
 import { expectToKeepFocus } from "../fixtures/focus";
 import { answer } from "../fixtures/graphql-mock";
+import { hydrationErrors } from "../fixtures/hydration-errors";
 import { mockGameCard, mockGameList } from "../fixtures/mock-data/game-cards";
 import {
   belongsToGroup,
@@ -197,6 +198,27 @@ test("a visitor is asked to sign in to answer", async ({ unauthenticatedPage: pa
   await page.goto("/en/game/game-1");
   await expect(panel(page).getByRole("button")).toHaveText(["Sign in to answer"]);
   await expect(panel(page).getByText("1 of 2 in")).toBeVisible();
+});
+
+test("a game that starts between the server's clock and the browser's opens without an error", async ({
+  unauthenticatedPage: page,
+  next,
+}) => {
+  const errors = hydrationErrors(page);
+  const inMinutes = (minutes: number) => new Date(Date.now() + minutes * 60_000);
+  await page.clock.install({ time: inMinutes(10) });
+  answerVisitedGamePage(next, pickup(startInNewYork(inMinutes(5).toISOString())));
+  const readAgain = page.waitForResponse(
+    (response) => response.request().headers().rsc === "1" && response.url().includes("/game/game-1"),
+  );
+
+  const drawn = await page.goto("/en/game/game-1");
+
+  expect(await drawn!.text()).toContain('aria-label="Are you in?"');
+  await expect(panel(page)).toHaveCount(0);
+  expect(errors).toEqual([]);
+  await (await readAgain).finished();
+  await expect(page.getByRole("heading", { name: "Participants" })).toBeVisible();
 });
 
 test("a visitor reads who is in, on a team and without one", async ({

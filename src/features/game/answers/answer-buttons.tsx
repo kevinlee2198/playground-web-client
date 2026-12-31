@@ -5,12 +5,13 @@ import { Button } from "@/components/ui/button";
 import { TypographyMuted } from "@/components/ui/typography";
 import { GameAnswer } from "@/graphql/enums.generated";
 import { useChange } from "@/hooks/use-change";
+import { useNowByMinute } from "@/hooks/use-now-by-minute";
 import { formatLastDayStart, lastDayStart } from "@/lib/game-date";
 import { Check } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { type ReactNode, type Ref, useRef, useState } from "react";
 import { answerGame } from "./answer-game";
-import { isAsked, isFull, useNowByMinute } from "./answerable-game";
+import { isAsked, isFull } from "./answerable-game";
 import type { AnswerableGameFragment } from "./answerable-game.generated";
 
 interface AnswerButtonsProps {

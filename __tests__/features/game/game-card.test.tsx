@@ -1,6 +1,8 @@
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 vi.mock("@/i18n/navigation", () => ({
   Link: ({
@@ -18,14 +20,10 @@ vi.mock("@/i18n/navigation", () => ({
   ),
 }));
 
-vi.mock("next-intl", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("next-intl")>()),
-  useNow: () => new Date("2026-03-12T19:00:00Z"),
-}));
-
 import { GameCard } from "@/features/game/game-card";
 import type { GameCardFragment } from "@/features/game/game-card.generated";
 import { GameStatus, ParticipationType } from "@/graphql/enums.generated";
+import { ServerNowProvider } from "@/hooks/use-now-by-minute";
 import {
   belongsToSeason,
   mockSingles,
@@ -35,14 +33,61 @@ import {
   pointsScore,
 } from "../../../tests/fixtures/mock-data/games";
 import { basketballGameCard } from "../../helpers/basketball-game-card";
-import { renderWithMessages } from "../../helpers/render-with-messages";
+import { renderWithMessages, WithMessages } from "../../helpers/render-with-messages";
 import { teamSides } from "../../helpers/team-sides";
 import { unknownScoreSides, unknownSport } from "../../helpers/unknown-sport";
 
 describe("GameCard", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-03-12T19:00:00Z") });
+  });
+
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllEnvs();
   });
+
+  it.each([
+    {
+      what: "whether the game is coming",
+      game: { gameStatus: GameStatus.SCHEDULED, places: 10, startDate: "2026-03-12T19:02:00Z" },
+      onServer: "0 of 10 in",
+      inBrowser: null,
+    },
+    {
+      what: "how long ago the game was",
+      game: { startDate: "2026-03-12T18:50:00Z" },
+      onServer: "10 minutes ago",
+      inBrowser: "15 minutes ago",
+    },
+  ])(
+    "is taken over as the server drew it by a browser five minutes ahead, which then says $what",
+    async ({ game, onServer, inBrowser }) => {
+      const page = (
+        <WithMessages>
+          <ServerNowProvider now={new Date()}>
+            <GameCard game={basketballGameCard(game)} />
+          </ServerNowProvider>
+        </WithMessages>
+      );
+      const container = document.createElement("div");
+      container.innerHTML = renderToString(page);
+      document.body.append(container);
+      expect(screen.getByText(onServer)).toBeInTheDocument();
+      vi.setSystemTime(new Date("2026-03-12T19:05:00Z"));
+
+      const onRecoverableError = vi.fn();
+      const root = await act(async () => hydrateRoot(container, page, { onRecoverableError }));
+      onTestFinished(() => {
+        act(() => root.unmount());
+        container.remove();
+      });
+
+      expect(onRecoverableError).not.toHaveBeenCalled();
+      expect(screen.queryByText(onServer)).not.toBeInTheDocument();
+      if (inBrowser) expect(screen.getByText(inBrowser)).toBeInTheDocument();
+    },
+  );
 
   it("renders a completed game with Final status and scores", () => {
     renderWithMessages(<GameCard game={basketballGameCard()} />);
