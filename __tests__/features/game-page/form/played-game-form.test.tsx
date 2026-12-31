@@ -267,6 +267,24 @@ describe("what must be fixed first", () => {
     await savedInput();
   });
 
+  it("is a name that was typed and not added, while its side has room", async () => {
+    await open("Pickleball", "Doubles");
+    search("Team 1", "Sam");
+    search("Team 2", "Jamie");
+    const sentence = "Add this name or clear it.";
+    await expectComplaints(sentence, sentence);
+    expect(side("Team 1").getByLabelText("Add Players")).toHaveFocus();
+
+    await choose("Select a format", "Singles");
+    await expectComplaints(sentence);
+    await addTyped("Side 2", "Jamie");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect((await savedInput()).sides).toMatchObject([
+      { athletes: [{ userId: "me" }] },
+      { athletes: [{ newGuestName: "Jamie" }] },
+    ]);
+  });
+
   it("is half a score, together with everything else", async () => {
     await open("Tennis", "Singles");
     score("You, Set 1", "6");

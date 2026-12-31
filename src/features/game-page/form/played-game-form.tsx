@@ -63,8 +63,8 @@ export function PlayedGameForm({ viewerId }: { viewerId: string }) {
       format: undefined as SportFormat | undefined,
       day: openedOn,
       sides: [
-        { name: "", people: [viewer] },
-        { name: "", people: [] },
+        { name: "", people: [viewer], typed: "" },
+        { name: "", people: [], typed: "" },
       ] as PlayedSide[],
       score: null as ScoreDraft | null,
       visibility: AUDIENCES[0],
@@ -97,7 +97,7 @@ export function PlayedGameForm({ viewerId }: { viewerId: string }) {
 
   function forgetComplaintsAboutSides() {
     for (const index of sides.keys()) {
-      for (const part of ["name", "people"] as const) {
+      for (const part of ["name", "people", "typed"] as const) {
         form.setFieldMeta(`sides[${index}].${part}`, (meta) => ({ ...meta, errorMap: {} }));
       }
     }
@@ -161,15 +161,24 @@ export function PlayedGameForm({ viewerId }: { viewerId: string }) {
               )}
               <form.Field name={`sides[${index}].people`}>
                 {(field) => (
-                  <SidePeopleField
-                    headingId={headingId}
-                    people={field.state.value}
-                    onChange={field.handleChange}
-                    places={placesOnSide(format)}
-                    chosenIds={chosenIds}
-                    viewer={viewer}
-                    complaint={field.state.meta.errors[0]?.message ?? null}
-                  />
+                  <form.Field name={`sides[${index}].typed`}>
+                    {(typed) => (
+                      <SidePeopleField
+                        headingId={headingId}
+                        people={field.state.value}
+                        onChange={field.handleChange}
+                        text={typed.state.value}
+                        onTextChange={typed.handleChange}
+                        places={placesOnSide(format)}
+                        chosenIds={chosenIds}
+                        viewer={viewer}
+                        complaint={
+                          (typed.state.meta.errors[0] ?? field.state.meta.errors[0])?.message ??
+                          null
+                        }
+                      />
+                    )}
+                  </form.Field>
                 )}
               </form.Field>
             </FieldSet>

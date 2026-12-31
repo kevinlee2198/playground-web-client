@@ -27,6 +27,7 @@ export interface ChosenPerson {
 export interface PlayedSide {
   name: string;
   people: ChosenPerson[];
+  typed: string;
 }
 
 export interface PlayedGame {
@@ -55,7 +56,7 @@ export function placesOnSide(format: SportFormat | undefined): number {
 
 type Complaints = Partial<
   Record<
-    "sportType" | "format" | "score" | `sides[${number}].name` | `sides[${number}].people`,
+    "sportType" | "format" | "score" | `sides[${number}].${keyof PlayedSide}`,
     ScoreIssue[]
   >
 >;
@@ -72,12 +73,14 @@ export function complaintsAbout(
   }
 
   const places = placesOnSide(format);
-  for (const [index, { name, people }] of sides.entries()) {
+  for (const [index, { name, people, typed }] of sides.entries()) {
     if (!isSingles(format) && name.trim().length > TYPED_NAME_MAX_LENGTH) {
       const message = t("common.errors.tooLong", { max: TYPED_NAME_MAX_LENGTH });
       fields[`sides[${index}].name`] = [{ message }];
     }
-    if (places < MOST_ON_A_TEAM && (people.length === 0 || people.length > places)) {
+    if (people.length < places && typed.trim()) {
+      fields[`sides[${index}].typed`] = [{ message: t("game.played.nameNotAdded") }];
+    } else if (places < MOST_ON_A_TEAM && (people.length === 0 || people.length > places)) {
       const message = t(places === 1 ? "game.played.onePerSide" : "game.played.oneOrTwoPerTeam");
       fields[`sides[${index}].people`] = [{ message }];
     }

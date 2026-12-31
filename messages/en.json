@@ -182,6 +182,7 @@
       "addPlayers": "Add Players",
       "searchOrType": "Search people or type a name…",
       "addNamed": "Add “{name}”",
+      "nameNotAdded": "Add this name or clear it.",
       "addMe": "Add me",
       "onePerSide": "Choose one person for each side.",
       "oneOrTwoPerTeam": "Choose one or two people for each team.",

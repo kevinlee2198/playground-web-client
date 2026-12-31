@@ -12,7 +12,7 @@ import { TYPED_NAME_MAX_LENGTH } from "@/lib/constants";
 import { getFullName } from "@/lib/utils";
 import { UserPlus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useId, useRef, useState } from "react";
+import { useId, useRef } from "react";
 import { flushSync } from "react-dom";
 import type { ChosenPerson } from "./played-game";
 
@@ -20,6 +20,8 @@ interface SidePeopleFieldProps {
   headingId: string;
   people: ChosenPerson[];
   onChange: (people: ChosenPerson[]) => void;
+  text: string;
+  onTextChange: (text: string) => void;
   places: number;
   chosenIds: ReadonlySet<string>;
   viewer: ChosenPerson;
@@ -30,6 +32,8 @@ export function SidePeopleField({
   headingId,
   people,
   onChange,
+  text,
+  onTextChange,
   places,
   chosenIds,
   viewer,
@@ -40,7 +44,6 @@ export function SidePeopleField({
   const errorId = `${id}-error`;
   const boxRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
-  const [text, setText] = useState("");
   const search = useSearchResults(text, 10);
 
   const hasRoom = people.length < places;
@@ -53,7 +56,7 @@ export function SidePeopleField({
   function choose(person: ChosenPerson) {
     flushSync(() => {
       onChange([...people, person]);
-      setText("");
+      onTextChange("");
     });
     const next = boxRef.current ?? listRef.current?.querySelector("button");
     next?.focus();
@@ -99,7 +102,7 @@ export function SidePeopleField({
               spellCheck={false}
               placeholder={t("game.played.searchOrType")}
               value={text}
-              onChange={({ target }) => setText(target.value)}
+              onChange={({ target }) => onTextChange(target.value)}
               {...invalid}
             />
           </PeopleSearch>
