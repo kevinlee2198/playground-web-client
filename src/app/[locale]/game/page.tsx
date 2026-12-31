@@ -34,8 +34,9 @@ async function renderCreateGame(searchParams: PageProps["searchParams"]) {
   ]);
   if (read?.kind === "notFound") notFound();
   if (read?.kind === "signIn" || groups.kind === "signIn") return <SignInState />;
-  if (read?.kind === "failed" || groups.kind !== "loaded") return <PageNotLoaded />;
+  if (read?.kind === "failed") return <PageNotLoaded />;
 
+  const groupsRead = groups.kind === "loaded" ? groups.data : null;
   const t = await getTranslations();
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">
@@ -46,8 +47,8 @@ async function renderCreateGame(searchParams: PageProps["searchParams"]) {
       <CreateGameForm
         startDate={new Date()}
         venue={read && read.data}
-        groups={groups.data}
-        openedFrom={groups.data.find(({ id }) => id === groupId)}
+        groups={groupsRead}
+        openedFrom={groupsRead?.find(({ id }) => id === groupId)}
       />
     </div>
   );

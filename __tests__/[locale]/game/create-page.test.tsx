@@ -61,13 +61,12 @@ describe("the page for a new game", () => {
     expect(props.openedFrom).toEqual(openedFrom);
   });
 
-  it("says that it couldn't load when the groups could not be read", async () => {
+  it("opens without the groups when they could not be read", async () => {
     loadGroupsToAddTo.mockResolvedValue({ kind: "failed" });
 
     await open({});
 
-    expect(screen.getByRole("heading", { name: "This page couldn't load." })).toBeInTheDocument();
-    expect(formProps).not.toHaveBeenCalled();
+    expect(formProps.mock.lastCall![0]).toMatchObject({ groups: null, openedFrom: undefined });
   });
 
   it("opens with the venue of the address", async () => {

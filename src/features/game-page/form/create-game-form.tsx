@@ -40,7 +40,7 @@ import {
   showFirstComplaint,
 } from "./game-form-fields";
 import { GameRuleField, GameRulesSection } from "./game-rule-fields";
-import { GroupField } from "./group-field";
+import { GroupField, GroupFieldReadHere } from "./group-field";
 import { PlaceFields } from "./place-fields";
 import { StatEntryModeRadioGroup } from "./stat-entry-mode-radio-group";
 import { VisibilityRadioGroup } from "./visibility-radio-group";
@@ -50,7 +50,7 @@ const sportTypeOptions = Object.values(SportType);
 interface CreateGameFormProps {
   startDate: Date;
   venue?: VenueDetailsFragment | null;
-  groups: GroupToAddToFragment[];
+  groups: GroupToAddToFragment[] | null;
   openedFrom?: GroupToAddToFragment;
 }
 
@@ -235,14 +235,18 @@ export function CreateGameForm({
       </form.Subscribe>
 
       <form.Field name="group">
-        {(field) => (
-          <GroupField
-            groups={groups}
-            value={field.state.value}
-            onChange={field.handleChange}
-            readOnly={isPending}
-          />
-        )}
+        {(field) => {
+          const props = {
+            value: field.state.value,
+            onChange: field.handleChange,
+            readOnly: isPending,
+          };
+          return groups ? (
+            <GroupField groups={groups} {...props} />
+          ) : (
+            <GroupFieldReadHere {...props} />
+          );
+        }}
       </form.Field>
 
       <form.Field name="visibility">

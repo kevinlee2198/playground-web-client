@@ -31,6 +31,9 @@ vi.mock(
   () => import("../../../helpers/location-search"),
 );
 
+const { readGroupsToAddTo } = vi.hoisted(() => ({ readGroupsToAddTo: vi.fn() }));
+vi.mock("@/features/game-page/reads/read-groups-to-add-to", () => ({ readGroupsToAddTo }));
+
 import { CreateGameForm } from "@/features/game-page/form/create-game-form";
 import { toast } from "@/components/ui/toast";
 
@@ -738,6 +741,20 @@ describe("CreateGameForm's group", () => {
     const input = await createdInput();
     expect(input.groupId).toBeUndefined();
     expect(input.visibility).toBe("PROTECTED");
+  });
+
+  it("can be read again when the page could not read the groups, and what was entered stays", async () => {
+    readGroupsToAddTo
+      .mockResolvedValueOnce({ kind: "failed" })
+      .mockResolvedValueOnce({ kind: "loaded", data: groups });
+    const startDate = new Date();
+    const { rerender } = renderForm({ startDate, groups });
+    type(/Places/, "12");
+    rerender(<CreateGameForm startDate={startDate} groups={null} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+
+    await waitFor(() => expect(group()).toHaveTextContent("None"));
+    expect(screen.getByLabelText("Places")).toHaveValue(12);
   });
 
   it("is chosen already when the form was opened from it", async () => {

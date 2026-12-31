@@ -74,7 +74,7 @@ export function GroupField({
 export function GroupFieldReadHere({
   readAgainWhen,
   ...props
-}: GroupFieldProps & { readAgainWhen: number }) {
+}: GroupFieldProps & { readAgainWhen?: number }) {
   const t = useTranslations("common.pending");
   const { firstPage, failure, isReadingAgain, readAgain } = useFirstPage(
     (signal) => readGroupsToAddTo({}, signal),
