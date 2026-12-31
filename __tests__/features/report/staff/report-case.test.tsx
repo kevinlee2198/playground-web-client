@@ -179,7 +179,10 @@ describe("Dismiss", () => {
     act(async () => fireEvent.click(question().getByRole("button", { name: "Dismiss" })));
 
   it("asks first, and covers the reports up to the last one shown", async () => {
-    show();
+    show({
+      waiting: { urgent: false, count: 1, since: "2026-12-29T16:00:00Z" },
+      actions: [mockDecision()],
+    });
     await press("Dismiss");
     expect(dismissReports).not.toHaveBeenCalled();
 
