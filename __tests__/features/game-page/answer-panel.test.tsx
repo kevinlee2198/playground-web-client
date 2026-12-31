@@ -104,6 +104,17 @@ describe("bringing somebody", () => {
     expect(buttons().includes("Bring somebody")).toBe(isOffered);
   });
 
+  it("keeps the typed name when somebody else takes the last place", async () => {
+    const { rerender } = show({ canBringGuest: true });
+    press("Bring somebody");
+    fireEvent.change(await screen.findByLabelText(/^Name/), { target: { value: "Gus" } });
+
+    rerender(panel({ canBringGuest: false }));
+
+    expect(screen.getByLabelText(/^Name/)).toHaveValue("Gus");
+    expect(screen.queryByText("Bring somebody", { selector: "button" })).toBeNull();
+  });
+
   it("sends the name and the chosen team, with the same request id after a failure", async () => {
     vi.mocked(addAthlete).mockResolvedValueOnce({ kind: "failed" });
     show({ canBringGuest: true, sides: [mockTeam({ id: "7", name: "Reds" })] });

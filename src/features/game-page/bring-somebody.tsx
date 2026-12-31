@@ -29,6 +29,7 @@ import { UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useId, useRef, useState } from "react";
 import { z } from "zod";
+import { participantsTitle } from "./participants-title";
 import { useRequestIds } from "./use-request-ids";
 
 const NAME_MAX_LENGTH = 50;
@@ -45,7 +46,12 @@ function bringSchema(t: Translator) {
   });
 }
 
-export function BringSomebody({ game }: { game: GameDetailFragment }) {
+interface BringSomebodyProps {
+  game: GameDetailFragment;
+  isOffered: boolean;
+}
+
+export function BringSomebody({ game, isOffered }: BringSomebodyProps) {
   const t = useTranslations("game.answers.bring");
   const change = useChange();
   const [isSending] = change;
@@ -54,17 +60,19 @@ export function BringSomebody({ game }: { game: GameDetailFragment }) {
 
   return (
     <>
-      <Button
-        ref={openerRef}
-        variant="ghost"
-        onClick={() => setIsOpen(true)}
-        className="min-h-11"
-      >
-        <UserPlus data-icon="inline-start" aria-hidden="true" />
-        {t("title")}
-      </Button>
+      {isOffered ? (
+        <Button
+          ref={openerRef}
+          variant="ghost"
+          onClick={() => setIsOpen(true)}
+          className="min-h-11"
+        >
+          <UserPlus data-icon="inline-start" aria-hidden="true" />
+          {t("title")}
+        </Button>
+      ) : null}
       <Dialog open={isOpen} onOpenChange={isSending ? undefined : setIsOpen}>
-        <DialogContent finalFocus={openerRef}>
+        <DialogContent finalFocus={() => openerRef.current ?? participantsTitle()}>
           <DialogHeader>
             <DialogTitle>{t("title")}</DialogTitle>
           </DialogHeader>

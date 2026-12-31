@@ -61,7 +61,7 @@ export function AnswerPanel({ game, isComing, isSignedIn }: AnswerPanelProps) {
         <AnswerCount count={count} places={game.places} waitingCount={waitingCount} />
       </div>
       {renderAnswer()}
-      {isSignedIn && mayBring ? <BringSomebody game={game} /> : null}
+      {isSignedIn ? <BringSomebody game={game} isOffered={mayBring} /> : null}
     </section>
   );
 }

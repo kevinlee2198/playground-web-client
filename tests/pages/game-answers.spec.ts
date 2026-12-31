@@ -6,6 +6,7 @@ import { NotAnsweredDocument } from "@/features/game-page/reads/not-answered.gen
 import { GuestsDocument } from "@/features/game-page/reads/guests.generated";
 import { AddAthleteDocument } from "@/features/game-page/game-participants.generated";
 import { answerGamePage, answerVisitedGamePage } from "../fixtures/game-answers";
+import { expectToKeepFocus } from "../fixtures/focus";
 import { answer } from "../fixtures/graphql-mock";
 import { mockGameCard, mockGameList } from "../fixtures/mock-data/game-cards";
 import {
@@ -231,7 +232,7 @@ test("the members who have not answered can be read again after a failure", asyn
   await expect(list.getByText("Bob Example")).toBeVisible();
 });
 
-test("a player brings somebody", async ({ authenticatedPage: page, next }) => {
+test("a player brings somebody to the last place", async ({ authenticatedPage: page, next }) => {
   const game = { ...amIn(), places: 3, canBringGuest: true };
   answerGamePage(next, game);
   next.onFetch(
@@ -249,6 +250,7 @@ test("a player brings somebody", async ({ authenticatedPage: page, next }) => {
       answerGamePage(next, {
         ...game,
         revision: 3,
+        canBringGuest: false,
         answers: mockAnswers({
           count: count(3),
           withoutSide: mockAthletes(bob, me, { name: "Gus", user: null }),
@@ -268,6 +270,7 @@ test("a player brings somebody", async ({ authenticatedPage: page, next }) => {
   await expect(
     page.getByRole("region", { name: "In", exact: true }).getByText("Gus"),
   ).toBeVisible();
+  await expectToKeepFocus(page.locator("#participants-title"));
 });
 
 test("somebody answers on a card without leaving the list, and the card still opens the game", async ({
