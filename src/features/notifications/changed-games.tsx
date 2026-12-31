@@ -7,7 +7,7 @@ import type { ChangedGameFragment } from "./changed-games.generated";
 
 interface ChangedGamesProps<TGame extends ChangedGameFragment> {
   games: TGame[];
-  noteFor?: (game: TGame) => string;
+  noteFor?: (game: TGame) => string | null;
 }
 
 export function ChangedGames<TGame extends ChangedGameFragment>({

@@ -273,6 +273,27 @@ describe("YourAnswerChangedNotification", () => {
     ]);
   });
 
+  it("does not say that the reader is in when the game is cancelled", () => {
+    renderItem(
+      answerChanged({ games: [gameWith(GameAnswer.IN, { gameStatus: GameStatus.CANCELLED })] }),
+    );
+
+    expectLinkToTheGame("Your answer has changed: Soccer, Nov 22 · 10:00 PM");
+    expect(screen.queryByText(/You're in/)).not.toBeInTheDocument();
+  });
+
+  it("does not say that the reader is in once the games have started", () => {
+    vi.setSystemTime(AFTER_THE_START);
+    renderItem(
+      answerChanged({ games: [gameWith(GameAnswer.IN), gameWith(GameAnswer.IN, nextSunday)] }),
+    );
+
+    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "Nov 22 · 10:00 PM",
+      "Nov 29 · 10:00 PM You're in",
+    ]);
+  });
+
   it.each([null, ben])("still says so, without a link, when every game is gone, by %o", (changedBy) => {
     renderItem(answerChanged({ changedBy, games: [] }));
 

@@ -180,11 +180,12 @@ function getNotificationContent(
       const act = wasPutIn ? "putIn" : "takenOff";
       const isStillSo = games.every((game) => isIn(game.viewerAthlete) === wasPutIn);
       const onlyGame = games.length === 1 ? games[0] : null;
+      const unnamed = onlyGame && isComing(onlyGame, now) ? "now" : "changed";
       return {
         title: tNotif("title.YourAnswerChangedNotification"),
         body: tNotif.rich("body.YourAnswerChangedNotification", {
           count: games.length,
-          act: changedBy && isStillSo ? act : "unnamed",
+          act: changedBy && isStillSo ? act : unnamed,
           displayName: changedBy?.displayName ?? "",
           answer: onlyGame ? answerNow(onlyGame, tNotif) : "",
           sportType: onlyGame ? tSports(onlyGame.sportType) : "",
@@ -388,7 +389,10 @@ export function NotificationItem({ notification, isNew, readAgain }: Notificatio
       ) : null}
       {notification.__typename === "YourAnswerChangedNotification" &&
       notification.games.length > 1 ? (
-        <ChangedGames games={notification.games} noteFor={(game) => answerNow(game, tNotif)} />
+        <ChangedGames
+          games={notification.games}
+          noteFor={(game) => (isComing(game, now) ? answerNow(game, tNotif) : null)}
+        />
       ) : null}
       <TypographyMuted as="span" className="mt-1 block text-xs">
         {relativeTime}
