@@ -187,7 +187,7 @@
       "onePerSide": "Choose one person for each side.",
       "oneOrTwoPerTeam": "Choose one or two people for each team.",
       "finalScore": "Final score",
-      "checkGame": "Check the date, the time and the people."
+      "checkGame": "Check the date and the people."
     },
     "status": {
       "SCHEDULED": "Upcoming",

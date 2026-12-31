@@ -346,9 +346,7 @@ describe("after a save that did not work", () => {
     await open("Baseball");
     await savedInput();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Check the date, the time and the people.",
-    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("Check the date and the people.");
     expect(toast.add).not.toHaveBeenCalled();
   });
 });
