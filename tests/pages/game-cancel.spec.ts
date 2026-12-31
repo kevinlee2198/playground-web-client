@@ -2,10 +2,14 @@ import {
   CancelGameDocument,
   ResumeGameDocument,
 } from "@/features/game-page/game-lifecycle.generated";
+import { TransferGameOwnershipDocument } from "@/features/game-page/game-editors.generated";
+import { GameMembersDocument } from "@/features/game-page/reads/game-members.generated";
+import { AnswerGameDocument } from "@/features/game/answers/answer-game.generated";
 import { expectToKeepFocus } from "../fixtures/focus";
 import { answerGamePage } from "../fixtures/game-answers";
 import { answer } from "../fixtures/graphql-mock";
 import { waitUntilLive } from "../fixtures/live-control";
+import { mockGameCard } from "../fixtures/mock-data/game-cards";
 import {
   mockAnswers,
   mockAthletes,
@@ -14,6 +18,7 @@ import {
   startInNewYork,
   type MockGame,
 } from "../fixtures/mock-data/games";
+import { scrollsSideways } from "../fixtures/scrolls-sideways";
 import { expect, test } from "../fixtures/test-fixtures";
 import { TEST_BACKEND_USER_ID } from "../fixtures/test-ids";
 
@@ -85,6 +90,125 @@ test("an organizer cancels a game with a note, and puts it on after all", async 
   );
   await expect(main.getByText(NOTE)).toHaveCount(0);
   await expectToKeepFocus(main.getByText("Upcoming", { exact: true }));
+});
+
+test("an organizer who can't make it still runs the game, and cancels it from there", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const organizer = { canCancel: true, canManageEditors: true };
+  const cannotCome = {
+    ...organizer,
+    revision: 2,
+    viewerAthlete: { answer: "OUT" as const, waitingPosition: null },
+    answers: mockAnswers(),
+  };
+  answerGamePage(next, game(organizer));
+  next.onFetch(
+    answer(AnswerGameDocument, () => {
+      answerGamePage(next, game({ ...cannotCome, canAnswer: true }));
+      return {
+        data: {
+          answerGame: {
+            __typename: "AnswerGameResponse" as const,
+            game: { ...mockGameCard({ id: "game-1" }), ...game(cannotCome) },
+          },
+        },
+      };
+    }),
+  );
+  next.onFetch(
+    answer(CancelGameDocument, () => {
+      answerGamePage(next, cancelled({ ...cannotCome, revision: 3, canCancel: false }));
+      return { data: { cancelGame: { __typename: "CancelGameResponse" as const } } };
+    }),
+  );
+  await page.goto("/en/game/game-1");
+  const main = page.getByRole("main");
+  const cannot = main.getByRole("button", { name: "Can't make it" });
+  const stillRuns = main.getByText("You still run this game", { exact: true });
+  const cancel = main.getByRole("button", { name: "Cancel the game" });
+  await waitUntilLive(cannot);
+  await expect(stillRuns).toHaveCount(0);
+
+  await cannot.press("Enter");
+
+  await expect(stillRuns).toBeVisible();
+  await expect(main.getByRole("button", { name: "Manage Editors" })).toBeVisible();
+  expect(await scrollsSideways(page)).toBe(false);
+
+  await cancel.press("Enter");
+  const question = page.getByRole("alertdialog", { name: "Cancel this game?" });
+  await question.getByRole("button", { name: "Keep the game" }).press("Enter");
+  await expect(question).toHaveCount(0);
+  await expectToKeepFocus(cancel);
+
+  await cancel.press("Enter");
+  await question.getByRole("button", { name: "Cancel the game" }).press("Enter");
+
+  await expect(main.getByText("Cancelled", { exact: true })).toBeVisible();
+  await expect(question).toHaveCount(0);
+  await expect(stillRuns).toHaveCount(0);
+  await expectToKeepFocus(main.getByRole("button", { name: "More options" }));
+});
+
+test("an organizer who can't make it passes the game on from there", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  const cannotCome = { viewerAthlete: { answer: "OUT" as const, waitingPosition: null } };
+  answerGamePage(next, game({ ...cannotCome, canCancel: true, canManageEditors: true }));
+  next.onFetch(
+    answer(GameMembersDocument, () => ({
+      data: {
+        game: {
+          members: {
+            edges: [
+              {
+                node: {
+                  id: "member-1",
+                  role: "EDITOR" as const,
+                  user: {
+                    id: "user-erin",
+                    username: "erin",
+                    firstName: null,
+                    lastName: null,
+                    displayName: "Erin Editor",
+                  },
+                },
+              },
+            ],
+          },
+        },
+      },
+    })),
+  );
+  next.onFetch(
+    answer(TransferGameOwnershipDocument, () => {
+      answerGamePage(next, game({ ...cannotCome, revision: 2, canCancel: true }));
+      return {
+        data: { transferGameOwnership: { __typename: "TransferGameOwnershipResponse" as const } },
+      };
+    }),
+  );
+  await page.goto("/en/game/game-1");
+  const main = page.getByRole("main");
+  const editors = main.getByRole("button", { name: "Manage Editors" });
+  await waitUntilLive(editors);
+
+  await editors.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Manage Editors" });
+  await dialog.getByRole("button", { name: "Transfer Ownership" }).press("Enter");
+  await page
+    .getByRole("alertdialog", { name: "Transfer Ownership" })
+    .getByRole("button", { name: "Transfer Ownership" })
+    .press("Enter");
+
+  await expect(dialog).toHaveCount(0);
+  await expect(editors).toHaveCount(0);
+  await expect(main.getByText("You still run this game", { exact: true })).toBeVisible();
+  await expectToKeepFocus(main.getByRole("button", { name: "More options" }));
 });
 
 test("somebody who only plays is offered neither, and reads the note", async ({

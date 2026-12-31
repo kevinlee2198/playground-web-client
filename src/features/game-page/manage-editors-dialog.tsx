@@ -44,12 +44,14 @@ interface ManageEditorsDialogProps {
   gameId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  finalFocus?: () => HTMLElement | null;
 }
 
 export function ManageEditorsDialog({
   gameId,
   open,
   onOpenChange,
+  finalFocus,
 }: ManageEditorsDialogProps) {
   const t = useTranslations("game.editors");
   const tCommon = useTranslations("common");
@@ -183,7 +185,7 @@ export function ManageEditorsDialog({
         onOpenChange={isPending ? undefined : onOpenChange}
         disablePointerDismissal
       >
-        <DialogContent>
+        <DialogContent finalFocus={finalFocus}>
           <DialogHeader>
             <DialogTitle id={titleId} tabIndex={-1}>{t("title")}</DialogTitle>
           </DialogHeader>

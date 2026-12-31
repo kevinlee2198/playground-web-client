@@ -217,6 +217,7 @@
       "teamQuestion": "Your team counts on you. Are you in?",
       "in": "I'm in",
       "cannot": "Can't make it",
+      "stillRunsGame": "You still run this game",
       "joinWaitingList": "Join the waiting list",
       "onWaitingList": "On the waiting list",
       "signIn": "Sign in to answer",

@@ -56,6 +56,7 @@ import { CancelGameDialog } from "./cancel-game-dialog";
 import { DeleteGameDialog } from "./delete-game-dialog";
 import { InviteUsersDialog } from "./invite-users-dialog";
 import { ManageEditorsDialog } from "./manage-editors-dialog";
+import { StillRunsGame } from "./still-runs-game";
 import { UpdateGameForm } from "./form/update-game-form";
 
 interface GameDetailActionsProps {
@@ -81,6 +82,11 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
   const [showEditorsDialog, setShowEditorsDialog] = useState(false);
   const [showInviteDialog, setShowInviteDialog] = useState(false);
   const [showReportDialog, setShowReportDialog] = useState(false);
+
+  const stillRunsOpenerRef = useRef<HTMLButtonElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const menuIfOpenerIsGone = () =>
+    stillRunsOpenerRef.current?.isConnected === false ? menuButtonRef.current : null;
 
   const isStartFixed = game.recording !== null || game.startedAt !== null;
 
@@ -112,6 +118,20 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
 
   return (
     <>
+      {isSignedIn && (
+        <StillRunsGame
+          game={game}
+          isSaving={isSaving}
+          onCancelGame={(event) => {
+            stillRunsOpenerRef.current = event.currentTarget;
+            setShowCancelDialog(true);
+          }}
+          onManageEditors={(event) => {
+            stillRunsOpenerRef.current = event.currentTarget;
+            setShowEditorsDialog(true);
+          }}
+        />
+      )}
       {isSignedIn && (
         <div className="mt-4 flex items-center gap-2">
           {game.canStart && (
@@ -150,6 +170,7 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
             <DropdownMenuTrigger
               render={
                 <Button
+                  ref={menuButtonRef}
                   variant="outline"
                   size="icon"
                   disabled={isSaving}
@@ -252,6 +273,7 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
         gameId={game.id}
         open={showCancelDialog}
         onOpenChange={setShowCancelDialog}
+        finalFocus={menuIfOpenerIsGone}
       />
 
       <DeleteGameDialog
@@ -264,6 +286,7 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
         gameId={game.id}
         open={showEditorsDialog}
         onOpenChange={setShowEditorsDialog}
+        finalFocus={menuIfOpenerIsGone}
       />
 
       <InviteUsersDialog

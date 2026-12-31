@@ -16,6 +16,7 @@ vi.mock("next-intl", () => ({
       "common.actions.cancel": "Cancel",
       "game.endConfirmation.title": "End this game?",
       "game.editors.title": "Manage Editors",
+      "game.answers.stillRunsGame": "You still run this game",
       "game.actions.finalizeResults": "Confirm Results",
       "game.actions.unfinalizeResults": "Reopen Results",
       "invitations.inviteUsers": "Invite Users",
@@ -24,6 +25,7 @@ vi.mock("next-intl", () => ({
     };
     return map[key] ?? key;
   },
+  useNow: () => new Date(),
 }));
 
 vi.mock("@/features/game-page/actions", () => ({
@@ -98,6 +100,7 @@ import type { UpdateGameForm } from "@/features/game-page/form/update-game-form"
 import type { Reported } from "@/features/report/report-form";
 import { toast } from "@/components/ui/toast";
 import {
+  GameAnswer,
   GameStatus,
   GameVisibility,
   SportType,
@@ -107,6 +110,7 @@ import {
 import { SportFormat } from "@/lib/constants";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { nothingAllowed } from "../../../tests/fixtures/mock-data/games";
+import { hoursFromNow, viewer } from "../../helpers/answerable-game";
 import { plannedGameFields } from "../../helpers/planned-game-fields";
 
 function makeGame(overrides: Partial<GameDetailFragment> = {}): GameDetailFragment {
@@ -411,6 +415,49 @@ describe("GameDetailActions", () => {
 
     rerender(<GameDetailActions isSignedIn game={makeGame({ ...cancelled, canResume: true })} />);
     expect(screen.getByRole("button", { name: "It's on after all" })).toBeInTheDocument();
+  });
+
+  describe("somebody who runs the game and can't make it", () => {
+    const cannotCome = {
+      startDate: hoursFromNow(48),
+      viewerAthlete: viewer(GameAnswer.OUT),
+      canCancel: true,
+      canManageEditors: true,
+    };
+    const buttons = () => screen.getAllByRole("button").map((button) => button.textContent);
+
+    it.each([
+      ["both acts", {}, ["Cancel the game", "Manage Editors", ""]],
+      ["only to cancel", { canManageEditors: false }, ["Cancel the game", ""]],
+      ["only the editors", { canCancel: false }, ["Manage Editors", ""]],
+    ])("reads that they still run it, with %s when that is allowed", (_what, allowed, shown) => {
+      render(<GameDetailActions isSignedIn game={makeGame({ ...cannotCome, ...allowed })} />);
+      expect(screen.getByRole("status")).toHaveTextContent("You still run this game");
+      expect(buttons()).toEqual(shown);
+    });
+
+    it.each([
+      ["is in", { viewerAthlete: viewer(GameAnswer.IN) }],
+      ["waits for a place", { viewerAthlete: viewer(GameAnswer.WAITING, 1) }],
+      ["has not answered", { viewerAthlete: viewer(null) }],
+      ["is not in the game", { viewerAthlete: null }],
+      ["may do neither", { canCancel: false, canManageEditors: false }],
+      ["looks at a cancelled game", { gameStatus: GameStatus.CANCELLED, canCancel: false }],
+      ["looks at a game whose start has passed", { startDate: hoursFromNow(-1) }],
+    ])("says nothing to somebody who %s", (_who, game) => {
+      render(<GameDetailActions isSignedIn game={makeGame({ ...cannotCome, ...game })} />);
+      expect(screen.getByRole("status")).toBeEmptyDOMElement();
+      expect(buttons()).toEqual([""]);
+    });
+
+    it.each([
+      ["Cancel the game", "cancel-dialog"],
+      ["Manage Editors", "editors-dialog"],
+    ])("opens from %s what the menu opens", (name, dialog) => {
+      render(<GameDetailActions isSignedIn game={makeGame(cannotCome)} />);
+      fireEvent.click(screen.getByRole("button", { name }));
+      expect(screen.getByTestId(dialog)).toBeInTheDocument();
+    });
   });
 
   describe("start, on after all, confirm and reopen", () => {
