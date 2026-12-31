@@ -783,6 +783,30 @@ describe("CreateGameForm's group", () => {
     await waitFor(() => expect(mockCreateGame).toHaveBeenCalledTimes(2));
     expect(mockCreateGame.mock.calls[1][1]).toEqual(first);
   });
+
+  it("leaves the choice of who can see the game to nobody who is no longer its admin after a refusal", async () => {
+    mockCreateGame.mockResolvedValueOnce({
+      kind: "refused",
+      error: { __typename: "RefusedError", reference: "reference-1" },
+    });
+    const startDate = new Date();
+    const { rerender } = renderForm({ startDate, groups });
+    await pickOption("Group", "Sunday Tennis");
+    fireEvent.click(chosen("Everyone"));
+    await choose("Select a sport", "Baseball");
+    expect(await createdInput()).toMatchObject({ groupId: "group-2", visibility: "PUBLIC" });
+    await waitFor(() => expect(toast.add).toHaveBeenCalledOnce());
+
+    const noLongerAdmin = { ...sundayTennis, canUpdate: false };
+    rerender(<CreateGameForm startDate={startDate} groups={[tuesdayHoops, noLongerAdmin]} />);
+    expect(audience()).toBeNull();
+    expect(screen.getByText("Who can see this: Only Sunday Tennis")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Create Game" }));
+    await waitFor(() => expect(mockCreateGame).toHaveBeenCalledTimes(2));
+    const second = mockCreateGame.mock.calls[1][1];
+    expect(second.groupId).toBe("group-2");
+    expect(second.visibility).toBeUndefined();
+  });
 });
 
 it("is drawn once and keeps the keyboard's place when the minute changes before the browser is ready", async () => {

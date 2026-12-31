@@ -90,6 +90,10 @@ export function CreateGameForm({
   const [isInputRefused, setIsInputRefused] = useState(false);
   const [areRulesOpen, setAreRulesOpen] = useState(false);
 
+  function asReadLast(group: GroupToAddToFragment | null) {
+    return groups?.find(({ id }) => id === group?.id) ?? group;
+  }
+
   const formRef = useRef<HTMLFormElement>(null);
   const form = useForm({
     defaultValues: {
@@ -106,7 +110,7 @@ export function CreateGameForm({
     },
     validators: { onSubmit: createGameFormSchema(t) },
     onSubmit: ({ value }) => {
-      const { visibility } = plannedAudience(value.group, value.visibility);
+      const { visibility } = plannedAudience(asReadLast(value.group), value.visibility);
       const isOnlyForGroup = value.group && visibility === GameVisibility.PRIVATE;
       const input: CreateGameInput = {
         requestId,
@@ -134,7 +138,10 @@ export function CreateGameForm({
   const selectedSportType = useSelector(form.store, (s) => s.values.sportType);
   const selectedGroup = useSelector(form.store, (s) => s.values.group);
   const pickedVisibility = useSelector(form.store, (s) => s.values.visibility);
-  const { home, choices, visibility } = plannedAudience(selectedGroup, pickedVisibility);
+  const { home, choices, visibility } = plannedAudience(
+    asReadLast(selectedGroup),
+    pickedVisibility,
+  );
 
   const availableFormats =
     selectedSportType && selectedSportType in SportType
