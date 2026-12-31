@@ -505,7 +505,7 @@ describe("UpdateGameForm's place and court", () => {
     expect(await savedInput()).toEqual({ id: "1", court: sent });
   });
 
-  const WHO_SEES_IT = "Everyone who can see this game can see this address.";
+  const WHO_SEES_IT = "Everyone who can see this game can see this address until the game is over.";
   const PICK = "Pick the park or an address so that people nearby can find this game.";
 
   it("say who can see the address, as soon as the game is not private", () => {

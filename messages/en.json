@@ -141,7 +141,7 @@
       "winByTwo": "Win by Two",
       "scoringType": "Scoring Type",
       "place": "Where?",
-      "addressIsPublic": "Everyone who can see this game can see this address.",
+      "addressIsPublic": "Everyone who can see this game can see this address until the game is over.",
       "pickForPeopleNearby": "Pick the park or an address so that people nearby can find this game.",
       "court": "Court or field",
       "courtExample": "Court 3, or the courts by the pool",
