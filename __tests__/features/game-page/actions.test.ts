@@ -93,6 +93,7 @@ describeChange("createGame", {
   answer: { createGame: { __typename: "CreateGameResponse", game } },
   input: newGame,
   refreshes: false,
+  checksInput: true,
 });
 
 describeChange("updateGame", {

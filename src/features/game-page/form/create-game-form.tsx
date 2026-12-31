@@ -31,7 +31,12 @@ import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { z } from "zod";
 import { audienceChoices } from "./audience-choices";
-import { createGameFormSchema, PlacesField, showFirstComplaint } from "./game-form-fields";
+import {
+  createGameFormSchema,
+  InputRefused,
+  PlacesField,
+  showFirstComplaint,
+} from "./game-form-fields";
 import { GameRuleField, GameRulesSection } from "./game-rule-fields";
 import { PlaceFields } from "./place-fields";
 import { StatEntryModeRadioGroup } from "./stat-entry-mode-radio-group";
@@ -74,6 +79,7 @@ export function CreateGameForm({ startDate, venue = null }: CreateGameFormProps)
   const router = useRouter();
   const [isPending, send] = useChange();
   const [requestId] = useState(() => crypto.randomUUID());
+  const [isInputRefused, setIsInputRefused] = useState(false);
   const [areRulesOpen, setAreRulesOpen] = useState(false);
 
   const formRef = useRef<HTMLFormElement>(null);
@@ -103,8 +109,10 @@ export function CreateGameForm({ startDate, venue = null }: CreateGameFormProps)
         sport: sportInput(value.sportType, value.format, value.rules),
       };
 
+      setIsInputRefused(false);
       send((owner) => createGame(owner, input), {
         worked: ({ game }) => router.push(`/game/${game.id}`),
+        input: () => setIsInputRefused(true),
       });
     },
     onSubmitInvalid: () =>
@@ -242,6 +250,8 @@ export function CreateGameForm({ startDate, venue = null }: CreateGameFormProps)
           ))}
         </GameRulesSection>
       )}
+
+      {isInputRefused && <InputRefused />}
 
       <div className="flex justify-end gap-3 pt-2">
         <Button type="submit" disabled={isPending} focusableWhenDisabled>

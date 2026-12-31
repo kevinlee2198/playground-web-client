@@ -100,6 +100,7 @@ export const updateGameSchema = z.strictObject({
   statEntryMode: z.enum(StatEntryMode).optional(),
   places: z.int().positive().nullish(),
   kind: z.enum(GameKind).optional(),
+  groupId: z.string().nullish(),
 } satisfies Record<keyof UpdateGameInput, z.ZodType>);
 
 export type GameUpdate = z.infer<typeof updateGameSchema>;

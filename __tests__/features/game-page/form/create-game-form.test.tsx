@@ -408,6 +408,24 @@ describe("CreateGameForm", () => {
     expect(mockCreateGame.mock.calls[1][1]).toEqual(first);
   });
 
+  it("says what to check when the server cannot use what was entered, and sends it again", async () => {
+    mockCreateGame.mockResolvedValueOnce({
+      kind: "refused",
+      error: { __typename: "InputError", reference: "reference-1" },
+    });
+    renderForm();
+    await choose("Select a sport", "Baseball");
+    const first = await createdInput();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Check the date and time.");
+    expect(toast.add).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+
+    pressCreate();
+    await waitFor(() => expect(push).toHaveBeenCalledOnce());
+    expect(mockCreateGame.mock.calls[1][1]).toEqual(first);
+  });
+
   it("opens nothing and changes nothing while it is being sent, and leaves the keyboard where it is", async () => {
     const answer = Promise.withResolvers<{ kind: "failed" }>();
     mockCreateGame.mockReturnValue(answer.promise);

@@ -22,8 +22,8 @@ import { useTranslations } from "next-intl";
 import { type ReactNode, useRef, useState } from "react";
 import { audienceChoices } from "./audience-choices";
 import {
+  InputRefused,
   PlacesField,
-  scrollToComplaint,
   showFirstComplaint,
   updateGameFormSchema,
 } from "./game-form-fields";
@@ -313,17 +313,7 @@ export function UpdateGameForm({
         </GameRulesSection>
       )}
 
-      {isInputRefused && (
-        <div
-          ref={scrollToComplaint}
-          role="alert"
-          className="rounded-md border border-destructive bg-destructive/10 p-3"
-        >
-          <TypographyMuted className="text-destructive">
-            {t("game.errors.checkGame")}
-          </TypographyMuted>
-        </div>
-      )}
+      {isInputRefused && <InputRefused />}
 
       <div className="flex justify-end gap-3 pt-2">
         <Button type="button" variant="outline" onClick={onCancel} disabled={isPending}>
