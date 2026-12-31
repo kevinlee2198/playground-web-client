@@ -41,7 +41,7 @@ export interface AthleteOptions {
 export interface AthleteRowsContext {
   gameId: string;
   isComing: boolean;
-  currentUserId: string;
+  currentUserId: string | null;
   hasNumbers: HasNumbers;
   change: ReturnType<typeof useChange>;
 }

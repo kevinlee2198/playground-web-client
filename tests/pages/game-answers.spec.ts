@@ -12,6 +12,8 @@ import { mockGameCard, mockGameList } from "../fixtures/mock-data/game-cards";
 import {
   mockAnswers,
   mockAthletes,
+  mockGuest,
+  mockTeam,
   mockUserRef,
   nothingAllowed,
   startInNewYork,
@@ -194,6 +196,36 @@ test("a visitor is asked to sign in to answer", async ({ unauthenticatedPage: pa
   await page.goto("/en/game/game-1");
   await expect(panel(page).getByRole("button")).toHaveText(["Sign in to answer"]);
   await expect(panel(page).getByText("1 of 2 in")).toBeVisible();
+});
+
+test("a visitor reads who is in, on a team and without one", async ({
+  unauthenticatedPage: page,
+  next,
+}) => {
+  answerVisitedGamePage(
+    next,
+    pickup({
+      places: 10,
+      sides: [
+        mockTeam({ id: "side-1", name: "Reds", athletes: mockAthletes(bob) }),
+        mockTeam({ id: "side-2", name: "Blues", athletes: mockAthletes(mockGuest("Gus")) }),
+      ],
+      answers: mockAnswers({ count: count(3), withoutSide: mockAthletes(cat) }),
+    }),
+  );
+  await page.goto("/en/game/game-1");
+  const main = page.getByRole("main");
+
+  await expect(main.getByRole("heading", { name: "Participants" })).toBeVisible();
+  await expect(main.getByRole("link", { name: "Bob Example" })).toHaveAttribute(
+    "href",
+    "/en/user/bob",
+  );
+  await expect(main.getByText("Gus", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "No team yet" }).getByRole("link", { name: "Cat Example" }),
+  ).toBeVisible();
+  await expect(main.getByRole("button", { name: /join|leave|take|options for|add team/i })).toHaveCount(0);
 });
 
 test("the members who have not answered can be read again after a failure", async ({

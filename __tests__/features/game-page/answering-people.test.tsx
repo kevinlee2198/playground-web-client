@@ -49,12 +49,16 @@ const me = mockUserRef("1", "Me");
 const bob = mockUserRef("2", "Bob");
 const cat = mockUserRef("3", "Cat");
 
-function participants(overrides: Partial<GameDetailFragment>, isComing = true) {
+function participants(
+  overrides: Partial<GameDetailFragment>,
+  isComing = true,
+  currentUserId: string | null = "1",
+) {
   return (
     <StatsStoreProvider value={storeOf({})}>
       <GameParticipants
         game={mockGame({ id: "1", ...nothingAllowed, ...overrides })}
-        currentUserId="1"
+        currentUserId={currentUserId}
         isComing={isComing}
       />
     </StatsStoreProvider>
@@ -364,4 +368,47 @@ it("lets whoever brought a guest take that guest off, and nobody else", () => {
     answers: mockAnswers({ withoutSide: [{ ...guest, broughtByViewer: true }, other] }),
   });
   expect(screen.getAllByRole("button").map((button) => button.ariaLabel)).toEqual(["Take Gus off"]);
+});
+
+describe("a visitor", () => {
+  const [reds, blues] = [
+    mockTeam({ id: "7", name: "Reds", athletes: mockAthletes(bob, mockGuest("Gus")) }),
+    mockTeam({ id: "8", name: "Blues" }),
+  ];
+  const withoutSide = mockAthletes(cat, mockGuest("Gil"));
+  const singles = [mockSingles(bob, { id: "7" }), mockSingles(mockGuest("Gus"), { id: "8" })];
+
+  function shownTo(currentUserId: string | null, ...[game, isComing]: Parameters<typeof show>) {
+    const { container, unmount } = show(game, isComing, currentUserId);
+    const shown = {
+      text: container.textContent,
+      links: screen.queryAllByRole("link").map((link) => link.getAttribute("href")),
+      buttons: screen.queryAllByRole("button").length,
+    };
+    unmount();
+    return shown;
+  }
+
+  it.each<[string, Partial<GameDetailFragment>, string[]]>([
+    [
+      "with teams",
+      { canAnswer: true, sides: [reds, blues], answers: mockAnswers({ withoutSide }) },
+      ["Reds", "Bob", "Gus", "Blues", "No team yet", "Cat", "Gil"],
+    ],
+    [
+      "without teams yet",
+      { canAnswer: true, sides: [], answers: mockAnswers({ withoutSide }) },
+      ["In", "Cat", "Gil"],
+    ],
+    ["of singles", { participationType: "INDIVIDUAL", sides: singles }, ["Bob", "Gus"]],
+    ["of a league", { kind: "REGULAR", sides: [reds, blues] }, ["Reds", "Bob", "Gus", "Blues"]],
+  ])("sees the people in a game %s as a stranger does, and no button or mark", (_of, game, texts) => {
+    for (const isComing of [true, false]) {
+      const shown = shownTo(null, game, isComing);
+      for (const text of texts) expect(shown.text).toContain(text);
+      expect(shown.text).not.toContain("You");
+      expect(shown.buttons).toBe(0);
+      expect(shown).toEqual(shownTo("stranger", game, isComing));
+    }
+  });
 });

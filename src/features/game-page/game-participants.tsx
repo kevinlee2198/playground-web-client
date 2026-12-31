@@ -24,7 +24,7 @@ import { TeamCard } from "./team-card";
 
 interface GameParticipantsProps {
   game: GameDetailFragment;
-  currentUserId: string;
+  currentUserId: string | null;
   isComing: boolean;
 }
 

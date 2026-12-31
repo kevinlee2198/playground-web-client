@@ -28,7 +28,7 @@ type NotAnsweredPage = NonNullable<
 interface AnswerListsProps {
   game: GameDetailFragment;
   isComing: boolean;
-  currentUserId: string;
+  currentUserId: string | null;
   hasNumbers: HasNumbers;
 }
 

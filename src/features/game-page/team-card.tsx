@@ -61,7 +61,7 @@ interface TeamCardProps {
   otherTeams: GameSideFragment[];
   game: GameDetailFragment;
   isComing: boolean;
-  currentUserId: string;
+  currentUserId: string | null;
   hasNumbers: HasNumbers;
   sideIndex: number;
 }
@@ -117,7 +117,7 @@ export function TeamCard({
         (owner) => moveAthlete(owner, { athleteId: viewerOnOtherTeam.id, sideId: team.id }),
         { worked: focusParticipantsTitle },
       );
-    } else {
+    } else if (currentUserId !== null) {
       addAthlete({ gameId, sideId: team.id, athlete: { userId: currentUserId } });
     }
   }
