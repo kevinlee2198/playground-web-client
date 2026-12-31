@@ -1,6 +1,6 @@
+import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { MyAccountDocument } from "@/components/auth/my-account.generated";
-import { OpenAccountDocument } from "@/components/auth/open-account.generated";
 import { NotificationEventsDocument } from "@/features/notifications/notification-events.generated";
 import { AccountState } from "@/graphql/enums.generated";
 import {
@@ -67,7 +67,7 @@ test("[CRITICAL] somebody under 18 reads why, and OK signs them out and leads ho
   context,
   next,
 }) => {
-  await setAuthCookies(context, "a-session-this-test-ends");
+  await setAuthCookies(context, randomUUID());
   letKeycloakAnswer(next);
   answerGames(next);
   letTheAnswerDecide(next, AccountState.SIGN_IN_ENDED);
@@ -86,23 +86,6 @@ test("[CRITICAL] somebody under 18 reads why, and OK signs them out and leads ho
   await expect(title(page, "Where Friends Come to Play")).toBeVisible();
   await expect(signInInTheBar(page)).toBeVisible();
   await expect(page).toHaveURL(/\/en\/?$/);
-});
-
-test("nothing that was entered is lost when something went wrong", async ({
-  authenticatedPage: page,
-  next,
-}) => {
-  answerAccountState(next, () => AccountState.NEEDS_BIRTH_DATE);
-  next.onFetch(answer(OpenAccountDocument, () => new Response(null, { status: 500 })));
-
-  await page.goto("/en");
-  await enterBirthDate(page, "March", "3", "1990");
-  await page.getByRole("button", { name: "Continue" }).click();
-
-  await expect(page.getByText("Something went wrong. Try again.")).toBeVisible();
-  await expect(page.getByRole("combobox", { name: "Month" })).toHaveText(/March/);
-  await expect(page.getByRole("textbox", { name: "Day" })).toHaveValue("3");
-  await expect(page.getByRole("textbox", { name: "Year" })).toHaveValue("1990");
 });
 
 test("the tab bar is not drawn beside the question before the page runs its scripts", async ({

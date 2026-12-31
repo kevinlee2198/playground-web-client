@@ -111,6 +111,7 @@ describe("the question", () => {
   it("does not send what is no date, says so, and keeps what was typed", async () => {
     await open();
     await enter("February", "30", "2001");
+    field("Year").focus();
 
     await press("Continue");
 
@@ -186,6 +187,7 @@ describe("somebody under 18", () => {
     openAccount.mockResolvedValue(answerOf(AccountState.SIGN_IN_ENDED));
     const view = await open();
     await enter("March", "3", "2015");
+    act(() => month().blur());
     await press("Continue");
     return view;
   }
