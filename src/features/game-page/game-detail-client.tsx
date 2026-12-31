@@ -155,8 +155,7 @@ export function GameDetailClient({
 
       <section className="mt-8">
         <GameMediaSection
-          gameId={game.id}
-          shareToken={game.shareToken}
+          game={game}
           initialMedia={initialMedia}
           initialPageInfo={initialMediaPageInfo}
           canContribute={canContribute}

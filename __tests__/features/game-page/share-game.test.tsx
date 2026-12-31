@@ -21,7 +21,7 @@ function offer(browser: { share?: typeof share; clipboard: { writeText: typeof w
 }
 
 function show(visibility: GameVisibility, shareToken: string | null = null) {
-  renderWithMessages(<ShareGame game={{ visibility, shareToken }} />);
+  renderWithMessages(<ShareGame game={{ id: "1", visibility, shareToken }} />);
 }
 
 async function press() {

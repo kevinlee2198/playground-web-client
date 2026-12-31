@@ -97,9 +97,8 @@ export function GameParticipants({
 
       {!isTeamBased && (
         <SinglesList
+          game={game}
           sides={sides}
-          gameId={game.id}
-          shareToken={game.shareToken}
           currentUserId={currentUserId}
           isComing={isComing}
           canJoin={game.canJoin}

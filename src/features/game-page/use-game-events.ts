@@ -2,6 +2,7 @@
 
 import { usePageSubject } from "@/components/auth/page-person";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
+import type { GameLink } from "@/features/game/game-link";
 import { useRouter } from "@/i18n/navigation";
 import { type LiveState, subscribeLive } from "@/lib/graphql/subscribe-live";
 import { getGraphQLWsClient } from "@/lib/graphql/ws-client";
@@ -15,7 +16,7 @@ interface GameEventHandlers {
 }
 
 export function useGameEvents(
-  { id: gameId, shareToken: token }: Pick<GameDetailFragment, "id" | "shareToken">,
+  { id: gameId, shareToken: token }: GameLink,
   { onGame, onStats }: GameEventHandlers,
 ): LiveState {
   const person = usePageSubject();

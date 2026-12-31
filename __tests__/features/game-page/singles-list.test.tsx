@@ -43,9 +43,8 @@ type Props = Parameters<typeof SinglesList>[0];
 
 function renderList(overrides: Partial<Props> = {}) {
   const props: Props = {
+    game: { id: "1", shareToken: MADE_UP_TOKEN },
     sides: [bobsSide],
-    gameId: "1",
-    shareToken: MADE_UP_TOKEN,
     currentUserId: "1",
     isComing: false,
     canJoin: false,
@@ -71,9 +70,8 @@ describe("SinglesList", () => {
     expect(screen.getByText("Join Game")).toBeTruthy();
     rerender(
       <SinglesList
+        game={{ id: "1", shareToken: null }}
         sides={[mine]}
-        gameId="1"
-        shareToken={null}
         currentUserId="1"
         isComing={false}
         canJoin={false}
@@ -208,9 +206,8 @@ describe("SinglesList", () => {
       ["leaving is not offered any more", "Leave Game", { canLeave: false }],
     ])("no longer asks when %s, also when it is offered again", async (_when, name, change) => {
       const props: Props = {
+        game: { id: "1", shareToken: null },
         sides: [bobsSide, mine],
-        gameId: "1",
-        shareToken: null,
         currentUserId: "1",
         isComing: false,
         canJoin: false,

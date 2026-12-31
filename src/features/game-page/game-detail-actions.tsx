@@ -288,16 +288,14 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
       />
 
       <ManageEditorsDialog
-        gameId={game.id}
-        shareToken={game.shareToken}
+        game={game}
         open={showEditorsDialog}
         onOpenChange={setShowEditorsDialog}
         finalFocus={menuIfOpenerIsGone}
       />
 
       <InviteUsersDialog
-        gameId={game.id}
-        shareToken={game.shareToken}
+        game={game}
         open={showInviteDialog}
         onOpenChange={setShowInviteDialog}
       />

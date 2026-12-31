@@ -89,8 +89,7 @@ function dialog(open: boolean, onOpenChange: (open: boolean) => void = vi.fn()) 
   return (
     <NextIntlClientProvider locale="en" messages={messages}>
       <InviteUsersDialog
-        gameId="7"
-        shareToken={MADE_UP_TOKEN}
+        game={{ id: "7", shareToken: MADE_UP_TOKEN }}
         open={open}
         onOpenChange={onOpenChange}
       />
@@ -218,7 +217,7 @@ describe("InviteUsersDialog", () => {
     const translated = { ...messages, common: { ...messages.common, actions } } as typeof messages;
     render(
       <NextIntlClientProvider locale="en" messages={translated}>
-        <InviteUsersDialog gameId="7" shareToken={null} open onOpenChange={vi.fn()} />
+        <InviteUsersDialog game={{ id: "7", shareToken: null }} open onOpenChange={vi.fn()} />
       </NextIntlClientProvider>,
     );
     await screen.findByText("Carol King");

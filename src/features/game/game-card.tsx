@@ -5,6 +5,7 @@ import { CardAnswer } from "@/features/game/answers/card-answer";
 import { FollowingAvatars } from "@/features/game/following-avatars";
 import { GameAudience } from "@/features/game/game-audience";
 import { GameBelongsTo } from "@/features/game/game-belongs-to";
+import { gamePath } from "@/features/game/game-link";
 import { GameTime } from "@/features/game/game-time";
 import { GameScore } from "@/features/game/score/game-score";
 import { Matchup } from "@/features/game/score/matchup";
@@ -163,11 +164,7 @@ export function GameCard({
         <GameBelongsTo game={game} className="relative px-4 pt-4 sm:px-5 sm:pt-5" />
 
         <Link
-          href={
-            game.shareToken === null
-              ? `/game/${game.id}`
-              : `/game/${game.id}?token=${encodeURIComponent(game.shareToken)}`
-          }
+          href={gamePath(game)}
           className="relative block space-y-3 p-4 outline-none sm:p-5"
         >
           {showFollowing ? (

@@ -84,8 +84,7 @@ function loaded(id: string, pageInfo: ForwardPageInfo = lastPage): MediaAnswer {
 function section(overrides: Partial<ComponentProps<typeof GameMediaSection>> = {}) {
   return (
     <GameMediaSection
-      gameId="1"
-      shareToken={MADE_UP_TOKEN}
+      game={{ id: "1", shareToken: MADE_UP_TOKEN }}
       initialMedia={media}
       initialPageInfo={lastPage}
       canContribute

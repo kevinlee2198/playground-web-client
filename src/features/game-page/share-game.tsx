@@ -3,39 +3,25 @@
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
-import { GameVisibility } from "@/graphql/enums.generated";
+import { type GameLink, gamePath, opensForEveryone } from "@/features/game/game-link";
+import { getPathname } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
 import { Share2 } from "lucide-react";
-import { useTranslations } from "next-intl";
-
-type SharedGame = Pick<GameDetailFragment, "visibility" | "shareToken">;
-
-function opensForOthers({ visibility, shareToken }: SharedGame): boolean {
-  return (
-    visibility === GameVisibility.PUBLIC ||
-    visibility === GameVisibility.PROTECTED ||
-    (visibility === GameVisibility.LINK && shareToken !== null)
-  );
-}
-
-function addressOf({ shareToken }: SharedGame): string {
-  const address = new URL(window.location.pathname, window.location.origin);
-  if (shareToken !== null) address.searchParams.set("token", shareToken);
-  return address.href;
-}
+import { useLocale, useTranslations } from "next-intl";
 
 interface ShareGameProps {
-  game: SharedGame;
+  game: GameLink & Pick<GameDetailFragment, "visibility">;
   className?: string;
 }
 
 export function ShareGame({ game, className }: ShareGameProps) {
   const t = useTranslations();
+  const locale = useLocale();
 
-  if (!opensForOthers(game)) return null;
+  if (!opensForEveryone(game.visibility) && game.shareToken === null) return null;
 
   async function handleShare(): Promise<void> {
-    const url = addressOf(game);
+    const url = window.location.origin + getPathname({ href: gamePath(game), locale });
     try {
       if (navigator.share) {
         await navigator.share({ url });

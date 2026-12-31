@@ -18,6 +18,7 @@ import {
 import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
 import type { GameVisibility } from "@/graphql/enums.generated";
 import type { GameMediaFragment } from "@/features/game-page/media/game-media.generated";
+import type { GameLink } from "@/features/game/game-link";
 import { ReportDialog } from "@/features/report/report-dialog";
 import { outcomeOf, useChange } from "@/hooks/use-change";
 import { uploadFailureMessage, uploadFile } from "@/lib/upload/upload-file";
@@ -39,8 +40,7 @@ import { GameMediaUploadPlaceholder } from "./game-media-upload-placeholder";
 import { thingOf } from "./reported-media";
 
 interface GameMediaGalleryProps {
-  gameId: string;
-  shareToken: string | null;
+  game: GameLink;
   headingId: string;
   media: Edge<GameMediaFragment>[];
   pageInfo: ForwardPageInfo;
@@ -66,8 +66,7 @@ function mediaItemId(mediaId: string): string {
 }
 
 export function GameMediaGallery({
-  gameId,
-  shareToken,
+  game: { id: gameId, shareToken },
   headingId,
   media,
   pageInfo,

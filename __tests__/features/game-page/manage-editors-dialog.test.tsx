@@ -71,8 +71,7 @@ function added(id: string, u: UserSearchResultFragment) {
 function dialog(open: boolean) {
   return (
     <ManageEditorsDialog
-      gameId="7"
-      shareToken={MADE_UP_TOKEN}
+      game={{ id: "7", shareToken: MADE_UP_TOKEN }}
       open={open}
       onOpenChange={vi.fn()}
     />
@@ -172,7 +171,7 @@ describe("ManageEditorsDialog", () => {
 
   it("stays open after a press outside, and closes by the X", async () => {
     const onOpenChange = vi.fn();
-    renderWithMessages(<ManageEditorsDialog gameId="7" shareToken={null} open onOpenChange={onOpenChange} />);
+    renderWithMessages(<ManageEditorsDialog game={{ id: "7", shareToken: null }} open onOpenChange={onOpenChange} />);
     await screen.findByText("Erin Editor");
 
     pressOutsideDialog();
@@ -349,7 +348,7 @@ describe("ManageEditorsDialog", () => {
   it("closes when ownership was transferred, without reading the members again", async () => {
     mockTransfer.mockResolvedValue(worked);
     const onOpenChange = vi.fn();
-    renderWithMessages(<ManageEditorsDialog gameId="7" shareToken={null} open onOpenChange={onOpenChange} />);
+    renderWithMessages(<ManageEditorsDialog game={{ id: "7", shareToken: null }} open onOpenChange={onOpenChange} />);
     await screen.findByText("Erin Editor");
 
     await confirm("Transfer Ownership");
@@ -367,7 +366,7 @@ describe("ManageEditorsDialog", () => {
     const answer = Promise.withResolvers<unknown>();
     mockAddEditor.mockReturnValue(answer.promise);
     const onOpenChange = vi.fn();
-    renderWithMessages(<ManageEditorsDialog gameId="7" shareToken={null} open onOpenChange={onOpenChange} />);
+    renderWithMessages(<ManageEditorsDialog game={{ id: "7", shareToken: null }} open onOpenChange={onOpenChange} />);
     await screen.findByText("Erin Editor");
     await pressAdd();
     await waitFor(() => expect(screen.getByRole("button", { name: "Add Editor" })).toBeDisabled());

@@ -13,6 +13,9 @@ import type { Metadata } from "next";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { loadVisibleGame } from "@/features/game-page/load-game";
+import { opensForEveryone } from "@/features/game/game-link";
+
+const NOT_IN_SEARCH: Metadata = { robots: { index: false } };
 
 interface PageProps {
   params: Promise<{ locale: string; id: string }>;
@@ -31,15 +34,13 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
   const asked = await asViewer((viewer) => loadVisibleGame(id, token, viewer));
   const read = asked.kind === "asked" ? asked.value : null;
   if (read?.kind === "failed") return { title: t("game.detailTitle") };
-  if (read?.kind !== "loaded") return { robots: { index: false } };
+  if (read?.kind !== "loaded") return NOT_IN_SEARCH;
 
   const game = read.data;
-  const isForEveryone =
-    game.visibility === GameVisibility.PUBLIC || game.visibility === GameVisibility.PROTECTED;
   const isByLink = game.visibility === GameVisibility.LINK;
-  if (!isForEveryone && !isByLink) return { robots: { index: false } };
+  if (!isByLink && !opensForEveryone(game.visibility)) return NOT_IN_SEARCH;
 
-  const hiddenFromSearch = isByLink ? { robots: { index: false } } : {};
+  const hiddenFromSearch = isByLink ? NOT_IN_SEARCH : {};
   if (!isKnownSport(game.sportType)) return { title: t("game.detailTitle"), ...hiddenFromSearch };
 
   const sport = t(`sports.${game.sportType}`);
