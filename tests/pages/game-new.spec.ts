@@ -76,10 +76,10 @@ test.describe("Create Game Page", () => {
     authenticatedPage,
   }) => {
     await authenticatedPage.goto("/en/game");
-    await authenticatedPage.getByRole("radio", { name: "Public" }).focus();
+    await authenticatedPage.getByRole("radio", { name: "Everyone", exact: true }).focus();
     await authenticatedPage.keyboard.press("ArrowDown");
 
-    const protectedRadio = authenticatedPage.getByRole("radio", { name: "Protected" });
+    const protectedRadio = authenticatedPage.getByRole("radio", { name: "Everyone, joining by invitation" });
     await expect(protectedRadio).toBeFocused();
     const card = authenticatedPage.locator("label").filter({ has: protectedRadio });
     await expect(card).toHaveCSS("box-shadow", /0px 0px 0px 3px/);

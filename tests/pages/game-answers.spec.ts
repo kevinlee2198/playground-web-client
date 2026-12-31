@@ -10,6 +10,7 @@ import { expectToKeepFocus } from "../fixtures/focus";
 import { answer } from "../fixtures/graphql-mock";
 import { mockGameCard, mockGameList } from "../fixtures/mock-data/game-cards";
 import {
+  belongsToGroup,
   mockAnswers,
   mockAthletes,
   mockGuest,
@@ -235,7 +236,7 @@ test("the members who have not answered can be read again after a failure", asyn
   answerGamePage(
     next,
     pickup({
-      group: { id: "group-1" },
+      ...belongsToGroup,
       answers: mockAnswers({ count: { in: 0, notAnswered: 1, cannot: 0 } }),
     }),
   );
@@ -309,7 +310,7 @@ test("somebody answers on a card without leaving the list, and the card still op
   authenticatedPage: page,
   next,
 }) => {
-  const asked = { group: { id: "group-1" }, places: 10 };
+  const asked = { ...belongsToGroup, places: 10 };
   next.onFetch(
     answer(GamesDocument, () => ({
       data: {

@@ -56,16 +56,16 @@ vi.mock("@/features/game-page/manage-editors-dialog", () => ({
 vi.mock("@/features/game-page/form/update-game-form", () => ({
   UpdateGameForm: ({
     isStartFixed,
-    isOfLeagueOrGroup,
+    isAudienceFixed,
     currentLocalStart,
     change: [, send],
   }: Pick<
     Parameters<typeof UpdateGameForm>[0],
-    "isStartFixed" | "isOfLeagueOrGroup" | "currentLocalStart" | "change"
+    "isStartFixed" | "isAudienceFixed" | "currentLocalStart" | "change"
   >) => (
     <div data-testid="update-form">
       {isStartFixed ? "Start fixed" : "Start editable"} {currentLocalStart}{" "}
-      {isOfLeagueOrGroup ? "Of a league or group" : "Of nothing"}
+      {isAudienceFixed ? "Audience fixed" : "Audience chosen here"}
       <button
         type="button"
         onClick={() => send((owner) => updateGame(owner, { id: "1" }), { input: vi.fn() })}
@@ -88,16 +88,21 @@ import type { UpdateGameForm } from "@/features/game-page/form/update-game-form"
 import type { Reported } from "@/features/report/report-form";
 import { toast } from "@/components/ui/toast";
 import {
-  GameKind,
   GameStatus,
   GameVisibility,
+  LeagueVisibility,
   SportType,
   ParticipationType,
   StatEntryMode,
 } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
-import { nothingAllowed } from "../../../tests/fixtures/mock-data/games";
+import {
+  belongsToGroup,
+  belongsToNothing,
+  belongsToSeason,
+  nothingAllowed,
+} from "../../../tests/fixtures/mock-data/games";
 import { plannedGameFields } from "../../helpers/planned-game-fields";
 
 function makeGame(overrides: Partial<GameDetailFragment> = {}): GameDetailFragment {
@@ -353,10 +358,20 @@ describe("GameDetailActions", () => {
   });
 
   it.each([
-    ["a league game", { kind: GameKind.REGULAR }, "Of a league or group"],
-    ["a group game", { group: { id: "7" } }, "Of a league or group"],
-    ["an ordinary game", {}, "Of nothing"],
-  ])("tells the form about %s", (_what, game, shown) => {
+    ["chosen here for a game that belongs to nothing", belongsToNothing, "Audience chosen here"],
+    ["chosen here for a group's game", belongsToGroup, "Audience chosen here"],
+    ["chosen here for a listed league's game", belongsToSeason, "Audience chosen here"],
+    [
+      "fixed for a game of a league that is not listed",
+      { ...belongsToSeason, league: { ...belongsToSeason.league, visibility: LeagueVisibility.UNLISTED } },
+      "Audience fixed",
+    ],
+    [
+      "fixed for a league's game when the editor may not open the league",
+      { ...belongsToSeason, league: null, season: null },
+      "Audience fixed",
+    ],
+  ])("who can see the game is %s", (_what, game, shown) => {
     render(<GameDetailActions isSignedIn game={makeGame({ ...game, canUpdate: true })} />);
     openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));

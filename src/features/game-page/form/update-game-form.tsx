@@ -5,8 +5,11 @@ import { Button } from "@/components/ui/button";
 import { FormDateTimeField } from "@/components/ui/form-field";
 import { TypographyMuted } from "@/components/ui/typography";
 import type { useChange } from "@/hooks/use-change";
+import { GameAudience } from "@/features/game/game-audience";
+import type { GameHomeFragment } from "@/features/game/game-audience.generated";
 import { type GameRules, getRules, rulesOf } from "@/features/game/game-rules";
 import {
+  GameBelongsTo,
   GameVisibility,
   SportType,
   StatEntryMode,
@@ -32,7 +35,8 @@ interface UpdateGameFormProps {
   change: ReturnType<typeof useChange>;
   gameId: string;
   isRecorded: boolean;
-  isOfLeagueOrGroup: boolean;
+  home: GameHomeFragment;
+  isAudienceFixed: boolean;
   canLimitPlaces: boolean;
   isStartFixed: boolean;
   currentLocalStart: string;
@@ -137,7 +141,8 @@ export function UpdateGameForm({
   change: [isPending, send],
   gameId,
   isRecorded,
-  isOfLeagueOrGroup,
+  home,
+  isAudienceFixed,
   canLimitPlaces,
   isStartFixed,
   currentLocalStart,
@@ -167,7 +172,7 @@ export function UpdateGameForm({
   );
 
   const rules = getRules(sportType);
-  const canBeProtected = !isRecorded && !isOfLeagueOrGroup;
+  const canBeProtected = !isRecorded && home.belongsTo === GameBelongsTo.NOTHING;
   const visibilityChoices = Object.values(GameVisibility).filter(
     (choice) =>
       choice !== GameVisibility.PROTECTED || canBeProtected || opened.visibility === choice,
@@ -239,16 +244,21 @@ export function UpdateGameForm({
         )}
       </form.Subscribe>
 
-      <form.Field name="visibility">
-        {(field) => (
-          <VisibilityRadioGroup
-            choices={visibilityChoices}
-            value={field.state.value}
-            onChange={field.handleChange}
-            disabled={isPending}
-          />
-        )}
-      </form.Field>
+      {isAudienceFixed ? (
+        <GameAudience game={{ ...home, visibility: currentVisibility }} />
+      ) : (
+        <form.Field name="visibility">
+          {(field) => (
+            <VisibilityRadioGroup
+              home={home}
+              choices={visibilityChoices}
+              value={field.state.value}
+              onChange={field.handleChange}
+              disabled={isPending}
+            />
+          )}
+        </form.Field>
+      )}
 
       <form.Field name="statEntryMode">
         {(field) => (

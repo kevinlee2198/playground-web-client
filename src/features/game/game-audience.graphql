@@ -1,0 +1,14 @@
+fragment GameHome on Game {
+  belongsTo
+  group {
+    name
+  }
+  league {
+    name
+  }
+}
+
+fragment GameAudience on Game {
+  visibility
+  ...GameHome
+}

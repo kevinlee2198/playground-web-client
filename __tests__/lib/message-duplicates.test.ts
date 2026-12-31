@@ -72,20 +72,6 @@ const ALLOWED: { keys: string[]; reason: string }[] = [
   },
   {
     keys: [
-      "game.visibility.name.PUBLIC",
-      "settings.privacy.profileVisibilityOptions.PUBLIC",
-    ],
-    reason: "describes a game; describes a profile",
-  },
-  {
-    keys: [
-      "game.visibility.name.PRIVATE",
-      "settings.privacy.profileVisibilityOptions.PRIVATE",
-    ],
-    reason: "describes a game; describes a profile",
-  },
-  {
-    keys: [
       "invitations.invited",
       "game.myGamesFilter.invited",
     ],

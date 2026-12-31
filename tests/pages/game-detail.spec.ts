@@ -591,7 +591,7 @@ test.describe("Game Detail Page", () => {
     await openGameMenu(authenticatedPage);
     await authenticatedPage.getByRole("menuitem", { name: /edit game/i }).click();
     const dialog = authenticatedPage.getByRole("dialog", { name: "Edit Game" });
-    await dialog.getByRole("radio", { name: "Private" }).click();
+    await dialog.getByRole("radio", { name: "Only the people in this game" }).click();
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(dialog).toBeHidden();
   });
@@ -608,7 +608,7 @@ test.describe("Game Detail Page", () => {
     await page.getByRole("menuitem", { name: /edit game/i }).click();
     const dialog = page.getByRole("dialog", { name: "Edit Game" });
     const save = dialog.getByRole("button", { name: "Save" });
-    await dialog.getByRole("radio", { name: "Private" }).click();
+    await dialog.getByRole("radio", { name: "Only the people in this game" }).click();
     await save.click();
 
     const messages = page.getByRole("dialog", { name: "Something went wrong. Try again." });
@@ -668,7 +668,7 @@ test.describe("Game Detail Page", () => {
     await openGameMenu(page);
     await page.getByRole("menuitem", { name: "Edit Game" }).click();
     const dialog = page.getByRole("dialog", { name: "Edit Game" });
-    const chosen = dialog.getByRole("radio", { name: "Private" });
+    const chosen = dialog.getByRole("radio", { name: "Only the people in this game" });
     const start = dialog.getByRole("button", { name: /Start Date/ });
     const time = page.getByLabel("Start Time");
     await chosen.click();
@@ -901,7 +901,7 @@ test.describe("Game Detail Page", () => {
       await openGameMenu(authenticatedPage);
       await authenticatedPage.getByRole("menuitem", { name: /edit game/i }).click();
       const dialog = authenticatedPage.getByRole("dialog");
-      await dialog.getByRole("radio", { name: "Private" }).click();
+      await dialog.getByRole("radio", { name: "Only the people in this game" }).click();
       next.onFetch(async () => {
         await release.promise;
         return undefined;
@@ -933,7 +933,7 @@ test.describe("Game Detail Page", () => {
       await openGameMenu(authenticatedPage);
       await authenticatedPage.getByRole("menuitem", { name: /edit game/i }).click();
       const dialog = authenticatedPage.getByRole("dialog", { name: "Edit Game" });
-      const chosen = dialog.getByRole("radio", { name: "Private" });
+      const chosen = dialog.getByRole("radio", { name: "Only the people in this game" });
       const saveButton = dialog.getByRole("button", { name: "Save" });
       await chosen.click();
 

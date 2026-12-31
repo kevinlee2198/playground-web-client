@@ -9,6 +9,7 @@ import {
 import {
   BasketballFormat,
   FootballFormat,
+  GameBelongsTo,
   GameVisibility,
   PickleballFormat,
   SoccerFormat,
@@ -37,6 +38,7 @@ import { StatEntryModeRadioGroup } from "./stat-entry-mode-radio-group";
 import { VisibilityRadioGroup } from "./visibility-radio-group";
 
 const sportTypeOptions = Object.values(SportType);
+const BELONGS_TO_NOTHING = { belongsTo: GameBelongsTo.NOTHING, group: null, league: null };
 
 interface CreateGameFormProps {
   startDate: Date;
@@ -211,6 +213,8 @@ export function CreateGameForm({ startDate, venue = null }: CreateGameFormProps)
       <form.Field name="visibility">
         {(field) => (
           <VisibilityRadioGroup
+            home={BELONGS_TO_NOTHING}
+            choices={Object.values(GameVisibility)}
             value={field.state.value}
             onChange={field.handleChange}
             disabled={isPending}

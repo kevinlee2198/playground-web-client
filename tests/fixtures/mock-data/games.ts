@@ -106,6 +106,27 @@ export function startInNewYork(startDate: string) {
   return { startDate, localStart: localDateTimeIn(new Date(startDate), timeZone), timeZone };
 }
 
+export const belongsToNothing = {
+  belongsTo: "NOTHING",
+  group: null,
+  league: null,
+  season: null,
+} satisfies Partial<GameDetailFragment>;
+
+export const belongsToGroup = {
+  belongsTo: "GROUP",
+  group: { id: "group-1", name: "Tuesday Hoops" },
+  league: null,
+  season: null,
+} satisfies Partial<GameDetailFragment>;
+
+export const belongsToSeason = {
+  belongsTo: "SEASON",
+  group: null,
+  league: { id: "7", name: "City League", visibility: "PUBLIC" },
+  season: { id: "71", name: "Fall 2026" },
+} satisfies Partial<GameDetailFragment>;
+
 export function mockGame(overrides: Partial<MockGame> = {}): MockGame {
   const {
     startDate = new Date().toISOString(),
@@ -123,7 +144,7 @@ export function mockGame(overrides: Partial<MockGame> = {}): MockGame {
     startedAt: null,
     recording: null,
     kind: null,
-    group: null,
+    ...belongsToNothing,
     sportType: "BASKETBALL",
     metadata,
     participationType: participationTypeOf(metadata),

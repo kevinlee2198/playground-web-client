@@ -141,7 +141,7 @@
       "winByTwo": "Win by Two",
       "scoringType": "Scoring Type",
       "place": "Where?",
-      "addressIsPublic": "Everyone can see this address. Make the game private to show it only to the people in it.",
+      "addressIsPublic": "Everyone can see this address, unless you change who can see this game.",
       "pickForPeopleNearby": "Pick the park or an address so that people nearby can find this game.",
       "court": "Court or field",
       "courtExample": "Court 3, or the courts by the pool",
@@ -400,18 +400,17 @@
       "checkPlaces": "Enter a whole number, 1 or more."
     },
     "endOfList": "You've reached the end",
-    "visibility": {
-      "label": "Who can see this game?",
-      "name": {
-        "PUBLIC": "Public",
-        "PROTECTED": "Protected",
-        "PRIVATE": "Private"
+    "audience": {
+      "label": "Who can see this",
+      "line": "Who can see this: {audience}",
+      "PUBLIC": "Everyone",
+      "PROTECTED": "Everyone, joining by invitation",
+      "only": {
+        "NOTHING": "Only the people in this game",
+        "GROUP": "Only the group",
+        "SEASON": "Only the league"
       },
-      "description": {
-        "PUBLIC": "Anyone can find and join this game",
-        "PROTECTED": "Anyone can find this game, but joining requires an invitation",
-        "PRIVATE": "Only invited users can find or join this game"
-      }
+      "onlyNamed": "Only {name}"
     },
     "statEntryMode": {
       "label": "Who can enter stats?",
@@ -1382,7 +1381,7 @@
         "competitiveQuestion": "Is this for competitive users?",
         "competitiveAnswer": "It\u2019s for everyone. Whether you\u2019re training for a league or just trying to remember which end of the racket to hold, Playground is your spot.",
         "strangersQuestion": "Can I play with strangers?",
-        "strangersAnswer": "Public games are open to anyone. Protected games need an invite to join. Private games are invisible to non-members. You pick the vibe.",
+        "strangersAnswer": "You decide who can see your game: everyone, or only the people in it. You can also show it to everyone and let people join only by invitation.",
         "intramuralQuestion": "Do you support intramural leagues?",
         "intramuralAnswer": "Not yet, but it\u2019s coming. We\u2019re working on league support so you can run your own season with standings, schedules, and bragging rights.",
         "dataQuestion": "What happens to my stats?",

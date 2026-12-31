@@ -25,8 +25,9 @@ vi.mock("next-intl", async (importOriginal) => ({
 
 import { GameCard } from "@/features/game/game-card";
 import type { GameCardFragment } from "@/features/game/game-card.generated";
-import { GameStatus, GameVisibility, ParticipationType } from "@/graphql/enums.generated";
+import { GameStatus, ParticipationType } from "@/graphql/enums.generated";
 import {
+  belongsToSeason,
   mockSingles,
   mockTeam,
   mockUserRef,
@@ -72,12 +73,13 @@ describe("GameCard", () => {
     expect(document.querySelector("[aria-label]")).toBeNull();
   });
 
-  it("shows only the lock for a visibility it does not know", () => {
-    const { container } = renderWithMessages(
-      <GameCard game={basketballGameCard({ visibility: "SECRET" as GameVisibility })} />,
-    );
-    expect(container.querySelector(".lucide-lock")).toBeInTheDocument();
-    expect(screen.queryByText(/SECRET/)).not.toBeInTheDocument();
+  it("links to the league's season beside the link to the game, not inside it", () => {
+    renderWithMessages(<GameCard game={basketballGameCard(belongsToSeason)} />);
+
+    const [season, game] = screen.getAllByRole("link");
+    expect(season).toHaveAttribute("href", "/league/7?season=71");
+    expect(game).toHaveAttribute("href", "/game/1");
+    expect(game).not.toContainElement(season);
   });
 
   describe("with a sport it does not know", () => {

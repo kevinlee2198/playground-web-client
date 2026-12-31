@@ -471,7 +471,7 @@ describe("CreateGameForm with something missing or wrong", () => {
 
   it("asks for the format only once Create was pressed, and keeps the rest", async () => {
     renderForm();
-    fireEvent.click(screen.getByRole("radio", { name: "Private" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Only the people in this game" }));
     await choose("Select a sport", "Volleyball");
     expect(screen.queryByRole("alert")).toBeNull();
     pressCreate();
@@ -545,7 +545,7 @@ describe("CreateGameForm with something missing or wrong", () => {
 describe("CreateGameForm after the sport was changed", () => {
   it("leaves out the old sport's settings and keeps the rest", async () => {
     renderForm();
-    fireEvent.click(screen.getByRole("radio", { name: "Private" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Only the people in this game" }));
     pickBostonCommon();
     await choose("Select a sport", "Pickleball");
     openRules();
@@ -647,7 +647,7 @@ it("is drawn once and keeps the keyboard's place when the minute changes before 
   container.innerHTML = renderToString(page);
   document.body.append(container);
   expect(container).not.toHaveTextContent(/\d:\d\d/);
-  const radio = screen.getByRole("radio", { name: "Public" });
+  const radio = screen.getByRole("radio", { name: "Everyone" });
   radio.focus();
   vi.setSystemTime(new Date("2026-03-10T19:22:00.100Z"));
 
