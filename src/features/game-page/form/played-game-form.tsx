@@ -22,7 +22,7 @@ import { useChange } from "@/hooks/use-change";
 import { deviceTimeZone } from "@/hooks/use-viewer-time-zone";
 import { useRouter } from "@/i18n/navigation";
 import { getFormats, type SportFormat, SportTypeConfig } from "@/lib/constants";
-import type { PickedPlace } from "@/lib/place";
+import { pickedVenue } from "@/lib/place";
 import { useForm, useSelector } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { type KeyboardEvent, useId, useRef, useState } from "react";
@@ -93,7 +93,7 @@ export function PlayedGameForm({
         { name: "", people: [], typed: "" },
       ] as PlayedSide[],
       score: openedSportType ? emptyScoreOf(openedSportType) : null,
-      place: (venue && { ...venue, venue }) as PickedPlace | null,
+      place: venue && pickedVenue(venue),
       court: "",
       description: "",
       visibility: AUDIENCES[0],

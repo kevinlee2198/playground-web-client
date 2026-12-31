@@ -12,7 +12,7 @@ import { deviceTimeZone } from "@/hooks/use-viewer-time-zone";
 import { Link, useRouter } from "@/i18n/navigation";
 import { getFormats, getPlacesAtFirst, type SportFormat } from "@/lib/constants";
 import { localDateTimeIn } from "@/lib/game-date";
-import { type PickedPlace, placeInputOf } from "@/lib/place";
+import { pickedVenue, placeInputOf } from "@/lib/place";
 import { GameAudience } from "@/features/game/game-audience";
 import { type GameRules, getRules } from "@/features/game/game-rules";
 import type { GroupToAddToFragment } from "@/features/game-page/reads/groups-to-add-to.generated";
@@ -79,7 +79,7 @@ export function CreateGameForm({
       localStart: localDateTimeIn(startDate, deviceTimeZone()),
       places: undefined as number | undefined,
       rules: {} as Partial<GameRules>,
-      place: (venue && { ...venue, venue }) as PickedPlace | null,
+      place: venue && pickedVenue(venue),
       court: "",
       group: openedFrom ?? null,
       visibility: undefined as GameVisibility | undefined,
