@@ -78,19 +78,6 @@ function getNotificationContent(
         href: game ? `/game/${game.id}` : null,
       };
     }
-    case "GameResumedNotification": {
-      const { game } = notification;
-      return {
-        title: tNotif("title.GameResumedNotification"),
-        body: tNotif.rich("body.GameResumedNotification", {
-          hasGame: game ? "yes" : "no",
-          sportType: game ? tSports(game.sportType) : "",
-          date: game ? formatGameDate(format, game, "short") : "",
-          link: renderLink,
-        }),
-        href: game ? `/game/${game.id}` : null,
-      };
-    }
     case "GamesChangedNotification": {
       const { group, games } = notification;
       return {
@@ -104,11 +91,12 @@ function getNotificationContent(
         href: null,
       };
     }
-    case "GameCancelledNotification": {
-      const { game } = notification;
+    case "GameCancelledNotification":
+    case "GameResumedNotification": {
+      const { __typename, game } = notification;
       return {
-        title: tNotif("title.GameCancelledNotification"),
-        body: tNotif.rich("body.GameCancelledNotification", {
+        title: tNotif(`title.${__typename}`),
+        body: tNotif.rich(`body.${__typename}`, {
           hasGame: game ? "yes" : "no",
           sportType: game ? tSports(game.sportType) : "",
           date: game ? formatGameDate(format, game, "short") : "",

@@ -195,7 +195,7 @@ export function UpdateGameForm({
     );
   }
 
-  function isGroupGameOpened(visibility: GameVisibility) {
+  function showsGroupGameToEveryone(visibility: GameVisibility) {
     return (
       home.belongsTo === GameBelongsTo.GROUP &&
       visibility === GameVisibility.PUBLIC &&
@@ -248,7 +248,7 @@ export function UpdateGameForm({
                 readOnly={isPending}
               />
               <Consequence>
-                {isMovedToAnotherDay(field.state.value) ? t("game.form.anotherDay") : null}
+                {isMovedToAnotherDay(field.state.value) && t("game.form.anotherDay")}
               </Consequence>
             </div>
           )}
@@ -287,9 +287,8 @@ export function UpdateGameForm({
                 disabled={isPending}
               />
               <Consequence>
-                {isGroupGameOpened(field.state.value)
-                  ? t("game.form.everyoneWillSee", { count: inCount })
-                  : null}
+                {showsGroupGameToEveryone(field.state.value) &&
+                  t("game.form.everyoneWillSee", { count: inCount })}
               </Consequence>
             </div>
           )}
