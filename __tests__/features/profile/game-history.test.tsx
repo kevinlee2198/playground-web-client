@@ -23,6 +23,7 @@ it("shows the games", async () => {
   renderWithMessages(
     await GameHistory({
       games: { edges: [{ node: basketballGameCard() }], pageInfo: lastPage },
+      isOwnProfile: false,
     }),
   );
   expect(screen.getByText("Team Alpha")).toBeInTheDocument();
@@ -36,6 +37,7 @@ it("does not name who you follow on its cards", async () => {
         edges: [{ node: basketballGameCard({ viewerFollowingUsers: { nodes: [ann] } }) }],
         pageInfo: lastPage,
       },
+      isOwnProfile: false,
     }),
   );
   expect(screen.getByText("Team Alpha")).toBeInTheDocument();
@@ -62,7 +64,7 @@ it("says there are no games when there are none", async () => {
 });
 
 it("offers to try again, and does not say there are no games, when they could not be read", async () => {
-  renderWithMessages(await GameHistory({ games: null }));
+  renderWithMessages(await GameHistory({ games: null, isOwnProfile: false }));
   expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   expect(screen.queryByText("No games yet.")).not.toBeInTheDocument();
 });

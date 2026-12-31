@@ -17,10 +17,10 @@ import { getTranslations } from "next-intl/server";
 
 interface GameHistoryProps {
   games: ProfileGamesQuery["games"] | null;
-  isOwnProfile?: boolean;
+  isOwnProfile: boolean;
 }
 
-export async function GameHistory({ games, isOwnProfile = false }: GameHistoryProps) {
+export async function GameHistory({ games, isOwnProfile }: GameHistoryProps) {
   const t = await getTranslations("profile.games");
   const tGame = await getTranslations("game");
 
