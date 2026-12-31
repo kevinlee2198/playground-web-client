@@ -48,9 +48,17 @@ export async function generateMetadata({
   };
 }
 
-async function GameHistorySection({ userId }: { userId: string }) {
+async function GameHistorySection({
+  userId,
+  isOwnProfile,
+}: {
+  userId: string;
+  isOwnProfile: boolean;
+}) {
   const games = await readFor("anyone", ProfileGamesDocument, { userId }, (data) => data.games);
-  return <GameHistory games={games.kind === "loaded" ? games.data : null} />;
+  return (
+    <GameHistory games={games.kind === "loaded" ? games.data : null} isOwnProfile={isOwnProfile} />
+  );
 }
 
 function GameHistorySkeleton() {
@@ -133,7 +141,7 @@ async function renderUserProfile(params: PageProps["params"], viewer: Viewer | n
         <HiddenGameHistory displayName={user.displayName} />
       ) : (
         <Suspense fallback={<GameHistorySkeleton />}>
-          <GameHistorySection userId={user.id} />
+          <GameHistorySection userId={user.id} isOwnProfile={user.canUpdate} />
         </Suspense>
       )}
     </div>

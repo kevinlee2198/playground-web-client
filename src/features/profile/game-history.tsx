@@ -17,11 +17,12 @@ import { getTranslations } from "next-intl/server";
 
 interface GameHistoryProps {
   games: ProfileGamesQuery["games"] | null;
+  isOwnProfile?: boolean;
 }
 
-export async function GameHistory({ games }: GameHistoryProps) {
+export async function GameHistory({ games, isOwnProfile = false }: GameHistoryProps) {
   const t = await getTranslations("profile.games");
-  const tActions = await getTranslations("game.actions");
+  const tGame = await getTranslations("game");
 
   return (
     <section>
@@ -47,8 +48,13 @@ export async function GameHistory({ games }: GameHistoryProps) {
           </EmptyHeader>
           <EmptyContent>
             <Link href="/games" className={buttonVariants()}>
-              {tActions("createPrompt")}
+              {tGame("actions.createPrompt")}
             </Link>
+            {isOwnProfile ? (
+              <Link href="/game/played" className={buttonVariants({ variant: "outline" })}>
+                {tGame("played.add")}
+              </Link>
+            ) : null}
           </EmptyContent>
         </Empty>
       ) : (
