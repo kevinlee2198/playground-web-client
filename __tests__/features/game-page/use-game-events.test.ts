@@ -2,6 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { LiveState } from "@/lib/graphql/subscribe-live";
 import { mockGameStats } from "../../../tests/fixtures/mock-data/game-stats";
+import { MADE_UP_TOKEN } from "../../../tests/fixtures/mock-data/games";
 
 const { subscribeLive, unsubscribe, client, refresh } = vi.hoisted(() => ({
   subscribeLive: vi.fn(),
@@ -22,8 +23,8 @@ const STATS = mockGameStats({ TENNIS: [] });
 
 function watchGame() {
   const handlers = { onGame: vi.fn(), onStats: vi.fn() };
-  const view = renderHook(({ gameId }) => useGameEvents(gameId, handlers), {
-    initialProps: { gameId: "42" },
+  const view = renderHook((game) => useGameEvents(game, handlers), {
+    initialProps: { id: "42", shareToken: MADE_UP_TOKEN as string | null },
   });
   const sink = () => subscribeLive.mock.lastCall![3];
   return {
@@ -43,18 +44,18 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-it("subscribes to the game's events, follows the game, and leaves with the page", () => {
+it("subscribes to the game's events with its link, follows the game, and leaves with the page", () => {
   const { rerender, unmount } = watchGame();
   expect(subscribeLive).toHaveBeenCalledExactlyOnceWith(
     client,
     GameEventsDocument,
-    { gameId: "42" },
+    { gameId: "42", token: MADE_UP_TOKEN },
     expect.anything(),
   );
 
-  rerender({ gameId: "43" });
+  rerender({ id: "43", shareToken: null });
   expect(unsubscribe).toHaveBeenCalledTimes(1);
-  expect(subscribeLive.mock.lastCall![2]).toEqual({ gameId: "43" });
+  expect(subscribeLive.mock.lastCall![2]).toEqual({ gameId: "43", token: null });
 
   unmount();
   expect(unsubscribe).toHaveBeenCalledTimes(2);

@@ -5,6 +5,7 @@ import {
   sendGameInvitations,
 } from "@/features/game-page/invitation-actions";
 import { readGameInvitations } from "@/features/game-page/reads/read-game-invitations";
+import type { GameLink } from "@/features/game/game-link";
 import { LoadError } from "@/components/playground/load-error";
 import { ChosenPeople } from "@/features/search/chosen-people";
 import { PeopleSearch } from "@/features/search/people-search";
@@ -34,13 +35,13 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { GameInvitationFragment } from "./invite-users-dialog.generated";
 
 interface InviteUsersDialogProps {
-  gameId: string;
+  game: GameLink;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
 export function InviteUsersDialog({
-  gameId,
+  game,
   open,
   onOpenChange,
 }: InviteUsersDialogProps) {
@@ -71,7 +72,7 @@ export function InviteUsersDialog({
         <InviteUsersPanel
           key={opening}
           open={open}
-          gameId={gameId}
+          game={game}
           titleId={titleId}
           sendChange={sendChange}
           cancelChange={cancelChange}
@@ -83,13 +84,13 @@ export function InviteUsersDialog({
 
 function InviteUsersPanel({
   open,
-  gameId,
+  game: { id: gameId, shareToken: token },
   titleId,
   sendChange: [isSending, send],
   cancelChange: [isCancelling, sendCancel],
 }: {
   open: boolean;
-  gameId: string;
+  game: GameLink;
   titleId: string;
   sendChange: ReturnType<typeof useChange>;
   cancelChange: ReturnType<typeof useChange>;
@@ -112,7 +113,7 @@ function InviteUsersPanel({
 
   useEffect(() => {
     const reading = new AbortController();
-    void readGameInvitations({ gameId }, reading.signal).then((result) => {
+    void readGameInvitations({ gameId, token }, reading.signal).then((result) => {
       if (reading.signal.aborted) return;
       setIsReadingAgain(false);
       if (result.kind === "loaded") {
@@ -124,7 +125,7 @@ function InviteUsersPanel({
       }
     });
     return () => reading.abort();
-  }, [gameId, attempt]);
+  }, [gameId, token, attempt]);
 
   function readAgain(): void {
     setIsReadingAgain(true);

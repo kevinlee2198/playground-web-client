@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -179,6 +179,24 @@ describe("CreateGameForm", () => {
       places: { Singles: 2, Doubles: 4 }[format ?? ""],
       sport,
     });
+  });
+
+  it("offers a game of nobody's four choices of who can see it, and sends the link", async () => {
+    renderForm();
+    const audience = within(screen.getByRole("radiogroup", { name: "Who can see this" }));
+    expect(audience.getAllByRole("radio")).toEqual(
+      [
+        "Everyone",
+        "Everyone, joining by invitation",
+        "Anyone with the link",
+        "Only the people in this game",
+      ].map((name) => audience.getByRole("radio", { name })),
+    );
+    expect(audience.getByRole("radio", { name: "Everyone" })).toBeChecked();
+
+    fireEvent.click(audience.getByRole("radio", { name: "Anyone with the link" }));
+    await choose("Select a sport", "Baseball");
+    expect(await createdInput()).toMatchObject({ visibility: "LINK" });
   });
 
   it("suggests the places of singles and doubles until the person typed a number", async () => {

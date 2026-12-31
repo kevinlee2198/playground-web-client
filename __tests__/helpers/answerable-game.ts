@@ -20,6 +20,7 @@ export function answerableGame({
   return {
     id: "1",
     revision: 1,
+    shareToken: null,
     gameStatus: GameStatus.SCHEDULED,
     ...startInNewYork(startDate),
     kind: null,

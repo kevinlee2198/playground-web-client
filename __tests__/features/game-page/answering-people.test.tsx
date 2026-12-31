@@ -34,6 +34,7 @@ import { readNotAnswered } from "@/features/game-page/reads/read-not-answered";
 import { StatsStoreProvider } from "@/features/stats/stats-grid/use-stats-store";
 import {
   belongsToGroup,
+  MADE_UP_TOKEN,
   mockAnswers,
   mockAthletes,
   mockGame,
@@ -146,7 +147,10 @@ it.each([
 
 describe("joining a team before the start", () => {
   it("answers for that team, and reads the page again", async () => {
-    show({ sides: [mockTeam({ id: "7", name: "Reds", athletes: mockAthletes(bob), canAnswer: true })] });
+    show({
+      shareToken: MADE_UP_TOKEN,
+      sides: [mockTeam({ id: "7", name: "Reds", athletes: mockAthletes(bob), canAnswer: true })],
+    });
     press("Join this team");
 
     await waitFor(() =>
@@ -154,6 +158,7 @@ describe("joining a team before the start", () => {
         gameId: "1",
         answer: "IN",
         sideId: "7",
+        token: MADE_UP_TOKEN,
       }),
     );
     await waitFor(() => expect(refresh).toHaveBeenCalledOnce());

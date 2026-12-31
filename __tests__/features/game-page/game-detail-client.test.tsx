@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next-intl", () => ({
@@ -8,7 +9,8 @@ vi.mock("next-intl", () => ({
 
 const { useGameEvents } = vi.hoisted(() => ({ useGameEvents: vi.fn() }));
 vi.mock("@/features/game-page/use-game-events", () => ({ useGameEvents }));
-vi.mock("@/lib/auth-client", () => ({ signInWithKeycloak: vi.fn() }));
+const { signInWithKeycloak } = vi.hoisted(() => ({ signInWithKeycloak: vi.fn() }));
+vi.mock("@/lib/auth-client", () => ({ signInWithKeycloak }));
 
 const { addToast, saveStats } = vi.hoisted(() => ({ addToast: vi.fn(), saveStats: vi.fn() }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: addToast } }));
@@ -48,8 +50,14 @@ vi.mock("@/features/game-page/game-detail-actions", () => ({
   GameDetailActions: () => null,
 }));
 vi.mock("@/features/game-page/game-detail-hero", () => ({
-  GameDetailHero: ({ game: { sportType, metadata } }: { game: GameDetailFragment }) => (
-    <GameRulesLine sportType={sportType} metadata={metadata} />
+  GameDetailHero: ({
+    game: { sportType, metadata },
+    hasNames,
+  }: ComponentProps<typeof GameDetailHero>) => (
+    <>
+      {!hasNames && <p>hero without names</p>}
+      <GameRulesLine sportType={sportType} metadata={metadata} />
+    </>
   ),
 }));
 vi.mock("@/features/game-page/media/game-media-section", () => ({
@@ -79,6 +87,7 @@ vi.mock("@/features/game-page/invitation-action-card", () => ({
 
 import { GameRulesLine } from "@/features/game/game-rules-line";
 import { GameDetailClient } from "@/features/game-page/game-detail-client";
+import type { GameDetailHero } from "@/features/game-page/game-detail-hero";
 import type { GameStatsSnapshot } from "@/features/stats/categories";
 import { GameInvitationStatus, ParticipationType } from "@/graphql/enums.generated";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
@@ -162,7 +171,51 @@ it.each([null, "7"])("shows the people in the game to a reader whose id is %s", 
   expect(screen.getByText(`people, read by: ${currentUserId}`)).toBeInTheDocument();
 });
 
+describe("GameDetailClient names of a game for anyone with the link", () => {
+  const planned = {
+    ...singlesGame(null),
+    visibility: "LINK" as const,
+    gameStatus: "SCHEDULED" as const,
+    recording: null,
+  };
+  const line = () => screen.queryByText("game.participants.signInToSeeWho");
+
+  it("asks a visitor to sign in, and draws no places without a name", () => {
+    render(client(planned, {}, null));
+
+    expect(line()).toBeInTheDocument();
+    expect(screen.getByText("hero without names")).toBeInTheDocument();
+    expect(screen.queryByText(/^people, read by/)).toBeNull();
+    expect(screen.queryByText(/failed:/)).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "auth.signIn" }));
+    expect(signInWithKeycloak).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["somebody signed in", planned, "7"],
+    ["a visitor to an added game", { ...planned, recording: { recordedBy: null } }, null],
+    ["a visitor to a public game", { ...planned, visibility: "PUBLIC" as const }, null],
+  ])("shows the people to %s", (_who, game, currentUserId) => {
+    render(client(game as GameDetailFragment, {}, currentUserId));
+
+    expect(line()).toBeNull();
+    expect(screen.getByText(/^people, read by/)).toBeInTheDocument();
+    expect(screen.queryByText("hero without names")).toBeNull();
+  });
+});
+
 describe("GameDetailClient live announcements", () => {
+  it("announces nobody without a name to a visitor of a game for anyone with the link", () => {
+    const both = { ...singlesGame(nameless), visibility: "LINK" as const, recording: null };
+    const one = { ...both, sides: both.sides.slice(1) };
+    const { container, rerender } = render(client(one, {}, null));
+
+    rerender(client(both, {}, null));
+
+    expect(announcement(container)).toBe("");
+  });
+
   it("announces a removal when a singles side loses its athlete", () => {
     const { container, rerender } = render(client(singlesGame(alice)));
 

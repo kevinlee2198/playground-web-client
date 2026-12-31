@@ -6,6 +6,7 @@ import {
   transferGameOwnership,
 } from "@/features/game-page/actions";
 import { readGameMembers } from "@/features/game-page/reads/read-game-members";
+import type { GameLink } from "@/features/game/game-link";
 import { LoadError } from "@/components/playground/load-error";
 import { PeopleSearch } from "@/features/search/people-search";
 import type { UserSearchResultFragment } from "@/features/search/user-search-result.generated";
@@ -41,14 +42,14 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { GameMemberFragment } from "./manage-editors-dialog.generated";
 
 interface ManageEditorsDialogProps {
-  gameId: string;
+  game: GameLink;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   finalFocus?: () => HTMLElement | null;
 }
 
 export function ManageEditorsDialog({
-  gameId,
+  game: { id: gameId, shareToken: token },
   open,
   onOpenChange,
   finalFocus,
@@ -85,7 +86,7 @@ export function ManageEditorsDialog({
   useEffect(() => {
     if (!open) return;
     const reading = new AbortController();
-    void readGameMembers({ gameId }, reading.signal).then((result) => {
+    void readGameMembers({ gameId, token }, reading.signal).then((result) => {
       if (reading.signal.aborted) return;
       setIsReadingAgain(false);
       if (result.kind === "loaded") {
@@ -96,7 +97,7 @@ export function ManageEditorsDialog({
       }
     });
     return () => reading.abort();
-  }, [open, gameId, attempt]);
+  }, [open, gameId, token, attempt]);
 
   const readAgain = () => {
     setIsReadingAgain(true);

@@ -1,5 +1,5 @@
-query GamePage($id: ID!) {
-  game(id: $id) {
+query GamePage($id: ID!, $token: String) {
+  game(id: $id, token: $token) {
     ...GameWithStats
     media(first: 12) {
       ...GameMediaPage

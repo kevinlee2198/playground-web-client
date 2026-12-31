@@ -1,5 +1,5 @@
-subscription GameEvents($gameId: ID!) {
-  gameEvents(gameId: $gameId) {
+subscription GameEvents($gameId: ID!, $token: String) {
+  gameEvents(gameId: $gameId, token: $token) {
     __typename
     ... on GameSubscriptionStartedEvent {
       game {

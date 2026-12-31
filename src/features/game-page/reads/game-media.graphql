@@ -1,5 +1,5 @@
-query MoreGameMedia($gameId: ID!, $after: String) {
-  game(id: $gameId) {
+query MoreGameMedia($gameId: ID!, $token: String, $after: String) {
+  game(id: $gameId, token: $token) {
     media(first: 12, after: $after) {
       ...GameMediaPage
     }

@@ -41,6 +41,10 @@ const nextConfig: NextConfig = {
             key: "Content-Security-Policy",
             value: `frame-src ${frameSrc}`,
           },
+          {
+            key: "Referrer-Policy",
+            value: "strict-origin-when-cross-origin",
+          },
         ],
       },
     ];

@@ -10,7 +10,8 @@ import { GameParticipants } from "@/features/game-page/game-participants";
 import { InvitationActionCard } from "@/features/game-page/invitation-action-card";
 import { ownAthlete } from "@/features/game/own-athlete";
 import { sideName } from "@/features/game/score/side-name";
-import { GameStatus, ParticipationType } from "@/graphql/enums.generated";
+import { SignInToSeeWho } from "@/features/game-page/sign-in-to-see-who";
+import { GameStatus, GameVisibility, ParticipationType } from "@/graphql/enums.generated";
 import { createStatsStore } from "@/features/stats/stats-grid/stats-store";
 import { StatEntryProvider, useNewStatEntry } from "@/features/stats/stats-grid/use-stat-entry";
 import { StatsStoreProvider } from "@/features/stats/stats-grid/use-stats-store";
@@ -47,7 +48,7 @@ export function GameDetailClient({
     setGame((held) => (next.revision < held.revision ? held : next));
   }
 
-  const liveState = useGameEvents(pageGame.id, { onGame: swapGame, onStats: statsStore.swap });
+  const liveState = useGameEvents(pageGame, { onGame: swapGame, onStats: statsStore.swap });
 
   const prevPageGameRef = useRef(pageGame);
   useLayoutEffect(() => {
@@ -57,6 +58,11 @@ export function GameDetailClient({
       if (initialStats) statsStore.fill(initialStats);
     }
   }, [pageGame, initialStats, statsStore]);
+
+  const hasNames =
+    currentUserId !== null ||
+    game.visibility !== GameVisibility.LINK ||
+    game.recording !== null;
 
   const prevGameRef = useRef(game);
   const announcerRef = useRef<HTMLDivElement>(null);
@@ -87,9 +93,13 @@ export function GameDetailClient({
     } else if (prev.sides.length !== game.sides.length) {
       const prevIds = new Set(prev.sides.map(({ id }) => id));
       const newSide = game.sides.find(({ id }) => !prevIds.has(id));
-      message = newSide
-        ? t("game.live.participantAdded", { name: sideName(newSide, game.participationType, t) })
-        : t("game.live.participantRemoved");
+      if (!newSide) {
+        message = t("game.live.participantRemoved");
+      } else if (hasNames || newSide.name) {
+        message = t("game.live.participantAdded", {
+          name: sideName(newSide, game.participationType, t),
+        });
+      }
     } else if (game.participationType === ParticipationType.INDIVIDUAL) {
       const takenSideIds = new Set(
         prev.sides.filter(({ athletes }) => athletes.length > 0).map(({ id }) => id),
@@ -109,7 +119,7 @@ export function GameDetailClient({
         if (announcerRef.current) announcerRef.current.textContent = "";
       }, 5000);
     }
-  }, [game, t]);
+  }, [game, hasNames, t]);
 
   const isComing = useIsComing(game);
 
@@ -124,7 +134,7 @@ export function GameDetailClient({
     <StatsStoreProvider value={statsStore}>
       <NotLive state={liveState} isSignedIn={currentUserId !== null} />
 
-      <GameDetailHero game={game} />
+      <GameDetailHero game={game} hasNames={hasNames} />
 
       {game.viewerInvitation && game.gameStatus !== GameStatus.CANCELLED && (
         <InvitationActionCard
@@ -140,12 +150,16 @@ export function GameDetailClient({
       <GameDetailActions game={game} isSignedIn={currentUserId !== null} />
 
       <section className="mt-8">
-        <GameParticipants game={game} currentUserId={currentUserId} isComing={isComing} />
+        {hasNames ? (
+          <GameParticipants game={game} currentUserId={currentUserId} isComing={isComing} />
+        ) : (
+          <SignInToSeeWho />
+        )}
       </section>
 
       <section className="mt-8">
         <GameMediaSection
-          gameId={game.id}
+          game={game}
           initialMedia={initialMedia}
           initialPageInfo={initialMediaPageInfo}
           canContribute={canContribute}
@@ -155,9 +169,11 @@ export function GameDetailClient({
         />
       </section>
 
-      <StatEntryProvider value={statEntry}>
-        <GameStats game={game} currentUserId={currentUserId} />
-      </StatEntryProvider>
+      {hasNames && (
+        <StatEntryProvider value={statEntry}>
+          <GameStats game={game} currentUserId={currentUserId} />
+        </StatEntryProvider>
+      )}
 
       <div ref={announcerRef} className="sr-only" aria-live="polite" aria-atomic={true} />
     </StatsStoreProvider>

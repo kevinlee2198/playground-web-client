@@ -1,5 +1,5 @@
-query GameMembers($gameId: ID!) {
-  game(id: $gameId) {
+query GameMembers($gameId: ID!, $token: String) {
+  game(id: $gameId, token: $token) {
     members(first: 50) {
       edges {
         node {

@@ -12,6 +12,7 @@ import { SportBadge } from "@/features/game/sport-badge";
 import { SportIcon } from "@/features/game/sport-icon";
 import { Badge } from "@/components/ui/badge";
 import { TypographyMuted } from "@/components/ui/typography";
+import { ParticipationType } from "@/graphql/enums.generated";
 import { Link } from "@/i18n/navigation";
 import {
   getFormatFromMetadata,
@@ -26,9 +27,10 @@ import { useTranslations } from "next-intl";
 
 interface GameDetailHeroProps {
   game: GameDetailFragment;
+  hasNames?: boolean;
 }
 
-export function GameDetailHero({ game }: GameDetailHeroProps) {
+export function GameDetailHero({ game, hasNames = true }: GameDetailHeroProps) {
   const t = useTranslations();
 
   const sportFormat = getFormatFromMetadata(game.metadata);
@@ -36,6 +38,7 @@ export function GameDetailHero({ game }: GameDetailHeroProps) {
   const gameTime = <GameTime game={game} style="hero" />;
   const isUnplayed = isBeforePlay(game.gameStatus);
   const recordedBy = game.recording?.recordedBy ?? null;
+  const hasSideNames = hasNames || game.participationType === ParticipationType.TEAM;
 
   return (
     <section
@@ -63,7 +66,7 @@ export function GameDetailHero({ game }: GameDetailHeroProps) {
           )}
         </div>
 
-        {isUnplayed && game.sides.length > 0 ? (
+        {isUnplayed && hasSideNames && game.sides.length > 0 ? (
           <Matchup game={game} showTotals={false} className="max-w-full text-center text-2xl" />
         ) : null}
 

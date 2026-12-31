@@ -115,7 +115,7 @@ describe("a person whose token cannot be fetched just now", () => {
     ["games", () => GamesPage({ searchParams }), "Something went wrong"],
     [
       "game/[id]",
-      () => GameDetailPage({ params: Promise.resolve({ locale: "en", id: "1" }) }),
+      () => GameDetailPage({ params: Promise.resolve({ locale: "en", id: "1" }), searchParams }),
       "This page couldn't load.",
     ],
     [

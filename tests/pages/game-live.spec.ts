@@ -20,6 +20,7 @@ import {
   startInNewYork,
   tennisDoubles,
 } from "../fixtures/mock-data/games";
+import { NOT_AVAILABLE } from "../fixtures/sign-in-state";
 import { expect, test } from "../fixtures/test-fixtures";
 
 const maya = mockUserRef("user-maya", "Maya Lee");
@@ -333,7 +334,7 @@ test("a game the viewer may no longer see becomes a page that is not found", asy
 
   subscription.fail("FORBIDDEN");
 
-  await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: NOT_AVAILABLE })).toBeVisible();
   await expect(homeScore(page, 9)).toHaveCount(0);
 });
 

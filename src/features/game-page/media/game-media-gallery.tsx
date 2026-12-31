@@ -18,6 +18,7 @@ import {
 import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
 import type { GameVisibility } from "@/graphql/enums.generated";
 import type { GameMediaFragment } from "@/features/game-page/media/game-media.generated";
+import type { GameLink } from "@/features/game/game-link";
 import { ReportDialog } from "@/features/report/report-dialog";
 import { outcomeOf, useChange } from "@/hooks/use-change";
 import { uploadFailureMessage, uploadFile } from "@/lib/upload/upload-file";
@@ -39,7 +40,7 @@ import { GameMediaUploadPlaceholder } from "./game-media-upload-placeholder";
 import { thingOf } from "./reported-media";
 
 interface GameMediaGalleryProps {
-  gameId: string;
+  game: GameLink;
   headingId: string;
   media: Edge<GameMediaFragment>[];
   pageInfo: ForwardPageInfo;
@@ -65,7 +66,7 @@ function mediaItemId(mediaId: string): string {
 }
 
 export function GameMediaGallery({
-  gameId,
+  game: { id: gameId, shareToken },
   headingId,
   media,
   pageInfo,
@@ -113,7 +114,7 @@ export function GameMediaGallery({
     setIsLoading(true);
 
     const after = pageInfo.endCursor;
-    const result = await readGameMedia({ gameId, after });
+    const result = await readGameMedia({ gameId, token: shareToken, after });
 
     if (result.kind === "loaded") {
       onMediaLoaded(after, result.data);
@@ -354,7 +355,11 @@ export function GameMediaGallery({
         <ReportDialog
           open={reportDialogOpen}
           onOpenChange={setReportDialogOpen}
-          reported={{ thing: thingOf(mediaToReport), subject: { gameMediaId: mediaToReport.id } }}
+          reported={{
+            thing: thingOf(mediaToReport),
+            subject: { gameMediaId: mediaToReport.id },
+            shareToken,
+          }}
           onReadAgain={onReadAgain}
         />
       ) : null}

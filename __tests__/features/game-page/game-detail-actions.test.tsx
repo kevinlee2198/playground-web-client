@@ -25,6 +25,7 @@ vi.mock("next-intl", () => ({
     };
     return map[key] ?? key;
   },
+  useLocale: () => "en",
   useNow: () => new Date(),
 }));
 
@@ -109,7 +110,7 @@ import {
 } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
-import { nothingAllowed } from "../../../tests/fixtures/mock-data/games";
+import { MADE_UP_TOKEN, nothingAllowed } from "../../../tests/fixtures/mock-data/games";
 import { hoursFromNow, viewer } from "../../helpers/answerable-game";
 import { plannedGameFields } from "../../helpers/planned-game-fields";
 
@@ -143,20 +144,33 @@ function openMenu() {
 }
 
 describe("GameDetailActions", () => {
-  it("shows a visitor nothing", () => {
-    const { container } = render(<GameDetailActions isSignedIn={false} game={makeGame()} />);
+  it("shows a visitor Share and no menu", () => {
+    render(<GameDetailActions isSignedIn={false} game={makeGame()} />);
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "common.actions.share",
+    ]);
+  });
+
+  it("shows somebody signed in Share beside the menu", () => {
+    render(<GameDetailActions isSignedIn game={makeGame()} />);
+    expect(screen.getByRole("button", { name: "common.actions.share" })).toBeInTheDocument();
+  });
+
+  it("shows a visitor nothing of a game that the link opens for nobody new", () => {
+    const game = makeGame({ visibility: GameVisibility.PRIVATE });
+    const { container } = render(<GameDetailActions isSignedIn={false} game={game} />);
     expect(container.firstChild).toBeNull();
   });
 
   it("lets everybody signed in report the game", () => {
-    render(<GameDetailActions isSignedIn game={makeGame()} />);
+    render(<GameDetailActions isSignedIn game={makeGame({ shareToken: MADE_UP_TOKEN })} />);
     openMenu();
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Report"]);
 
     fireEvent.click(screen.getByRole("menuitem", { name: "Report" }));
 
     expect(screen.getByTestId("report-dialog")).toHaveTextContent(
-      JSON.stringify({ thing: "game", subject: { gameId: "1" } }),
+      JSON.stringify({ thing: "game", subject: { gameId: "1" }, shareToken: MADE_UP_TOKEN }),
     );
   });
 
@@ -419,6 +433,7 @@ describe("GameDetailActions", () => {
 
   describe("somebody who runs the game and can't make it", () => {
     const cannotCome = {
+      visibility: GameVisibility.PRIVATE,
       startDate: hoursFromNow(48),
       viewerAthlete: viewer(GameAnswer.OUT),
       canCancel: true,

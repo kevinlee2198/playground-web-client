@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { startTransition, type ComponentProps } from "react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { MADE_UP_TOKEN } from "../../../../tests/fixtures/mock-data/games";
 import { renderWithMessages } from "../../../helpers/render-with-messages";
 
 vi.mock("@/features/game-page/reads/read-game-media", () => ({ readGameMedia: vi.fn() }));
@@ -83,7 +84,7 @@ function loaded(id: string, pageInfo: ForwardPageInfo = lastPage): MediaAnswer {
 function section(overrides: Partial<ComponentProps<typeof GameMediaSection>> = {}) {
   return (
     <GameMediaSection
-      gameId="1"
+      game={{ id: "1", shareToken: MADE_UP_TOKEN }}
       initialMedia={media}
       initialPageInfo={lastPage}
       canContribute
@@ -155,7 +156,7 @@ describe("GameMediaSection reporting", () => {
 
     expect(report).toHaveBeenLastCalledWith(
       "alice",
-      expect.objectContaining({ subject: { gameMediaId: "other" } }),
+      expect.objectContaining({ subject: { gameMediaId: "other" }, shareToken: MADE_UP_TOKEN }),
     );
     expect(screen.getByText(/^Thank you\./)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Block/ })).not.toBeInTheDocument();
@@ -574,7 +575,11 @@ describe("GameMediaSection when more media is loaded", () => {
     expect(loadMore).toHaveAttribute("aria-disabled", "true");
     expect(loadMore.querySelector('[data-slot="spinner"]')).toBeInTheDocument();
     expect(loadMore).toHaveFocus();
-    expect(readGameMedia).toHaveBeenCalledExactlyOnceWith({ gameId: "1", after: "other" });
+    expect(readGameMedia).toHaveBeenCalledExactlyOnceWith({
+      gameId: "1",
+      token: MADE_UP_TOKEN,
+      after: "other",
+    });
 
     await act(async () =>
       answer.resolve(loaded("later", { hasNextPage: true, endCursor: "later" })),
@@ -597,7 +602,11 @@ describe("GameMediaSection when more media is loaded", () => {
     await act(async () => fireEvent.click(loadMore));
 
     expect(shownItems()).toEqual(["item-own", "item-other", "item-later", "item-last"]);
-    expect(readGameMedia).toHaveBeenLastCalledWith({ gameId: "1", after: "later" });
+    expect(readGameMedia).toHaveBeenLastCalledWith({
+      gameId: "1",
+      token: MADE_UP_TOKEN,
+      after: "later",
+    });
   });
 });
 
@@ -663,8 +672,8 @@ describe("GameMediaSection when more media cannot be loaded", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getByTestId("item-other").parentElement).toHaveFocus();
     expect(vi.mocked(readGameMedia).mock.calls).toEqual([
-      [{ gameId: "1", after: "other" }],
-      [{ gameId: "1", after: "other" }],
+      [{ gameId: "1", token: MADE_UP_TOKEN, after: "other" }],
+      [{ gameId: "1", token: MADE_UP_TOKEN, after: "other" }],
     ]);
   });
 

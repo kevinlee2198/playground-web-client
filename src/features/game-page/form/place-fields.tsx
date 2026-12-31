@@ -36,7 +36,7 @@ export function PlaceFields({
   const isOwn = place && !place.venue && !place.mapPlaceId;
   if (isOwn && visibility !== GameVisibility.PRIVATE) {
     if (place.address) hint = t("addressIsPublic");
-    else if (!isRecorded) hint = t("pickForPeopleNearby");
+    else if (!isRecorded && visibility !== GameVisibility.LINK) hint = t("pickForPeopleNearby");
   }
 
   return (

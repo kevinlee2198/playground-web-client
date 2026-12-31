@@ -36,6 +36,7 @@ function reportSchema(t: Translator) {
 export interface Reported {
   thing: "person" | "game" | "message" | "picture" | "video" | "link";
   subject: ReportSubjectInput;
+  shareToken?: string | null;
 }
 
 interface ReportFormProps {
@@ -49,7 +50,7 @@ interface ReportFormProps {
 
 export function ReportForm({
   change: [isSending, send],
-  reported: { thing, subject },
+  reported: { thing, subject, shareToken },
   isChatOfTwo,
   onSent,
   onRefused,
@@ -70,7 +71,13 @@ export function ReportForm({
       if (!reason) return;
       send(
         (owner) =>
-          report(owner, { requestId, subject, reason, note: note.trim() || undefined }),
+          report(owner, {
+            requestId,
+            subject,
+            shareToken,
+            reason,
+            note: note.trim() || undefined,
+          }),
         {
           worked: onSent,
           input: () => toast.add({ title: noteTooLong(t), type: "error" }),

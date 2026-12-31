@@ -13,8 +13,10 @@ test("a private game looks like one that does not exist", async ({ page: annsPag
   await signIn(bensPage, ben);
   for (const id of [gameId, noGameId]) {
     await bensPage.goto(`/en/game/${id}`);
-    await expect(bensPage).toHaveTitle("Game Details");
-    await expect(bensPage.locator("#main-content")).toHaveText("404Page not foundReturn Home");
+    await expect(bensPage).toHaveTitle("Playground");
+    await expect(bensPage.locator("#main-content")).toHaveText(
+      "This page is not available. It may be private, or the link is wrong.Return Home",
+    );
   }
 
   await annsPage.goto(`/en/game/${gameId}`);

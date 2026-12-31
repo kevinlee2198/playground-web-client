@@ -1,5 +1,6 @@
 fragment AnswerableGame on Game {
   id
+  shareToken
   revision
   gameStatus
   startDate
