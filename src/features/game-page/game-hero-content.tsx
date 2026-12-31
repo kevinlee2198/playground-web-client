@@ -2,6 +2,7 @@
 
 import { BreathingDot } from "@/features/game/breathing-dot";
 import { GameScoreBlock } from "@/features/game-page/game-score-block";
+import { GameAudience } from "@/features/game/game-audience";
 import { GameTime } from "@/features/game/game-time";
 import { Badge } from "@/components/ui/badge";
 import { TypographyLarge, TypographyMuted } from "@/components/ui/typography";
@@ -43,6 +44,7 @@ export function GameHeroContent({ game }: GameHeroContentProps) {
         <TypographyLarge className="text-2xl font-bold font-heading">
           <GameTime game={game} style="hero" />
         </TypographyLarge>
+        <GameAudience game={game} />
         {statusPill}
       </div>
     );

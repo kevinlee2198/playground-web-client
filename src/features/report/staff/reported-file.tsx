@@ -4,17 +4,19 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { TypographyMuted } from "@/components/ui/typography";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { readReportedFile } from "../reads/read-reported-file";
 
 interface ReportedFileProps {
   caseId: string;
   copyNumber: number;
   isVideo: boolean;
+  copyDateId: string;
 }
 
-export function ReportedFile({ caseId, copyNumber, isVideo }: ReportedFileProps) {
+export function ReportedFile({ caseId, copyNumber, isVideo, copyDateId }: ReportedFileProps) {
   const t = useTranslations();
+  const buttonId = useId();
   const [url, setUrl] = useState<string | null>(null);
   const [isReading, setIsReading] = useState(false);
   const [failure, setFailure] = useState<"signIn" | "failed" | null>(null);
@@ -43,6 +45,8 @@ export function ReportedFile({ caseId, copyNumber, isVideo }: ReportedFileProps)
   return (
     <div className="flex flex-col items-start gap-3">
       <Button
+        id={buttonId}
+        aria-labelledby={`${buttonId} ${copyDateId}`}
         variant="outline"
         onClick={url ? () => setUrl(null) : show}
         disabled={isReading}

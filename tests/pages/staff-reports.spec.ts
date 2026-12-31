@@ -128,7 +128,13 @@ test.describe("on a phone-sized screen", () => {
     await expect(page.getByRole("button", { name: "Dismiss" })).toBeVisible();
     expect(await scrollsSideways(page)).toBe(false);
 
-    await page.getByRole("link", { name: "Procedure for urgent reports" }).click();
+    const procedure = page.getByRole("link", { name: "Procedure for urgent reports" });
+    const list = page.getByRole("main").getByRole("link", { name: "Reports", exact: true });
+    for (const link of [list, procedure]) {
+      expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(36);
+    }
+
+    await procedure.click();
     await expect(page.getByText("Not written yet.")).toBeVisible();
     await expect(page).toHaveTitle("Procedure | Playground");
   });

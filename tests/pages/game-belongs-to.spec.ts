@@ -39,6 +39,7 @@ test("a card and the game's page say the same about a league's game, and lead to
   await expectToSayWhereAndWho(page);
 
   const { width, height } = (await seasonLink(page).boundingBox())!;
+  expect(height).toBeGreaterThanOrEqual(24);
   await seasonLink(page).click({ trial: true, position: { x: width / 2, y: height - 2 }, timeout: 5000 });
 
   await page.getByRole("main").getByRole("link", { name: /Only City League/ }).click();
@@ -78,4 +79,25 @@ test("who may edit a league's game but not set who can see it saves another chan
 
   await expect(dialog).toBeHidden();
   expect(sent).toEqual([{ id: "game-1", metadata: { basketball: { periods: 2 } } }]);
+});
+
+test("a card shows the focus of its own link, and not of the season's link on it", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  answerGames(next, [mockGameCard(leagueGame)]);
+  await page.goto("/en/games");
+  await expectToSayWhereAndWho(page);
+  await page.addStyleTag({ content: "* { transition: none !important }" });
+
+  const gameLink = page.getByRole("main").getByRole("link", { name: /Only City League/ });
+  const card = gameLink.locator("..");
+  const cardShadow = () => card.evaluate((element) => getComputedStyle(element).boxShadow);
+  const unfocused = await cardShadow();
+
+  await seasonLink(page).focus();
+  expect(await cardShadow()).toBe(unfocused);
+
+  await gameLink.focus();
+  expect(await cardShadow()).not.toBe(unfocused);
 });

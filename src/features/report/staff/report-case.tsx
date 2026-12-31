@@ -37,7 +37,7 @@ export function ReportCase({ reportCase }: { reportCase: StaffReportCaseFragment
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
             <WaitingFacts waiting={waiting} />
             {waiting.urgent ? (
-              <Link href="/reports/procedure" className="text-sm underline hover:text-primary">
+              <Link href="/reports/procedure" className="-my-2 py-2 text-sm underline hover:text-primary">
                 {t("report.staff.procedure.title")}
               </Link>
             ) : null}

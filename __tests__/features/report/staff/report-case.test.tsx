@@ -40,7 +40,7 @@ const part = (name: string) => {
   return within(section);
 };
 const press = (name: string) =>
-  act(async () => fireEvent.click(screen.getByRole("button", { name })));
+  act(async () => fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${name}`) })));
 const question = () => within(screen.getByRole("alertdialog", { name: "Dismiss these reports?" }));
 
 beforeEach(() => {
@@ -94,6 +94,25 @@ describe("a case", () => {
 
     expect(screen.getByText("Old")).toBeInTheDocument();
     expect(screen.getByText("New")).toBeInTheDocument();
+  });
+
+  it("names each copy's button by the copy's date", () => {
+    const file = { isVideo: false };
+    show({
+      copies: [
+        copyOf({ file }),
+        copyOf({ number: 3, createdDate: "2026-12-30T15:00:00Z", file }),
+      ],
+    });
+
+    const buttons = screen.getAllByRole("button", { name: /^Show/ });
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0]).toHaveAccessibleName(
+      /^Show the picture As it was on Dec 29, 2026, 10:00\sAM$/,
+    );
+    expect(buttons[1]).toHaveAccessibleName(
+      /^Show the picture As it was on Dec 30, 2026, 10:00\sAM$/,
+    );
   });
 
   it("says when a copy is empty, and when nobody with an account is behind it", () => {

@@ -5,6 +5,7 @@ vi.mock("@/features/game-page/game-score-block", () => ({
   GameScoreBlock: ({ statusPill }: { statusPill: React.ReactNode }) => statusPill,
 }));
 
+import { GameDetailHero } from "@/features/game-page/game-detail-hero";
 import { GameHeroContent } from "@/features/game-page/game-hero-content";
 import { GameStatus } from "@/graphql/enums.generated";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
@@ -28,3 +29,13 @@ describe("GameHeroContent status", () => {
     expect(renderStatus("POSTPONED" as GameStatus)).toBeNull();
   });
 });
+
+it.each([GameStatus.SCHEDULED, GameStatus.IN_PROGRESS, GameStatus.COMPLETE])(
+  "the page says who can see a game right under its date: %s",
+  (gameStatus) => {
+    renderWithMessages(<GameDetailHero game={basketballGameDetail({ gameStatus })} />);
+
+    const audience = screen.getByText("Who can see this: Everyone");
+    expect(audience.previousElementSibling).toContainElement(document.querySelector("time"));
+  },
+);
