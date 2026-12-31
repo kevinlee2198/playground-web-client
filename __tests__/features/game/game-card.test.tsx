@@ -49,6 +49,8 @@ describe("GameCard", () => {
     vi.unstubAllEnvs();
   });
 
+  const ahead = { gameStatus: GameStatus.SCHEDULED, startDate: "2026-03-14T19:00:00Z" };
+
   it.each([
     ["was invited and has not answered", invitedBy("Ben"), 1],
     ["was invited by somebody who is not shown", invitedBy(null), 1],
@@ -57,8 +59,19 @@ describe("GameCard", () => {
     ["has not answered and was invited by nobody", viewer(null), 0],
     ["has no place", null, 0],
   ])("marks as invited only somebody who still has to answer: who %s", (_who, viewerAthlete, marks) => {
-    renderWithMessages(<GameCard game={basketballGameCard({ viewerAthlete })} />);
+    renderWithMessages(<GameCard game={basketballGameCard({ ...ahead, viewerAthlete })} />);
     expect(screen.queryAllByText("Invited")).toHaveLength(marks);
+  });
+
+  it.each([
+    ["was played", { gameStatus: GameStatus.COMPLETE }],
+    ["is cancelled", { ...ahead, gameStatus: GameStatus.CANCELLED }],
+    ["should have started", { gameStatus: GameStatus.SCHEDULED }],
+  ])("marks nobody as invited to a game that %s", (_what, game) => {
+    renderWithMessages(
+      <GameCard game={basketballGameCard({ ...game, viewerAthlete: invitedBy("Ben") })} />,
+    );
+    expect(screen.queryByText("Invited")).toBeNull();
   });
 
   it.each([
