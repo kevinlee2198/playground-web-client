@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 import { MyAccountDocument } from "@/components/auth/my-account.generated";
 import { OpenAccountDocument } from "@/components/auth/open-account.generated";
@@ -29,8 +29,12 @@ export function letTheAnswerDecide(next: NextFixture, stateAfter: AccountState) 
 }
 
 export async function enterBirthDate(page: Page, month: string, day: string, year: string) {
-  await page.getByRole("combobox", { name: "Month" }).click();
-  await page.getByRole("option", { name: month }).click();
+  const option = page.getByRole("option", { name: month });
+  await expect(async () => {
+    await page.getByRole("combobox", { name: "Month" }).click();
+    await expect(option).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await option.click();
   await page.getByRole("textbox", { name: "Day" }).fill(day);
   await page.getByRole("textbox", { name: "Year" }).fill(year);
 }

@@ -40,8 +40,11 @@ function page(content: ReactNode) {
   );
 }
 
-const open = (state: "NEEDS_BIRTH_DATE" | "SIGN_IN_ENDED" = AccountState.NEEDS_BIRTH_DATE) =>
-  renderWithMessages(page(<AccountGate state={state} />));
+async function open(state: "NEEDS_BIRTH_DATE" | "SIGN_IN_ENDED" = AccountState.NEEDS_BIRTH_DATE) {
+  const view = renderWithMessages(page(<AccountGate state={state} />));
+  await act(() => vi.dynamicImportSettled());
+  return view;
+}
 
 const field = (name: string) => screen.getByRole<HTMLInputElement>("textbox", { name });
 const month = () => screen.getByRole("combobox", { name: "Month" });
@@ -70,8 +73,8 @@ beforeEach(() => {
 });
 
 describe("the question", () => {
-  it("asks with empty fields and no hint which answer is accepted", () => {
-    open();
+  it("asks with empty fields and no hint which answer is accepted", async () => {
+    await open();
 
     const region = screen.getByRole("region", { name: "When were you born?" });
     expect(within(region).getByRole("heading", { level: 1 })).toHaveTextContent("When were you born?");
@@ -83,7 +86,7 @@ describe("the question", () => {
   it("repeats the date with the age, and only once it is a date", async () => {
     vi.setSystemTime("2026-12-31T12:00:00Z");
     try {
-      open();
+      await open();
       await enter("March", "3", "200");
       expect(screen.queryByText(/You are/)).not.toBeInTheDocument();
 
@@ -96,7 +99,7 @@ describe("the question", () => {
   });
 
   it("sends the date for the page's person", async () => {
-    open();
+    await open();
     await enter("March", "3", "2002");
 
     await press("Continue");
@@ -106,7 +109,7 @@ describe("the question", () => {
   });
 
   it("does not send what is no date, says so, and keeps what was typed", async () => {
-    open();
+    await open();
     await enter("February", "30", "2001");
 
     await press("Continue");
@@ -120,7 +123,7 @@ describe("the question", () => {
   });
 
   it("can be sent once the date is corrected", async () => {
-    open();
+    await open();
     await enter("February", "30", "2001");
     await press("Continue");
 
@@ -136,7 +139,7 @@ describe("the question", () => {
       kind: "refused",
       error: { __typename: "InputError", reference: "reference-1" },
     });
-    open();
+    await open();
     await enter("March", "3", "2002");
 
     await press("Continue");
@@ -147,7 +150,7 @@ describe("the question", () => {
 
   it("keeps what was typed when something went wrong, and sends it again", async () => {
     openAccount.mockResolvedValueOnce({ kind: "failed" });
-    open();
+    await open();
     await enter("March", "3", "2002");
 
     await press("Continue");
@@ -161,7 +164,7 @@ describe("the question", () => {
   });
 
   it("has a way to sign out", async () => {
-    open();
+    await open();
 
     await press("Sign Out");
 
@@ -170,7 +173,7 @@ describe("the question", () => {
   });
 
   it("gives the focus to the title of the page that comes after it", async () => {
-    const { rerender } = open();
+    const { rerender } = await open();
 
     rerender(page(<h1>Games</h1>));
 
@@ -181,7 +184,7 @@ describe("the question", () => {
 describe("somebody under 18", () => {
   async function answerTooYoung() {
     openAccount.mockResolvedValue(answerOf(AccountState.SIGN_IN_ENDED));
-    const view = open();
+    const view = await open();
     await enter("March", "3", "2015");
     await press("Continue");
     return view;
@@ -213,7 +216,7 @@ describe("somebody under 18", () => {
 
 describe("a sign-in that has ended", () => {
   it("says that it is being deleted, and signs out with OK", async () => {
-    open(AccountState.SIGN_IN_ENDED);
+    await open(AccountState.SIGN_IN_ENDED);
 
     expect(
       screen.getByRole("heading", { level: 1, name: "This sign-in is being deleted." }),
@@ -224,7 +227,7 @@ describe("a sign-in that has ended", () => {
 
   it("says when the sign-out did not finish, and lets the person press again", async () => {
     signOutEverywhere.mockResolvedValue(false);
-    open(AccountState.SIGN_IN_ENDED);
+    await open(AccountState.SIGN_IN_ENDED);
 
     await press("OK");
     expect(toast.add.mock.calls).toEqual([[{ title: "Sign-out didn't finish.", type: "error" }]]);
@@ -235,7 +238,7 @@ describe("a sign-in that has ended", () => {
 
   it("does not sign out twice at once", async () => {
     isLeaving.mockReturnValue(true);
-    open(AccountState.SIGN_IN_ENDED);
+    await open(AccountState.SIGN_IN_ENDED);
 
     await press("OK");
 

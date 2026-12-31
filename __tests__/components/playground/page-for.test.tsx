@@ -139,7 +139,7 @@ describe("pageFor", () => {
 
       await open(needs);
 
-      expect(screen.getByRole("heading", { level: 1, name: title })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { level: 1, name: title })).toBeInTheDocument();
       expect(page).not.toHaveBeenCalled();
     });
 

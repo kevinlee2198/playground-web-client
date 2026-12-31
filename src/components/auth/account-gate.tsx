@@ -7,10 +7,14 @@ import { focusPageTitleIfLost } from "@/lib/focus-heading";
 import { signOutEverywhere } from "@/lib/sign-out";
 import { isLeaving } from "@/lib/who-is-here";
 import { useTranslations } from "next-intl";
+import dynamic from "next/dynamic";
 import { useLayoutEffect, useRef, useState } from "react";
-import { BirthDateQuestion } from "./birth-date-question";
 import { useSayNoAccount } from "./current-user";
 import { usePageSubject } from "./page-person";
+
+const BirthDateQuestion = dynamic(() =>
+  import("./birth-date-question").then((module) => module.BirthDateQuestion),
+);
 
 interface AccountGateProps {
   state: Exclude<AccountState, "ACTIVE">;
