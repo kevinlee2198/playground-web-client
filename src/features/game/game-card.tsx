@@ -163,7 +163,11 @@ export function GameCard({
         <GameBelongsTo game={game} className="relative px-4 pt-4 sm:px-5 sm:pt-5" />
 
         <Link
-          href={`/game/${game.id}`}
+          href={
+            game.shareToken === null
+              ? `/game/${game.id}`
+              : `/game/${game.id}?token=${encodeURIComponent(game.shareToken)}`
+          }
           className="relative block space-y-3 p-4 outline-none sm:p-5"
         >
           {showFollowing ? (

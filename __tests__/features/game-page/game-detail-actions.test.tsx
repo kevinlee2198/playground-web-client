@@ -143,8 +143,16 @@ function openMenu() {
 }
 
 describe("GameDetailActions", () => {
-  it("shows a visitor nothing", () => {
-    const { container } = render(<GameDetailActions isSignedIn={false} game={makeGame()} />);
+  it("shows a visitor Share and no menu", () => {
+    render(<GameDetailActions isSignedIn={false} game={makeGame()} />);
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "common.actions.share",
+    ]);
+  });
+
+  it("shows a visitor nothing of a game that the link opens for nobody new", () => {
+    const game = makeGame({ visibility: GameVisibility.PRIVATE });
+    const { container } = render(<GameDetailActions isSignedIn={false} game={game} />);
     expect(container.firstChild).toBeNull();
   });
 
@@ -419,6 +427,7 @@ describe("GameDetailActions", () => {
 
   describe("somebody who runs the game and can't make it", () => {
     const cannotCome = {
+      visibility: GameVisibility.PRIVATE,
       startDate: hoursFromNow(48),
       viewerAthlete: viewer(GameAnswer.OUT),
       canCancel: true,
