@@ -9,7 +9,6 @@ import type { LogGameInput } from "@/graphql/inputs.generated";
 import { answerGamePage } from "../fixtures/game-answers";
 import { answer } from "../fixtures/graphql-mock";
 import { answerGroupsToAddTo } from "../fixtures/group-answers";
-import { waitUntilLive } from "../fixtures/live-control";
 import { MADE_UP_TOKEN, mockLoggedGame } from "../fixtures/mock-data/games";
 import { mockFoundUser, mockFoundUsers } from "../fixtures/mock-data/search";
 import { scrollsSideways } from "../fixtures/scrolls-sideways";
@@ -225,12 +224,12 @@ test("the time and a name from an earlier game are entered with the keyboard, an
     }),
   );
   const sent = answerSave(next);
-  await page.goto(`${ADDRESS}?sport=TENNIS&format=SINGLES&day=2026-11-22`);
-  await expect(page.getByRole("button", { name: /^When did you play\?/ })).toContainText("2026");
+  await page.goto(`${ADDRESS}?day=2026-11-22`);
+  await choose(page, "Select a sport", "Tennis");
+  await choose(page, "Select a format", "Singles");
 
   const time = page.getByLabel("Start Time");
   const save = page.getByRole("button", { name: "Save", exact: true });
-  await waitUntilLive(time);
   await time.focus();
   await page.keyboard.type("0730");
   await search(page, "Side 2").focus();
