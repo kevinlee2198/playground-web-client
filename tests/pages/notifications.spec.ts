@@ -296,7 +296,7 @@ test.describe("Notifications", () => {
     await expect(panel.getByText("A game has started")).toBeVisible();
     await expect(panel.getByText("Game Invitation")).toBeVisible();
     await expect(
-      panel.getByText("Other User invited you to a game that's no longer available"),
+      panel.getByText("Other User invited you to a game", { exact: true }),
     ).toBeVisible();
     await expect(panel.getByText("You have a new notification")).toHaveCount(0);
     await expect(panel.getByRole("link")).toHaveCount(0);

@@ -1,6 +1,7 @@
 "use client";
 
 import { BreathingDot } from "@/features/game/breathing-dot";
+import { openInvitationOf } from "@/features/game/answers/answerable-game";
 import { CardAnswer } from "@/features/game/answers/card-answer";
 import { FollowingAvatars } from "@/features/game/following-avatars";
 import { GameAudience } from "@/features/game/game-audience";
@@ -14,10 +15,7 @@ import { sidesScore } from "@/features/game/score/side-scores";
 import { SportIcon } from "@/features/game/sport-icon";
 import { Badge } from "@/components/ui/badge";
 import { TypographyMuted } from "@/components/ui/typography";
-import {
-  GameInvitationStatus,
-  GameStatus,
-} from "@/graphql/enums.generated";
+import { GameStatus } from "@/graphql/enums.generated";
 import { useNowByMinute } from "@/hooks/use-now-by-minute";
 import { Link } from "@/i18n/navigation";
 import {
@@ -187,11 +185,11 @@ export function GameCard({
                   {chipText ? <span className="truncate">{chipText}</span> : null}
                 </span>
               ) : null}
-              {game.viewerInvitation?.status === GameInvitationStatus.PENDING && (
+              {openInvitationOf(game) ? (
                 <Badge variant="secondary" className="text-xs shrink-0">
                   {t("invitations.invited")}
                 </Badge>
-              )}
+              ) : null}
             </div>
             <div className="ml-auto max-w-36 text-right">{statusIndicator}</div>
           </div>

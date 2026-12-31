@@ -52,6 +52,9 @@ fragment GameDetail on Game {
     cannot {
       ...GameAthlete
     }
+    asked {
+      ...GameAthlete
+    }
   }
   description
   ...GameTime
@@ -62,9 +65,6 @@ fragment GameDetail on Game {
   }
   sportType
   statEntryMode
-  viewerInvitation {
-    ...InvitationActionCard
-  }
   ...GamePlace
 }
 

@@ -205,7 +205,35 @@ test("an error leads to a new subscription, and the page says it is not live mea
   await expect(points(page, 13)).toBeVisible();
 });
 
-test("an update takes a withdrawn invitation away, and the edit form opens with the new details", async ({
+test("an update takes a withdrawn invitation away", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  const planned = {
+    ...game(5, 0),
+    ...nothingAllowed,
+    ...startInNewYork(new Date(Date.now() + 86_400_000).toISOString()),
+    gameStatus: "SCHEDULED",
+  } satisfies MockGame;
+  const invited = {
+    ...planned,
+    canAnswer: true,
+    viewerAthlete: { answer: null, waitingPosition: null, invitedBy: { name: "Olive Park" } },
+  } satisfies MockGame;
+  answerGamePage(next, invited);
+  const events = await serveGameEvents(page);
+  await page.goto("/en/game/game-live");
+  const question = page.getByText("Olive Park asks: are you in?");
+  await expect(question).toBeVisible();
+  const subscription = await events.subscription();
+
+  subscription.change({ ...planned, revision: 6 });
+
+  await expect(question).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "I'm in" })).toHaveCount(0);
+});
+
+test("after an update the edit form opens with the new details", async ({
   authenticatedPage: page,
   next,
 }) => {
@@ -214,16 +242,10 @@ test("an update takes a withdrawn invitation away, and the edit form opens with 
     ...game(5, 9),
     ...answers,
     ...startInNewYork("2026-12-01T12:00:00Z"),
-    viewerInvitation: {
-      id: "invitation-1",
-      status: "PENDING",
-      inviter: { id: "user-olive", displayName: "Olive" },
-    },
   } satisfies MockGame;
   answerGamePage(next, open);
   const events = await serveGameEvents(page);
   await page.goto("/en/game/game-live");
-  await expect(page.getByRole("button", { name: "Decline" })).toBeVisible();
   const subscription = await events.subscription();
 
   subscription.change({
@@ -232,7 +254,6 @@ test("an update takes a withdrawn invitation away, and the edit form opens with 
     ...answers,
     ...startInNewYork("2027-01-15T12:00:00Z"),
     statEntryMode: "MANAGER_ONLY",
-    viewerInvitation: null,
     place: {
       name: "Harbor Gym",
       address: {
@@ -248,7 +269,6 @@ test("an update takes a withdrawn invitation away, and the edit form opens with 
   });
 
   await expect(homeScore(page, 11)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Decline" })).toHaveCount(0);
   await page.getByRole("button", { name: "More options" }).click();
   await page.getByRole("menuitem", { name: "Edit" }).click();
   const form = page.getByRole("dialog");

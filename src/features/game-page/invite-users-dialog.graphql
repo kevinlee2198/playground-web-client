@@ -1,9 +1,0 @@
-fragment GameInvitation on GameInvitation {
-  id
-  invitee {
-    id
-    displayName
-    username
-  }
-  status
-}

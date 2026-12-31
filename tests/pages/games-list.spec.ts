@@ -11,6 +11,7 @@ import { MyLeaguesDocument } from "@/features/league/reads/my-leagues.generated"
 import { mockLeagueRow, mockMyLeagues } from "../fixtures/mock-data/league";
 import { scrollsSideways } from "../fixtures/scrolls-sideways";
 import { mockGameCard, mockGameList, mockRecentDateOnlyGame } from "../fixtures/mock-data/game-cards";
+import { startInNewYork } from "../fixtures/mock-data/games";
 
 async function chooseSport(page: Page, name: string) {
   await page.getByRole("main").getByRole("combobox").first().click();
@@ -76,6 +77,44 @@ test.describe("Games List Page", () => {
     await expect(
       authenticatedPage.getByRole("link", { name: /Basketball · 5v5.*Test City, TS/ }),
     ).toBeVisible();
+  });
+
+  test("authenticated: Not answered asks the server for the games the person has not answered", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    next.onFetch(
+      answer(GamesDocument, ({ input }) => ({
+        data: {
+          games: mockGameList(
+            input?.notAnsweredByMe
+              ? [
+                  mockGameCard({
+                    id: "game-asked",
+                    ...startInNewYork(new Date(Date.now() + 86_400_000).toISOString()),
+                    viewerAthlete: {
+                      answer: null,
+                      waitingPosition: null,
+                      invitedBy: { name: "Bob Example" },
+                    },
+                  }),
+                ]
+              : [mockGameCard({ id: "game-other" })],
+          ),
+        },
+      })),
+    );
+    await page.goto("/en/games?myGames=true");
+    const main = page.getByRole("main");
+    await expect(main.locator("a[href$='/game/game-other']")).toBeVisible();
+    const notAnswered = main.getByRole("button", { name: "Not answered" });
+    await waitUntilLive(notAnswered);
+
+    await notAnswered.click();
+
+    await expect(main.locator("a[href$='/game/game-asked']")).toBeVisible();
+    await expect(main.getByText("Bob Example asks: are you in?")).toBeVisible();
+    await expect(main.locator("a[href$='/game/game-other']")).toHaveCount(0);
   });
 
   test("authenticated: empty state when no games", async ({

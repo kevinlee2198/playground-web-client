@@ -4,15 +4,22 @@ import { GamesDocument } from "@/features/find-games/reads/games.generated";
 import { AnswerGameDocument } from "@/features/game/answers/answer-game.generated";
 import { NotAnsweredDocument } from "@/features/game-page/reads/not-answered.generated";
 import { GuestsDocument } from "@/features/game-page/reads/guests.generated";
+import {
+  SendGameInvitationsDocument,
+  WithdrawGameInvitationsDocument,
+} from "@/features/game-page/game-invitations.generated";
 import { AddAthleteDocument } from "@/features/game-page/game-participants.generated";
+import { SearchUsersDocument } from "@/features/search/reads/search-users.generated";
 import { answerGamePage, answerVisitedGamePage } from "../fixtures/game-answers";
 import { expectToKeepFocus } from "../fixtures/focus";
 import { answer } from "../fixtures/graphql-mock";
 import { hydrationErrors } from "../fixtures/hydration-errors";
 import { mockGameCard, mockGameList } from "../fixtures/mock-data/game-cards";
 import {
+  athleteIdOf,
   belongsToGroup,
   mockAnswers,
+  mockAskedAthletes,
   mockAthletes,
   mockGuest,
   mockTeam,
@@ -21,6 +28,7 @@ import {
   startInNewYork,
   type MockGame,
 } from "../fixtures/mock-data/games";
+import { mockFoundUser, mockFoundUsers } from "../fixtures/mock-data/search";
 import { expect, test } from "../fixtures/test-fixtures";
 import { TEST_BACKEND_USER_ID } from "../fixtures/test-ids";
 import { waitUntilLive } from "../fixtures/live-control";
@@ -31,6 +39,7 @@ const inTwoDays = () => startInNewYork(new Date(Date.now() + TWO_DAYS_MS).toISOS
 const me = mockUserRef(TEST_BACKEND_USER_ID, "Test Player");
 const bob = mockUserRef("user-bob", "Bob Example");
 const cat = mockUserRef("user-cat", "Cat Example");
+const dan = mockUserRef("user-dan", "Dan Example");
 
 const count = (inCount: number) => ({ in: inCount, notAnswered: null, cannot: null });
 
@@ -51,7 +60,7 @@ const amIn = () =>
   pickup({
     canAnswer: false,
     revision: 2,
-    viewerAthlete: { answer: "IN", waitingPosition: null },
+    viewerAthlete: { answer: "IN", waitingPosition: null, invitedBy: null },
     answers: mockAnswers({ count: count(2), withoutSide: mockAthletes(bob, me) }),
   });
 
@@ -61,7 +70,7 @@ const full = () =>
 const waiting = () =>
   pickup({
     revision: 2,
-    viewerAthlete: { answer: "WAITING", waitingPosition: 1 },
+    viewerAthlete: { answer: "WAITING", waitingPosition: 1, invitedBy: null },
     answers: mockAnswers({
       count: count(2),
       waitingCount: 1,
@@ -147,13 +156,13 @@ test("somebody whose place is wanted is asked before giving it up", async ({
   wanted.answers = {
     ...wanted.answers!,
     waitingCount: 2,
-    waiting: mockAthletes(cat, mockUserRef("user-dan", "Dan Example")),
+    waiting: mockAthletes(cat, dan),
   };
   answerGamePage(next, wanted);
   answerWith(
     next,
     "OUT",
-    pickup({ revision: 3, viewerAthlete: { answer: "OUT", waitingPosition: null } }),
+    pickup({ revision: 3, viewerAthlete: { answer: "OUT", waitingPosition: null, invitedBy: null } }),
   );
   await openGame(page);
   const cannot = panel(page).getByRole("button", { name: "Can't make it" });
@@ -328,6 +337,121 @@ test("a player brings somebody to the last place", async ({ authenticatedPage: p
   await expectToKeepFocus(page.locator("#participants-title"));
 });
 
+test("somebody who was invited reads who asks, says I'm in, and is in", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  answerGamePage(
+    next,
+    pickup({
+      visibility: "PRIVATE",
+      viewerAthlete: { answer: null, waitingPosition: null, invitedBy: { name: "Bob Example" } },
+    }),
+  );
+  answerWith(next, "IN", amIn());
+  await openGame(page);
+  const question = panel(page).getByText("Bob Example asks: are you in?");
+  await expect(question).toBeVisible();
+
+  await panel(page).getByRole("button", { name: "I'm in" }).click();
+
+  await expect(
+    page.getByRole("region", { name: "In", exact: true }).getByText("Test Player"),
+  ).toBeVisible();
+  await expect(question).toHaveCount(0);
+});
+
+const organized = (overrides: Partial<MockGame> = {}) =>
+  pickup({ canAnswer: false, canInvite: true, ...overrides });
+
+const askedCat = (revision: number) =>
+  organized({
+    revision,
+    answers: mockAnswers({
+      count: { in: 1, notAnswered: 1, cannot: 0 },
+      withoutSide: mockAthletes(bob),
+      asked: mockAskedAthletes(cat),
+    }),
+  });
+
+async function openInviteDialog(page: Page) {
+  await page.goto("/en/game/game-1");
+  const menu = page.getByRole("button", { name: "More options" });
+  await waitUntilLive(menu);
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Invite Users" }).click();
+  return page.getByRole("dialog", { name: "Invite Users" });
+}
+
+test("an organizer invites two people, and reads who was left out", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  answerGamePage(next, organized());
+  next.onFetch(
+    answer(SearchUsersDocument, () => ({
+      data: {
+        searchUsers: mockFoundUsers(
+          [cat, dan].map(({ id, username, displayName }) =>
+            mockFoundUser({ id, username, displayName, firstName: null, lastName: null }),
+          ),
+        ),
+      },
+    })),
+  );
+  next.onFetch(
+    answer(SendGameInvitationsDocument, ({ input }) => {
+      expect(input).toEqual({ gameId: "game-1", userIds: [cat.id, dan.id] });
+      answerGamePage(next, askedCat(2));
+      return {
+        data: {
+          sendGameInvitations: {
+            __typename: "SendGameInvitationsResponse" as const,
+            notInvited: [dan.id],
+          },
+        },
+      };
+    }),
+  );
+  const dialog = await openInviteDialog(page);
+  await expect(dialog.getByRole("heading", { name: "Not answered" })).toHaveCount(0);
+
+  for (const { displayName } of [cat, dan]) {
+    await dialog.getByRole("textbox").fill("example");
+    await dialog.getByRole("button", { name: new RegExp(`^${displayName}`) }).click();
+  }
+  await dialog.getByRole("button", { name: "Send Invitations" }).click();
+
+  await expect(dialog.getByText("Not invited: Dan Example")).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Take back the invitation to Cat Example" }),
+  ).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /^Take back/ })).toHaveCount(1);
+});
+
+test("an organizer takes an invitation back", async ({ authenticatedPage: page, next }) => {
+  answerGamePage(next, askedCat(1));
+  next.onFetch(
+    answer(WithdrawGameInvitationsDocument, ({ input }) => {
+      expect(input).toEqual({ gameId: "game-1", athleteIds: [athleteIdOf(cat)] });
+      answerGamePage(next, organized({ revision: 2 }));
+      return {
+        data: {
+          withdrawGameInvitations: { __typename: "WithdrawGameInvitationsResponse" as const },
+        },
+      };
+    }),
+  );
+  const dialog = await openInviteDialog(page);
+
+  await dialog.getByRole("button", { name: "Take back the invitation to Cat Example" }).click();
+
+  await expect(dialog.getByRole("heading", { name: "Not answered" })).toHaveCount(0);
+  await expectToKeepFocus(dialog.getByRole("heading", { name: "Invite Users" }));
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("region", { name: "Not answered" })).toHaveCount(0);
+});
+
 test("somebody answers on a card without leaving the list, and the card still opens the game", async ({
   authenticatedPage: page,
   next,
@@ -353,7 +477,7 @@ test("somebody answers on a card without leaving the list, and the card still op
     pickup({
       ...asked,
       revision: 2,
-      viewerAthlete: { answer: "IN", waitingPosition: null },
+      viewerAthlete: { answer: "IN", waitingPosition: null, invitedBy: null },
       answers: mockAnswers({ count: count(7) }),
     }),
   );

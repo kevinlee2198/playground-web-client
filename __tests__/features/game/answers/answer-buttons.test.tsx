@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MADE_UP_TOKEN } from "../../../../tests/fixtures/mock-data/games";
-import { answerableGame, hoursFromNow, viewer } from "../../../helpers/answerable-game";
+import { answerableGame, hoursFromNow, invitedBy, viewer } from "../../../helpers/answerable-game";
 import { renderWithMessages } from "../../../helpers/render-with-messages";
 
 vi.mock("@/features/game/answers/answer-game", () => ({ answerGame: vi.fn() }));
@@ -12,7 +12,7 @@ import { toast } from "@/components/ui/toast";
 import { AnswerButtons } from "@/features/game/answers/answer-buttons";
 import { answerGame } from "@/features/game/answers/answer-game";
 import type { AnswerableGameFragment } from "@/features/game/answers/answerable-game.generated";
-import { GameAnswer, GameInvitationStatus } from "@/graphql/enums.generated";
+import { GameAnswer } from "@/graphql/enums.generated";
 
 const onAnswered = vi.fn();
 
@@ -43,7 +43,7 @@ beforeEach(() => {
 
 describe("which buttons a person sees", () => {
   it.each([
-    ["asked by an invitation", { viewerInvitation: { status: GameInvitationStatus.PENDING } }],
+    ["asked by an invitation", { viewerAthlete: invitedBy("Ben") }],
     ["asked as a member of the group", { group: { id: "g" } }],
     ["asked as a player of the team", { viewerAthlete: viewer(null) }],
   ])("%s: both", (_who, asked) => {

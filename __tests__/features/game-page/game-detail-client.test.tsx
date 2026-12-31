@@ -75,21 +75,11 @@ vi.mock("@/features/game-page/game-participants", () => ({
     <p>{`people, read by: ${currentUserId}`}</p>
   ),
 }));
-vi.mock("@/features/game-page/invitation-action-card", () => ({
-  InvitationActionCard: ({
-    canJoinTeam,
-    canJoinGame,
-  }: {
-    canJoinTeam: boolean;
-    canJoinGame: boolean;
-  }) => <p>{`join a team: ${canJoinTeam}, join the game: ${canJoinGame}`}</p>,
-}));
 
 import { GameRulesLine } from "@/features/game/game-rules-line";
 import { GameDetailClient } from "@/features/game-page/game-detail-client";
 import type { GameDetailHero } from "@/features/game-page/game-detail-hero";
 import type { GameStatsSnapshot } from "@/features/stats/categories";
-import { GameInvitationStatus, ParticipationType } from "@/graphql/enums.generated";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import {
   mockGameStats,
@@ -98,13 +88,11 @@ import {
 import {
   athleteIdOf,
   mockSingles,
-  mockTeam,
   mockUserRef,
   nameless,
   nothingAllowed,
   type MockPerson,
 } from "../../../tests/fixtures/mock-data/games";
-import { unknownSport } from "../../helpers/unknown-sport";
 
 const alice = mockUserRef("7", "Alice");
 
@@ -123,7 +111,6 @@ function singlesGame(second: MockPerson | null): GameDetailFragment {
     },
     gameStatus: "COMPLETE",
     visibility: "PUBLIC",
-    viewerInvitation: null,
     viewerAthlete: null,
     ...nothingAllowed,
     participationType: "INDIVIDUAL",
@@ -279,61 +266,6 @@ describe("GameDetailClient live announcements", () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-});
-
-describe("GameDetailClient invitation", () => {
-  const viewerInvitation = {
-    id: "i1",
-    status: GameInvitationStatus.ACCEPTED,
-    inviter: { id: "9", displayName: "Olive" },
-  };
-
-  it("takes the invitation away when an update no longer has it", () => {
-    render(client({ ...singlesGame(null), viewerInvitation }));
-    expect(screen.getByText(/join a team/)).toBeInTheDocument();
-
-    act(() => {
-      live().onGame(singlesGame(null));
-    });
-
-    expect(screen.queryByText(/join a team/)).not.toBeInTheDocument();
-  });
-
-  const teams = (...canJoin: boolean[]) => ({
-    participationType: ParticipationType.TEAM,
-    sides: canJoin.map((may, index) => mockTeam({ id: `t${index}`, canJoin: may })),
-  });
-
-  it.each([
-    { who: "nobody may join", game: teams(false, false), said: "join a team: false, join the game: false" },
-    { who: "one team is open", game: teams(false, true), said: "join a team: true, join the game: false" },
-    { who: "a singles game is open", game: { canJoin: true }, said: "join a team: false, join the game: true" },
-    {
-      who: "one team is open in a sport the app does not know",
-      game: { ...teams(true), ...unknownSport },
-      said: "join a team: true, join the game: false",
-    },
-    {
-      who: "a singles game is open in a sport the app does not know",
-      game: { ...unknownSport, canJoin: true },
-      said: "join a team: false, join the game: true",
-    },
-  ])("tells the invitation card what the server allows when $who", ({ game, said }) => {
-    render(client({ ...singlesGame(null), ...game, viewerInvitation }));
-
-    expect(screen.getByText(said)).toBeInTheDocument();
-  });
-
-  it("asks about no invitation while the game is cancelled, and again once it is on after all", () => {
-    const at = (gameStatus: string) =>
-      ({ ...singlesGame(null), gameStatus, viewerInvitation }) as GameDetailFragment;
-    const { rerender } = render(client(at("CANCELLED")));
-    expect(screen.queryByText(/join a team/)).toBeNull();
-
-    rerender(client(at("SCHEDULED")));
-
-    expect(screen.getByText(/join a team/)).toBeInTheDocument();
   });
 });
 

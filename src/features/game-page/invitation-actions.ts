@@ -1,32 +1,24 @@
 "use server";
 
+import type {
+  SendGameInvitationsInput,
+  WithdrawGameInvitationsInput,
+} from "@/graphql/inputs.generated";
 import { change, type Owner } from "@/lib/graphql/change";
 import { refresh } from "next/cache";
 import {
-  AcceptGameInvitationDocument,
-  CancelGameInvitationDocument,
-  DeclineGameInvitationDocument,
   SendGameInvitationsDocument,
+  WithdrawGameInvitationsDocument,
 } from "./game-invitations.generated";
 
-export async function sendGameInvitations(owner: Owner, gameId: string, userIds: string[]) {
-  return change(owner, SendGameInvitationsDocument, { input: { gameId, userIds } });
-}
-
-export async function acceptGameInvitation(owner: Owner, invitationId: string) {
-  const outcome = await change(owner, AcceptGameInvitationDocument, { input: { invitationId } });
+export async function sendGameInvitations(owner: Owner, input: SendGameInvitationsInput) {
+  const outcome = await change(owner, SendGameInvitationsDocument, { input });
   if (outcome.kind === "worked") refresh();
   return outcome;
 }
 
-export async function declineGameInvitation(owner: Owner, invitationId: string) {
-  const outcome = await change(owner, DeclineGameInvitationDocument, { input: { invitationId } });
-  if (outcome.kind === "worked") refresh();
-  return outcome;
-}
-
-export async function cancelGameInvitation(owner: Owner, invitationId: string) {
-  const outcome = await change(owner, CancelGameInvitationDocument, { input: { invitationId } });
+export async function withdrawGameInvitations(owner: Owner, input: WithdrawGameInvitationsInput) {
+  const outcome = await change(owner, WithdrawGameInvitationsDocument, { input });
   if (outcome.kind === "worked") refresh();
   return outcome;
 }

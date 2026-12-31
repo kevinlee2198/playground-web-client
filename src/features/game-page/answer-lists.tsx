@@ -79,6 +79,11 @@ export function AnswerLists({ game, isComing, currentUserId, hasNumbers }: Answe
     },
   ].filter(({ athletes }) => athletes.length > 0);
 
+  const notAnsweredTitleId = useId();
+  const asked = answers.asked ?? [];
+  const hasSilentMembers =
+    game.group !== null && (answers.count.notAnswered ?? 0) > asked.length;
+
   const isNobodyIn = isComing && sides.length === 0 && answers.withoutSide.length === 0;
 
   return (
@@ -106,8 +111,20 @@ export function AnswerLists({ game, isComing, currentUserId, hasNumbers }: Answe
           </Button>
         </div>
       ) : null}
-      {isComing && game.group && answers.count.notAnswered ? (
-        <NotAnswered revision={game.revision} canPutIn={canPutIn} {...rowProps} />
+      {isComing && (asked.length > 0 || hasSilentMembers) ? (
+        <AnswerList title={t("lists.notAnswered")} titleId={notAnsweredTitleId}>
+          {asked.length > 0 ? (
+            <AthleteRows athletes={asked} optionsOf={() => ({ canPutIn })} {...rowProps} />
+          ) : null}
+          {hasSilentMembers ? (
+            <SilentMembers
+              revision={game.revision}
+              titleId={notAnsweredTitleId}
+              canPutIn={canPutIn}
+              {...rowProps}
+            />
+          ) : null}
+        </AnswerList>
       ) : null}
     </>
   );
@@ -133,24 +150,24 @@ function AnswerList({ title, titleId, children }: AnswerListProps) {
   );
 }
 
-interface NotAnsweredProps extends AthleteRowsContext {
+interface SilentMembersProps extends AthleteRowsContext {
   revision: number;
+  titleId: string;
   canPutIn: boolean;
 }
 
-function NotAnswered({ revision, ...props }: NotAnsweredProps) {
-  const t = useTranslations();
-  const titleId = useId();
+function SilentMembers({ revision, titleId, ...props }: SilentMembersProps) {
+  const t = useTranslations("common.pending");
   const { firstPage, failure, isReadingAgain, readAgain } = useFirstPage(
     (signal) => readNotAnswered({ gameId: props.gameId }, signal),
     revision,
   );
 
   return (
-    <AnswerList title={t("game.answers.lists.notAnswered")} titleId={titleId}>
+    <>
       <LoadingStatus
         loading={!firstPage && !failure}
-        label={t("common.pending.loading")}
+        label={t("loading")}
         className="py-4"
       />
       {failure ? (
@@ -163,18 +180,18 @@ function NotAnswered({ revision, ...props }: NotAnsweredProps) {
         />
       ) : null}
       {firstPage && !failure ? (
-        <NotAnsweredPages firstPage={firstPage} titleId={titleId} {...props} />
+        <SilentMemberPages firstPage={firstPage} titleId={titleId} {...props} />
       ) : null}
-    </AnswerList>
+    </>
   );
 }
 
-function NotAnsweredPages({
+function SilentMemberPages({
   firstPage,
   titleId,
   canPutIn,
   ...rowProps
-}: Omit<NotAnsweredProps, "revision"> & { firstPage: NotAnsweredPage; titleId: string }) {
+}: Omit<SilentMembersProps, "revision"> & { firstPage: NotAnsweredPage }) {
   const { edges, hasNextPage, isPending, failure, loadNextPage } = useNextPages(
     firstPage,
     (after) => readNotAnswered({ gameId: rowProps.gameId, after }),

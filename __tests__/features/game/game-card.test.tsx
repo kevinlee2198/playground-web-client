@@ -22,7 +22,7 @@ vi.mock("@/i18n/navigation", () => ({
 
 import { GameCard } from "@/features/game/game-card";
 import type { GameCardFragment } from "@/features/game/game-card.generated";
-import { GameStatus, ParticipationType } from "@/graphql/enums.generated";
+import { GameAnswer, GameStatus, ParticipationType } from "@/graphql/enums.generated";
 import { ServerNowProvider } from "@/hooks/use-now-by-minute";
 import {
   belongsToSeason,
@@ -33,6 +33,7 @@ import {
   nameless,
   pointsScore,
 } from "../../../tests/fixtures/mock-data/games";
+import { invitedBy, viewer } from "../../helpers/answerable-game";
 import { basketballGameCard } from "../../helpers/basketball-game-card";
 import { renderWithMessages, WithMessages } from "../../helpers/render-with-messages";
 import { teamSides } from "../../helpers/team-sides";
@@ -46,6 +47,18 @@ describe("GameCard", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ["was invited and has not answered", invitedBy("Ben"), 1],
+    ["was invited by somebody who is not shown", invitedBy(null), 1],
+    ["was invited and is in", invitedBy("Ben", GameAnswer.IN), 0],
+    ["was invited and can't", invitedBy("Ben", GameAnswer.OUT), 0],
+    ["has not answered and was invited by nobody", viewer(null), 0],
+    ["has no place", null, 0],
+  ])("marks as invited only somebody who still has to answer: who %s", (_who, viewerAthlete, marks) => {
+    renderWithMessages(<GameCard game={basketballGameCard({ viewerAthlete })} />);
+    expect(screen.queryAllByText("Invited")).toHaveLength(marks);
   });
 
   it.each([

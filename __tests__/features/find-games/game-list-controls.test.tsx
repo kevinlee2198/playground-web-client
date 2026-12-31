@@ -61,6 +61,7 @@ it("names every filter and the sort by its label", () => {
 it.each([
   { search: "myGames=true", chosen: "All" },
   { search: "myGames=true&myGamesFilter=managing", chosen: "Managing" },
+  { search: "myGames=true&myGamesFilter=notAnswered", chosen: "Not answered" },
 ])("says that $chosen of my games is chosen", ({ search, chosen }) => {
   openAt(search);
 

@@ -125,8 +125,8 @@ async function renderMyGames(queryParams: QueryParams) {
   const { filters, myGamesFilter, sort } = gameListSearchOf(queryParams);
 
   const input: GameFilterInput = { ...filters };
-  if (myGamesFilter === "invited") {
-    input.invitedToMe = true;
+  if (myGamesFilter === "notAnswered") {
+    input.notAnsweredByMe = true;
     delete input.myGames;
   } else if (myGamesFilter === "managing") {
     input.organizedByMe = true;
