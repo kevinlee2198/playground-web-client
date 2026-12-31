@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithMessages } from "../../helpers/render-with-messages";
@@ -58,7 +58,11 @@ function renderItem(notification: NotificationEntryFragment) {
 function expectLinkToTheGame(sentence: string) {
   const link = screen.getByRole("link");
   expect(link).toHaveAttribute("href", "/game/42");
-  expect(link).toHaveTextContent(sentence);
+  expect(
+    within(link).getByText(
+      (_, element) => element?.tagName === "SPAN" && element.textContent === sentence,
+    ),
+  ).toBeInTheDocument();
 }
 
 function expectNoLinkBut(sentence: string) {
@@ -149,6 +153,19 @@ describe("GameReminderNotification", () => {
     expectLinkToTheGame("Soccer: Tomorrow 10:00 PM. 9 in. Still coming?");
   });
 
+  it("goes by the day at the place, not on the reader's device, to say tomorrow", () => {
+    vi.setSystemTime("2026-11-21T16:00:00Z");
+    renderItem(
+      reminder({
+        startDate: "2026-11-22T10:00:00Z",
+        localStart: "2026-11-22T19:00",
+        timeZone: "Asia/Tokyo",
+      }),
+    );
+
+    expectLinkToTheGame("Soccer: Nov 22 · 7:00 PM. 9 in. Still coming?");
+  });
+
   it("says the date when it is read on the day of the game", () => {
     vi.setSystemTime(THE_SAME_DAY);
     renderItem(reminder());
@@ -222,10 +239,10 @@ describe("YourAnswerChangedNotification", () => {
   });
 
   it.each([
-    ["can't", GameAnswer.IN, GameAnswer.OUT, "You're not in: Soccer"],
-    ["waits", GameAnswer.IN, GameAnswer.WAITING, "You're waiting: Soccer"],
-    ["has no place", GameAnswer.IN, null, "You're not in: Soccer"],
-    ["is in", GameAnswer.OUT, GameAnswer.IN, "You're in: Soccer"],
+    ["can't", GameAnswer.IN, GameAnswer.OUT, "You're not in: Soccer, Nov 22 · 10:00 PM"],
+    ["waits", GameAnswer.IN, GameAnswer.WAITING, "You're waiting: Soccer, Nov 22 · 10:00 PM"],
+    ["has no place", GameAnswer.IN, null, "You're not in: Soccer, Nov 22 · 10:00 PM"],
+    ["is in", GameAnswer.OUT, GameAnswer.IN, "You're in: Soccer, Nov 22 · 10:00 PM"],
   ])("says the answer of now when the person %s since", (_, answer, answerNow, sentence) => {
     renderItem(answerChanged({ answer, changedBy: ben, games: [gameWith(answerNow)] }));
 
@@ -352,6 +369,13 @@ describe("AthleteCannotComeNotification", () => {
 
     expectLinkToTheGame("Soccer, Nov 22 · 10:00 PM: Ben can't make it");
     expect(screen.queryByText(/9 of 10/)).not.toBeInTheDocument();
+  });
+
+  it("leaves the number out once the game has started", () => {
+    vi.setSystemTime(AFTER_THE_START);
+    renderItem(cannotCome());
+
+    expectLinkToTheGame("Soccer, Nov 22 · 10:00 PM: Ben can't make it");
   });
 
   it("says somebody when the player is not shown", () => {
