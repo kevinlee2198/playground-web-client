@@ -270,7 +270,7 @@ export function CreateGameForm({
             <GameAudience game={{ ...home, visibility }} />
           )
         }
-</form.Field>
+      </form.Field>
 
       <form.Field name="statEntryMode">
         {(field) => (
