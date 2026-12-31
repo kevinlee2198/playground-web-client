@@ -10,7 +10,8 @@ import { GameParticipants } from "@/features/game-page/game-participants";
 import { InvitationActionCard } from "@/features/game-page/invitation-action-card";
 import { ownAthlete } from "@/features/game/own-athlete";
 import { sideName } from "@/features/game/score/side-name";
-import { GameStatus, ParticipationType } from "@/graphql/enums.generated";
+import { SignInToSeeWho } from "@/features/game-page/sign-in-to-see-who";
+import { GameStatus, GameVisibility, ParticipationType } from "@/graphql/enums.generated";
 import { createStatsStore } from "@/features/stats/stats-grid/stats-store";
 import { StatEntryProvider, useNewStatEntry } from "@/features/stats/stats-grid/use-stat-entry";
 import { StatsStoreProvider } from "@/features/stats/stats-grid/use-stats-store";
@@ -113,6 +114,11 @@ export function GameDetailClient({
 
   const isComing = useIsComing(game);
 
+  const hasNames =
+    currentUserId !== null ||
+    game.visibility !== GameVisibility.LINK ||
+    game.recording !== null;
+
   const isAthlete =
     game.viewerAthlete !== null || ownAthlete(game.sides, currentUserId) !== undefined;
 
@@ -124,7 +130,7 @@ export function GameDetailClient({
     <StatsStoreProvider value={statsStore}>
       <NotLive state={liveState} isSignedIn={currentUserId !== null} />
 
-      <GameDetailHero game={game} />
+      <GameDetailHero game={game} hasNames={hasNames} />
 
       {game.viewerInvitation && game.gameStatus !== GameStatus.CANCELLED && (
         <InvitationActionCard
@@ -140,7 +146,11 @@ export function GameDetailClient({
       <GameDetailActions game={game} isSignedIn={currentUserId !== null} />
 
       <section className="mt-8">
-        <GameParticipants game={game} currentUserId={currentUserId} isComing={isComing} />
+        {hasNames ? (
+          <GameParticipants game={game} currentUserId={currentUserId} isComing={isComing} />
+        ) : (
+          <SignInToSeeWho />
+        )}
       </section>
 
       <section className="mt-8">
@@ -156,9 +166,11 @@ export function GameDetailClient({
         />
       </section>
 
-      <StatEntryProvider value={statEntry}>
-        <GameStats game={game} currentUserId={currentUserId} />
-      </StatEntryProvider>
+      {hasNames && (
+        <StatEntryProvider value={statEntry}>
+          <GameStats game={game} currentUserId={currentUserId} />
+        </StatEntryProvider>
+      )}
 
       <div ref={announcerRef} className="sr-only" aria-live="polite" aria-atomic={true} />
     </StatsStoreProvider>

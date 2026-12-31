@@ -48,7 +48,7 @@ import { GameDetailHero } from "@/features/game-page/game-detail-hero";
 import { GameStatus, SportType } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
-import { mockTeam } from "../../../tests/fixtures/mock-data/games";
+import { mockSingles, mockTeam } from "../../../tests/fixtures/mock-data/games";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 import { teamSides } from "../../helpers/team-sides";
 
@@ -131,6 +131,22 @@ describe("GameDetailHero", () => {
     );
 
     expect(container.querySelector("time")).toHaveTextContent(/^Monday, Mar 9, 2026, 7:05\sPM EDT$/);
+  });
+
+  it("draws no places without a name, and keeps the names of teams", () => {
+    const hero = (game: Partial<GameDetailFragment>) => (
+      <GameDetailHero
+        game={basketballGameDetail({ gameStatus: GameStatus.SCHEDULED, ...game })}
+        hasNames={false}
+      />
+    );
+    const { rerender } = render(
+      hero({ participationType: "INDIVIDUAL", sides: [mockSingles(null), mockSingles(null)] }),
+    );
+    expect(screen.queryByText(/Athlete/)).toBeNull();
+
+    rerender(hero({}));
+    expect(screen.getByText("Team Alpha vs Team Beta")).toBeInTheDocument();
   });
 
   it("renders matchup headline for SCHEDULED game", () => {
