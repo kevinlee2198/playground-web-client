@@ -1,19 +1,7 @@
-import type { Page } from "@playwright/test";
 import { appBar } from "../fixtures/app-bar";
+import { hydrationErrors } from "../fixtures/hydration-errors";
 import { waitUntilLive } from "../fixtures/live-control";
 import { test, expect } from "../fixtures/test-fixtures";
-
-function hydrationErrors(page: Page) {
-  const errors: string[] = [];
-  const keep = (text: string) => {
-    if (/hydrat/i.test(text)) errors.push(text);
-  };
-  page.on("console", (message) => {
-    if (message.type() === "error") keep(message.text());
-  });
-  page.on("pageerror", ({ message }) => keep(message));
-  return errors;
-}
 
 test.describe("An address the app does not know", () => {
   for (const { name, address } of [

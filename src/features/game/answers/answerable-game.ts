@@ -1,12 +1,6 @@
 import { GameStatus } from "@/graphql/enums.generated";
-import { useNow } from "next-intl";
+import { useNowByMinute } from "@/hooks/use-now-by-minute";
 import type { AnswerableGameFragment } from "./answerable-game.generated";
-
-const ONE_MINUTE_MS = 60_000;
-
-export function useNowByMinute(): Date {
-  return useNow({ updateInterval: ONE_MINUTE_MS });
-}
 
 export function useIsComing({
   gameStatus,

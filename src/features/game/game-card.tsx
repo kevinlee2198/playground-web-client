@@ -17,6 +17,7 @@ import {
   GameInvitationStatus,
   GameStatus,
 } from "@/graphql/enums.generated";
+import { useNowByMinute } from "@/hooks/use-now-by-minute";
 import { Link } from "@/i18n/navigation";
 import {
   getFormatFromMetadata,
@@ -29,7 +30,7 @@ import { gameDateTimeAttr, isDateOnly } from "@/lib/game-date";
 import { formatDistance } from "@/lib/location-detection";
 import { cn } from "@/lib/utils";
 import { Calendar, CircleCheck, MapPin } from "lucide-react";
-import { useFormatter, useNow, useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import type { GameCardFragment } from "./game-card.generated";
 
@@ -53,7 +54,7 @@ export function GameCard({
 }: GameCardProps) {
   const t = useTranslations();
   const format = useFormatter();
-  const now = useNow();
+  const now = useNowByMinute();
 
   const isLive = game.gameStatus === GameStatus.IN_PROGRESS;
   const isUpcoming = game.gameStatus === GameStatus.SCHEDULED;
