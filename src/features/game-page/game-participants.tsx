@@ -100,6 +100,7 @@ export function GameParticipants({
           sides={sides}
           gameId={game.id}
           currentUserId={currentUserId}
+          isComing={isComing}
           canJoin={game.canJoin}
           canLeave={game.canLeave}
           canManageParticipants={game.canAddParticipants}

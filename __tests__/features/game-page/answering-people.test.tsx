@@ -37,6 +37,7 @@ import {
   mockAthletes,
   mockGame,
   mockGuest,
+  mockSingles,
   mockTeam,
   mockUserRef,
   nothingAllowed,
@@ -300,6 +301,36 @@ describe("a league's team", () => {
     expect(screen.getByText("2 in")).toBeInTheDocument();
     expect(screen.queryByText("Not answered")).toBeNull();
     expect(screen.queryAllByRole("button")).toEqual([]);
+  });
+});
+
+describe("a singles game before the start", () => {
+  const buttons = () => screen.queryAllByRole("button").map(({ ariaLabel }) => ariaLabel);
+  const singles = { participationType: "INDIVIDUAL" as const, places: 2 };
+  const mine = mockSingles(me, { id: "7" });
+
+  it("asks an organizer before taking the other person off, and leaves their own place to the answer", async () => {
+    show({ ...singles, canAddParticipants: true, sides: [mine, mockSingles(bob, { id: "8" })] });
+    expect(buttons()).toEqual(["Take Bob off"]);
+
+    press("Take Bob off");
+    const question = screen.getByRole("alertdialog", { name: "Take off" });
+    expect(question).toHaveTextContent("Take Bob off this game?");
+    expect(removeAthletes).not.toHaveBeenCalled();
+    fireEvent.click(within(question).getByRole("button", { name: "Take off" }));
+    await waitFor(() =>
+      expect(removeAthletes).toHaveBeenCalledExactlyOnceWith("alice", {
+        gameId: "1",
+        athleteIds: ["athlete-2"],
+      }),
+    );
+  });
+
+  it("lets a player take off the guest they brought", () => {
+    const guest = mockSingles(mockGuest("Gus"), { id: "8" });
+    guest.athletes = guest.athletes.map((athlete) => ({ ...athlete, broughtByViewer: true }));
+    show({ ...singles, sides: [mine, guest] });
+    expect(buttons()).toEqual(["Take Gus off"]);
   });
 });
 
