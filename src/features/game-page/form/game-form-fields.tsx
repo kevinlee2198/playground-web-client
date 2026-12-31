@@ -6,6 +6,7 @@ import { type GameRules, getRules } from "@/features/game/game-rules";
 import type { Translator } from "@/i18n/translator";
 import type { AnyFieldApi } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { z } from "zod";
 
@@ -116,6 +117,14 @@ export function PlacesField({ field, readOnly }: GameFieldProps) {
       placeholder={t("noLimit")}
       readOnly={readOnly}
     />
+  );
+}
+
+export function Consequence({ children }: { children: ReactNode }) {
+  return (
+    <div role="status">
+      {children ? <TypographyMuted className="mt-2 text-pretty">{children}</TypographyMuted> : null}
+    </div>
   );
 }
 

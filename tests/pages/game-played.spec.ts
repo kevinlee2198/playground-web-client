@@ -2,6 +2,8 @@ import type { Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 import { ViewerIdDocument } from "@/components/auth/viewer-id.generated";
 import { LogGameDocument } from "@/features/game-page/game-lifecycle.generated";
+import { GroupsToAddToDocument } from "@/features/game-page/reads/groups-to-add-to.generated";
+import { GuestsDocument } from "@/features/game-page/reads/guests.generated";
 import { SearchUsersDocument } from "@/features/search/reads/search-users.generated";
 import type { LogGameInput } from "@/graphql/inputs.generated";
 import { answerGamePage } from "../fixtures/game-answers";
@@ -28,6 +30,27 @@ function answerSearch(next: NextFixture) {
   next.onFetch(
     answer(SearchUsersDocument, () => ({ data: { searchUsers: mockFoundUsers([priya]) } })),
   );
+  next.onFetch(
+    answer(GuestsDocument, ({ search: start }) => {
+      const edges = [{ node: { id: "7", displayName: "Jamila" } }].filter(({ node }) =>
+        node.displayName.startsWith(start ?? ""),
+      );
+      const pageInfo = { hasNextPage: false, endCursor: null };
+      return { data: { me: { guests: { edges, pageInfo } } } };
+    }),
+  );
+}
+
+function answerSave(next: NextFixture) {
+  const sent: LogGameInput[] = [];
+  next.onFetch(
+    answer(LogGameDocument, ({ input }) => {
+      sent.push(input);
+      const game = { id: "game-logged-1", shareToken: MADE_UP_TOKEN };
+      return { data: { logGame: { __typename: "LogGameResponse" as const, game } } };
+    }),
+  );
+  return sent;
 }
 
 async function choose(page: Page, placeholder: string, option: string) {
@@ -95,20 +118,38 @@ test("the planning form makes room at once, so that nothing is entered in it by 
   await expect(page.getByRole("group", { name: "Who played?" })).toBeVisible();
 });
 
+test("the form for a played game makes room at once on the way back to planning", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  const answered = Promise.withResolvers<void>();
+  answerViewer(next);
+  next.onFetch(
+    answer(GroupsToAddToDocument, async () => {
+      await answered.promise;
+      const pageInfo = { hasNextPage: false, endCursor: null };
+      return { data: { myGroups: { edges: [], pageInfo } } };
+    }),
+  );
+  await page.goto(ADDRESS);
+  const played = page.getByRole("group", { name: "Who played?" });
+  await expect(played).toBeVisible();
+  const plan = page.getByRole("link", { name: "Plan a game" });
+  await plan.click();
+
+  await expect(played).toHaveCount(0);
+  await expect(plan).toHaveAttribute("aria-current", "page");
+  answered.resolve();
+  await expect(page.getByRole("button", { name: /^Start Date/ })).toBeVisible();
+});
+
 test("a 5v5 game with an account and a typed name is saved, and opens with its link", async ({
   authenticatedPage: page,
   next,
 }) => {
-  const sent: LogGameInput[] = [];
   answerSearch(next);
   answerGamePage(next, mockLoggedGame());
-  next.onFetch(
-    answer(LogGameDocument, ({ input }) => {
-      sent.push(input);
-      const game = { id: "game-logged-1", shareToken: MADE_UP_TOKEN };
-      return { data: { logGame: { __typename: "LogGameResponse" as const, game } } };
-    }),
-  );
+  const sent = answerSave(next);
   await page.goto(ADDRESS);
   await choose(page, "Select a sport", "Basketball");
   await choose(page, "Select a format", "5v5");
@@ -140,6 +181,77 @@ test("a 5v5 game with an account and a typed name is saved, and opens with its l
       },
       { athletes: [{ newGuestName: "Jamie" }], score: { points: 18 } },
     ],
+  ]);
+});
+
+test("a planned start that has passed leads to the played form, with what was chosen", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  answerViewer(next);
+  answerGroupsToAddTo(next, []);
+  await page.goto("/en/game");
+  await choose(page, "Select a sport", "Basketball");
+  await choose(page, "Select a format", "5v5");
+  const start = page.getByRole("button", { name: /^Start Date/ });
+  await start.click();
+  await page.getByLabel("Start Time").fill("00:00");
+  await page.keyboard.press("Escape");
+  await expect(start).toBeFocused();
+  const day = (await page.locator("#localStart-value").innerText()).split(" at ")[0];
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Add it as a played game" })).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  await expect(page).toHaveURL(/\/en\/game\/played\?day=/);
+  await expect(page.getByRole("button", { name: /^When did you play\?/ })).toContainText(day);
+  await expect(page.getByPlaceholder("Select a sport")).toHaveValue("Basketball");
+  await expect(page.getByPlaceholder("Select a format")).toHaveValue("5v5");
+});
+
+test("the time and a name from an earlier game are entered with the keyboard, and the page shows the time at the place", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  answerSearch(next);
+  answerGamePage(
+    next,
+    mockLoggedGame({
+      startDay: null,
+      startDate: "2026-11-22T18:30:00Z",
+      localStart: "2026-11-22T19:30",
+      timeZone: "Europe/Berlin",
+    }),
+  );
+  const sent = answerSave(next);
+  await page.goto(`${ADDRESS}?sport=TENNIS&format=SINGLES&day=2026-11-22`);
+  await expect(page.getByRole("button", { name: /^When did you play\?/ })).toContainText("2026");
+
+  const time = page.getByLabel("Start Time");
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await time.focus();
+  await page.keyboard.type("0730");
+  await search(page, "Side 2").focus();
+  await page.keyboard.type("Jam");
+  const jamila = side(page, "Side 2").getByRole("button", { name: "Jamila", exact: true });
+  await expect(jamila).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(jamila).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Remove Jamila" })).toBeFocused();
+
+  await save.press("Enter");
+  await expect(page.getByText("Finish the time or remove it.")).toBeVisible();
+  await expect(time).toBeFocused();
+  await page.getByRole("button", { name: "Remove the time" }).press("Enter");
+  await expect(time).toBeFocused();
+  await page.keyboard.type("0730P");
+  await expect(time).toHaveValue("19:30");
+  await save.press("Enter");
+
+  await expect(page.getByText(/^Played Sunday, Nov 22, 2026.* 7:30 PM/)).toBeVisible();
+  expect(sent.map(({ start, sides }) => [start.at, sides[1].athletes])).toEqual([
+    ["2026-11-22T19:30", [{ guestId: "7" }]],
   ]);
 });
 

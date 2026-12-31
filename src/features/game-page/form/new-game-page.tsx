@@ -1,8 +1,11 @@
+"use client";
+
 import { TypographyH1 } from "@/components/ui/typography";
 import { BackButton } from "@/features/game-page/back-button";
 import { Link } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
+import { useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 
 const WAYS = [
@@ -17,6 +20,8 @@ interface NewGamePageProps {
 
 export function NewGamePage({ way, children }: NewGamePageProps) {
   const t = useTranslations("game");
+  const venue = useSearchParams().get("venue");
+  const kept = venue ? `?${new URLSearchParams({ venue })}` : "";
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">
@@ -31,7 +36,7 @@ export function NewGamePage({ way, children }: NewGamePageProps) {
         {WAYS.map(({ name, href }) => (
           <Link
             key={name}
-            href={href}
+            href={`${href}${kept}`}
             replace
             aria-current={name === way ? "page" : undefined}
             className={cn(

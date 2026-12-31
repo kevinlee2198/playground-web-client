@@ -38,7 +38,7 @@ vi.mock("@/features/game-page/form/create-game-form", () => ({ CreateGameForm: (
 
 import ChatPage from "@/app/[locale]/chat/page";
 import GameDetailPage from "@/app/[locale]/game/[id]/page";
-import CreateGamePage from "@/app/[locale]/game/page";
+import CreateGamePage from "@/app/[locale]/game/(plan)/page";
 import GamesPage from "@/app/[locale]/games/page";
 import LeaguePage from "@/app/[locale]/league/[id]/(public)/page";
 import TeamPage from "@/app/[locale]/league/[id]/(public)/team/[teamId]/page";

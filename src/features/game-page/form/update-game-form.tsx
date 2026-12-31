@@ -7,7 +7,6 @@ import {
   FormSwitchField,
   FormTextareaField,
 } from "@/components/ui/form-field";
-import { TypographyMuted } from "@/components/ui/typography";
 import type { useChange } from "@/hooks/use-change";
 import { GameAudience } from "@/features/game/game-audience";
 import type { GameHomeFragment } from "@/features/game/game-audience.generated";
@@ -25,10 +24,11 @@ import { NOTE_MAX_LENGTH } from "@/lib/constants";
 import { type PickedPlace, placeInputOf } from "@/lib/place";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { z } from "zod";
 import { audienceChoices, homeIn } from "./audience-choices";
 import {
+  Consequence,
   InputRefused,
   PlacesField,
   showFirstComplaint,
@@ -155,14 +155,6 @@ function metadataInput(
     default:
       sportType satisfies never;
   }
-}
-
-function Consequence({ children }: { children: ReactNode }) {
-  return (
-    <div role="status">
-      {children ? <TypographyMuted className="mt-2 text-pretty">{children}</TypographyMuted> : null}
-    </div>
-  );
 }
 
 export function UpdateGameForm({

@@ -32,7 +32,7 @@ vi.mock("@/features/game-page/form/create-game-form", () => ({
   },
 }));
 
-import CreateGamePage from "@/app/[locale]/game/page";
+import CreateGamePage from "@/app/[locale]/game/(plan)/page";
 import { ChosenVenueDocument } from "@/features/game-page/form/chosen-venue.generated";
 import { sundayTennis, tuesdayHoops } from "../../../tests/fixtures/mock-data/groups";
 import { mockVenue } from "../../../tests/fixtures/mock-data/venue";

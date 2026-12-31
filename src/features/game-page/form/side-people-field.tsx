@@ -71,7 +71,7 @@ export function SidePeopleField({
 
   return (
     <Field data-invalid={isInvalid}>
-      <div role="status" className="sr-only">
+      <div role="status" className="sr-only w-px!">
         {justAdded ? t("game.played.personAdded", { name: justAdded }) : null}
       </div>
       {people.length > 0 ? (
