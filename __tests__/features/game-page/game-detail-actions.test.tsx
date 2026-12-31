@@ -151,6 +151,11 @@ describe("GameDetailActions", () => {
     ]);
   });
 
+  it("shows somebody signed in Share beside the menu", () => {
+    render(<GameDetailActions isSignedIn game={makeGame()} />);
+    expect(screen.getByRole("button", { name: "common.actions.share" })).toBeInTheDocument();
+  });
+
   it("shows a visitor nothing of a game that the link opens for nobody new", () => {
     const game = makeGame({ visibility: GameVisibility.PRIVATE });
     const { container } = render(<GameDetailActions isSignedIn={false} game={game} />);
