@@ -69,12 +69,12 @@ Two tabs:
 **My Games** (default):
 - All games the user is involved in
 - Filter sidebar: sport type, game status (Scheduled / In Progress / Complete), date range
-- Sub-filters in sort bar: Playing, Invited, Managing, All
+- Sub-filters in sort bar: Playing, Not answered, Managing, All
 - Sort by start date, participant count, etc.
 
 **Discover**:
 - Same discover feed as the public home page, but with authenticated context
-- Game cards show the user's role, invitation status, and which friends are playing
+- Game cards show the user's role, whether they were invited and have not answered, and which friends are playing
 - Location-based discovery with distance presets
 
 ### Create Game (`/game`)
@@ -89,7 +89,7 @@ Form to create a new game:
 
 Authenticated users see additional context compared to visitors:
 - Their role in the game (organizer, player, spectator)
-- Pending invitations they can accept/decline
+- Who invited them, and the game's own answer buttons: an invitation is answered like the game itself
 - Which of their followed users are playing
 - Full participant list (up to 50)
 - Media gallery (photos/videos) with upload capability
