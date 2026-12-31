@@ -4,11 +4,11 @@ import { isComing } from "@/features/game/answers/answerable-game";
 import { approveFollowRequest, declineFollowRequest } from "@/features/people/actions";
 import { Button } from "@/components/ui/button";
 import { TypographyMuted, TypographyP, TypographySmall } from "@/components/ui/typography";
-import { GameAnswer } from "@/graphql/enums.generated";
+import { GameAnswer, type SportType } from "@/graphql/enums.generated";
 import { useChange } from "@/hooks/use-change";
 import { Link } from "@/i18n/navigation";
 import type { Translator } from "@/i18n/translator";
-import { formatGameDate, isTomorrow, type GameDateFormatter } from "@/lib/game-date";
+import { formatGameDate, isTomorrow, type GameDateFormatter, type GamePlan } from "@/lib/game-date";
 import { cn } from "@/lib/utils";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { useState } from "react";
@@ -68,6 +68,14 @@ function getNotificationContent(
   format: GameDateFormatter,
   now: Date,
 ): NotificationContent {
+  function gameAndDate(game: (GamePlan & { sportType: SportType }) | null) {
+    return {
+      hasGame: game ? "yes" : "no",
+      sportType: game ? tSports(game.sportType) : "",
+      date: game ? formatGameDate(format, game, "short") : "",
+    };
+  }
+
   switch (notification.__typename) {
     case "NewFollowerNotification":
       return {
@@ -96,9 +104,7 @@ function getNotificationContent(
         title: tNotif("title.GameRescheduledNotification"),
         body: tNotif.rich("body.GameRescheduledNotification", {
           changed: previousStartDate ? "start" : "place",
-          hasGame: game ? "yes" : "no",
-          sportType: game ? tSports(game.sportType) : "",
-          date: game ? formatGameDate(format, game, "short") : "",
+          ...gameAndDate(game),
           asks: game && isComing(game, now) && !game.viewerAthlete?.answer ? "yes" : "no",
           link: renderLink,
         }),
@@ -123,9 +129,7 @@ function getNotificationContent(
       return {
         title: tNotif("title.GameCancelledNotification"),
         body: tNotif.rich("body.GameCancelledNotification", {
-          hasGame: game ? "yes" : "no",
-          sportType: game ? tSports(game.sportType) : "",
-          date: game ? formatGameDate(format, game, "short") : "",
+          ...gameAndDate(game),
           link: renderLink,
         }),
         href: game ? `/game/${game.id}` : null,
@@ -136,9 +140,7 @@ function getNotificationContent(
       return {
         title: tNotif("title.GameResumedNotification"),
         body: tNotif.rich("body.GameResumedNotification", {
-          hasGame: game ? "yes" : "no",
-          sportType: game ? tSports(game.sportType) : "",
-          date: game ? formatGameDate(format, game, "short") : "",
+          ...gameAndDate(game),
           asks: game && isComing(game, now) ? "yes" : "no",
           link: renderLink,
         }),
@@ -150,9 +152,7 @@ function getNotificationContent(
       return {
         title: tNotif("title.GameQuestionNotification"),
         body: tNotif.rich("body.GameQuestionNotification", {
-          hasGame: game ? "yes" : "no",
-          sportType: game ? tSports(game.sportType) : "",
-          date: game ? formatGameDate(format, game, "short") : "",
+          ...gameAndDate(game),
           asks: game && isComing(game, now) && !game.viewerAthlete?.answer ? "yes" : "no",
           link: renderLink,
         }),
@@ -164,9 +164,7 @@ function getNotificationContent(
       return {
         title: tNotif("title.GameReminderNotification"),
         body: tNotif.rich("body.GameReminderNotification", {
-          hasGame: game ? "yes" : "no",
-          sportType: game ? tSports(game.sportType) : "",
-          date: game ? formatGameDate(format, game, "short") : "",
+          ...gameAndDate(game),
           time: game ? formatGameDate(format, game, "clock") : "",
           isTomorrow: game && isTomorrow(game, now) ? "yes" : "no",
           peopleIn: game ? tCount("in", { count: game.answers.count.in }) : "",
@@ -179,13 +177,14 @@ function getNotificationContent(
     case "YourAnswerChangedNotification": {
       const { games, answer, changedBy } = notification;
       const wasPutIn = answer === GameAnswer.IN;
+      const act = wasPutIn ? "putIn" : "takenOff";
       const isStillSo = games.every((game) => isIn(game.viewerAthlete) === wasPutIn);
       const onlyGame = games.length === 1 ? games[0] : null;
       return {
         title: tNotif("title.YourAnswerChangedNotification"),
         body: tNotif.rich("body.YourAnswerChangedNotification", {
           count: games.length,
-          act: changedBy && isStillSo ? (wasPutIn ? "putIn" : "takenOff") : "unnamed",
+          act: changedBy && isStillSo ? act : "unnamed",
           displayName: changedBy?.displayName ?? "",
           answer: onlyGame ? answerNow(onlyGame, tNotif) : "",
           sportType: onlyGame ? tSports(onlyGame.sportType) : "",
@@ -200,9 +199,7 @@ function getNotificationContent(
       return {
         title: tNotif("title.PlaceFreeNotification"),
         body: tNotif.rich("body.PlaceFreeNotification", {
-          hasGame: game ? "yes" : "no",
-          sportType: game ? tSports(game.sportType) : "",
-          date: game ? formatGameDate(format, game, "short") : "",
+          ...gameAndDate(game),
           link: renderLink,
         }),
         href: game ? `/game/${game.id}` : null,
@@ -215,9 +212,7 @@ function getNotificationContent(
         body: tNotif.rich("body.AthleteCannotComeNotification", {
           hasUser: user ? "yes" : "no",
           displayName: user?.displayName ?? "",
-          hasGame: game ? "yes" : "no",
-          sportType: game ? tSports(game.sportType) : "",
-          date: game ? formatGameDate(format, game, "short") : "",
+          ...gameAndDate(game),
           isAhead: game && isComing(game, now) ? "yes" : "no",
           peopleIn: game ? peopleInOf(game, tCount) : "",
           link: renderLink,
@@ -391,7 +386,8 @@ export function NotificationItem({ notification, isNew, readAgain }: Notificatio
       {notification.__typename === "GamesChangedNotification" ? (
         <ChangedGames games={notification.games} />
       ) : null}
-      {notification.__typename === "YourAnswerChangedNotification" && !content.href ? (
+      {notification.__typename === "YourAnswerChangedNotification" &&
+      notification.games.length > 1 ? (
         <ChangedGames games={notification.games} noteFor={(game) => answerNow(game, tNotif)} />
       ) : null}
       <TypographyMuted as="span" className="mt-1 block text-xs">
