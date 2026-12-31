@@ -58,8 +58,8 @@ export function SidePeopleField({
       onChange([...people, person]);
       onTextChange("");
     });
-    const next = boxRef.current ?? listRef.current?.querySelector("button");
-    next?.focus();
+    const added = listRef.current?.querySelector<HTMLElement>("li:last-child button");
+    (boxRef.current ?? added)?.focus();
   }
 
   return (

@@ -162,6 +162,7 @@ describe("the game that is sent", () => {
     await open("Pickleball", "Doubles");
     await addPriya("Team 1");
     expect(side("Team 1").queryByLabelText("Add Players")).not.toBeInTheDocument();
+    expect(side("Team 1").getByRole("button", { name: "Remove Priya Shah" })).toHaveFocus();
     await addTyped("Team 2", "Kim");
 
     const { sides } = await savedInput();
