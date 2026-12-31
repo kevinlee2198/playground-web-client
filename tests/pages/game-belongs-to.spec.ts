@@ -1,7 +1,11 @@
 import type { Page } from "@playwright/test";
+import { UpdateGameDocument } from "@/features/game-page/game-lifecycle.generated";
+import type { UpdateGameInput } from "@/graphql/inputs.generated";
 import { answerGamePage } from "../fixtures/game-answers";
 import { answerGames } from "../fixtures/game-list-answers";
+import { answer } from "../fixtures/graphql-mock";
 import { answerLeague, answerSeason } from "../fixtures/league-answers";
+import { waitUntilLive } from "../fixtures/live-control";
 import { mockGameCard } from "../fixtures/mock-data/game-cards";
 import { belongsToSeason } from "../fixtures/mock-data/games";
 import { expect, test } from "../fixtures/test-fixtures";
@@ -46,6 +50,35 @@ test("a card and the game's page say the same about a league's game, and lead to
   await expect(page).toHaveURL(/\/en\/league\/7\?season=71$/);
   await expect(page.getByRole("heading", { name: "City League" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Reds/ }).first()).toBeVisible();
+});
+
+test("who may edit a league's game but not set who can see it saves another change, and sends neither that nor who enters stats", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  const sent: UpdateGameInput[] = [];
+  answerGamePage(next, { ...leagueGame, canSetVisibility: false });
+  next.onFetch(
+    answer(UpdateGameDocument, ({ input }) => {
+      sent.push(input);
+      return { data: { updateGame: { __typename: "UpdateGameResponse" as const } } };
+    }),
+  );
+  await page.goto("/en/game/game-1");
+  const menuButton = page.getByRole("button", { name: "More options" });
+  await waitUntilLive(menuButton);
+  await menuButton.click();
+  await page.getByRole("menuitem", { name: "Edit Game" }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit Game" });
+
+  await expect(dialog.getByText("Who can see this: Only City League")).toBeVisible();
+  await expect(dialog.getByRole("radio")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Game Rules" }).click();
+  await dialog.getByLabel(/periods/i).fill("2");
+  await dialog.getByRole("button", { name: "Save" }).click();
+
+  await expect(dialog).toBeHidden();
+  expect(sent).toEqual([{ id: "game-1", metadata: { basketball: { periods: 2 } } }]);
 });
 
 test("a card shows the focus of its own link, and not of the season's link on it", async ({

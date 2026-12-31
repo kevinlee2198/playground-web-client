@@ -36,7 +36,7 @@ interface UpdateGameFormProps {
   gameId: string;
   isRecorded: boolean;
   home: GameHomeFragment;
-  isAudienceFixed: boolean;
+  canSetVisibility: boolean;
   canLimitPlaces: boolean;
   isStartFixed: boolean;
   currentLocalStart: string;
@@ -142,7 +142,7 @@ export function UpdateGameForm({
   gameId,
   isRecorded,
   home,
-  isAudienceFixed,
+  canSetVisibility,
   canLimitPlaces,
   isStartFixed,
   currentLocalStart,
@@ -185,7 +185,8 @@ export function UpdateGameForm({
     onSubmit: ({ value }) => {
       setIsInputRefused(false);
 
-      const input = changedInput(gameId, sportType, opened, value);
+      const visibility = canSetVisibility ? value.visibility : opened.visibility;
+      const input = changedInput(gameId, sportType, opened, { ...value, visibility });
       if (!input) {
         onSuccess?.();
         return;
@@ -244,9 +245,7 @@ export function UpdateGameForm({
         )}
       </form.Subscribe>
 
-      {isAudienceFixed ? (
-        <GameAudience game={{ ...home, visibility: currentVisibility }} />
-      ) : (
+      {canSetVisibility ? (
         <form.Field name="visibility">
           {(field) => (
             <VisibilityRadioGroup
@@ -258,17 +257,21 @@ export function UpdateGameForm({
             />
           )}
         </form.Field>
+      ) : (
+        <GameAudience game={{ ...home, visibility: currentVisibility }} />
       )}
 
-      <form.Field name="statEntryMode">
-        {(field) => (
-          <StatEntryModeRadioGroup
-            value={field.state.value}
-            onChange={field.handleChange}
-            disabled={isPending}
-          />
-        )}
-      </form.Field>
+      {!isRecorded && home.belongsTo !== GameBelongsTo.SEASON && (
+        <form.Field name="statEntryMode">
+          {(field) => (
+            <StatEntryModeRadioGroup
+              value={field.state.value}
+              onChange={field.handleChange}
+              disabled={isPending}
+            />
+          )}
+        </form.Field>
+      )}
 
       {rules.length > 0 && (
         <GameRulesSection open={areRulesOpen} onOpenChange={setAreRulesOpen}>

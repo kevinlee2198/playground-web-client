@@ -23,6 +23,7 @@ export function participationTypeOf(metadata: MockGame["metadata"]): MockGame["p
 
 export const nothingAllowed = {
   canUpdate: false,
+  canSetVisibility: false,
   canDelete: false,
   canStart: false,
   canEnd: false,
@@ -63,6 +64,7 @@ function ownerCan({
   return {
     ...nothingAllowed,
     canUpdate: !isOff,
+    canSetVisibility: !isOff,
     canDelete: true,
     canStart: isScheduled,
     canEnd: isInProgress,
@@ -123,7 +125,7 @@ export const belongsToGroup = {
 export const belongsToSeason = {
   belongsTo: "SEASON",
   group: null,
-  league: { id: "7", name: "City League", visibility: "PUBLIC" },
+  league: { id: "7", name: "City League" },
   season: { id: "71", name: "Fall 2026" },
 } satisfies Partial<GameDetailFragment>;
 

@@ -1,4 +1,4 @@
-# From the backend at 6fcfd1c2a480159d540b3aabf53e9232ec7365f3
+# From the backend at da93bca35d2745617647a95878fc8ffeffb8be62
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -1136,8 +1136,8 @@ enum GameVisibility {
 }
 
 """
-Which participants can enter a Game's statistics, next to the people who run it: its owner, its editors and the admins
-of its League or Group, who can enter anyone's in every mode.
+Which participants can enter a Game's statistics, next to the people who run it (see GameAction), who can enter anyone's
+in every mode.
 
 Entry is open while the Game is IN_PROGRESS or COMPLETE, and while it is SCHEDULED once a result was reported, confirmed
 or not. While it is FINALIZED, only the people who run it can enter statistics. Nobody can while it is SCHEDULED without
@@ -1554,7 +1554,7 @@ type Game implements Node {
   """Set exactly when the game is in a Season."""
   kind: GameKind
   """
-  Who can enter statistics for this game.
+  Who can enter statistics for this game. In a League this is League.statEntryMode, the same for all of its games.
   """
   statEntryMode: StatEntryMode!
   """How this game began."""
@@ -1615,8 +1615,8 @@ type Game implements Node {
     before: String
   ): GameMemberConnection!
   """
-  Invitations to this game. Only visible to organizers (owner/editor).
-  Returns empty connection for non-managers.
+  Invitations to this game, for the people who run it (see GameAction), also when INVITE is false because the game is
+  over. An empty connection for everybody else.
   """
   invitations(
     status: GameInvitationStatus
@@ -1646,14 +1646,31 @@ extend type Game {
   can(action: GameAction!): Boolean!
 }
 
-"""What a person may do about a Game."""
+"""
+What a person may do about a Game. The people who run it are, for a League's game, the League's admins; for a Group's
+game, the Group's admins and, while they are members of the Group, the game's owner and editors; for any other game, its
+owner and editors.
+"""
 enum GameAction {
   UPDATE
+  """
+  Choose who can view the game, with updateGame. In a Group only for the Group's admins, in a League only for the League's
+  admins, and for nobody while the League is UNLISTED.
+  """
+  SET_VISIBILITY
+  """
+  For the owner, and for the admins of the game's League or Group. In a League only for its admins, and for nobody once
+  the result is final or the game was forfeited.
+  """
   DELETE
   START
   END
   FINALIZE_RESULTS
   UNFINALIZE_RESULTS
+  """
+  Name editors and pass the ownership on. For the owner, and for a Group's admins while the game has no owner. For nobody
+  in a League's game.
+  """
   MANAGE_EDITORS
   INVITE
   """Add, move and remove other people, and remove teams. Stays true when the game is full."""
@@ -2087,9 +2104,16 @@ input UpdateGameInput {
   Omit to leave unchanged. Null is refused.
   """
   metadata: GameMetadataInput
-  """Omit to leave unchanged. Null is refused. A LOGGED game and a game of a League or a Group accept only PUBLIC or PRIVATE; PROTECTED returns an InputError. Changing a LOGGED game from PUBLIC to PRIVATE replaces its link (Game.shareToken), so links shared before stop working."""
+  """
+  Omit to leave unchanged. Null is refused. Sending it, also unchanged, needs can(action: SET_VISIBILITY).
+  A LOGGED game and a game of a League or a Group accept only PUBLIC or PRIVATE; PROTECTED returns an InputError.
+  Changing a LOGGED game from PUBLIC to PRIVATE replaces its link (Game.shareToken), so links shared before stop working.
+  """
   visibility: GameVisibility
-  """Omit to leave unchanged. Null is refused. Fixed at SELF_REPORT on a game whose result was entered after it was played."""
+  """
+  Omit to leave unchanged. Null is refused. Fixed at SELF_REPORT on a game whose result was entered after it was played.
+  An InputError for a League's game: the League chooses for all of its games, with updateLeague.
+  """
   statEntryMode: StatEntryMode
   """
   How many people can be in. Omit to leave unchanged. Null removes the limit. A number is refused in a League's game.
@@ -2193,9 +2217,9 @@ type EndGameResponse {
 }
 
 """
-Finalize game results. Participants can then no longer change statistics or rosters. The Game's owner, its
-editors and the admins of its League or Group can still change what they could while it was COMPLETE, and can undo this
-with unfinalizeGameResults.
+Finalize game results. Participants can then no longer change statistics or rosters. The people who
+run the Game (see GameAction) can still change what they could while it was COMPLETE, and can undo this with
+unfinalizeGameResults.
 """
 input FinalizeGameResultsInput {
   id: ID!
@@ -3133,6 +3157,11 @@ input GamesOfInput {
   startBefore: DateTime
   """Only games in which this LeagueTeam plays. No games when it is not a team of the Season."""
   leagueTeamId: ID
+  """
+  Only games in which a team of this Division plays; a game between two Divisions is a game of both. No games when it is
+  not a Division of the Season.
+  """
+  divisionId: ID
 }
 
 """
@@ -3152,6 +3181,91 @@ enum GameSort {
   SCHEDULED_AT_ASC
   SCHEDULED_AT_DESC
   CREATED_AT_DESC
+}
+
+"""
+A part of a Season with teams of its own: by level, by day, co-ed. The name says it. A Season has none until an
+admin of its League makes one, and at most 20.
+"""
+type Division implements Node {
+  id: ID!
+  name: String!
+  """Whether the viewer may do this right now."""
+  can(action: DivisionAction!): Boolean!
+}
+
+"""What a person may do about a Division."""
+enum DivisionAction {
+  """
+  Delete this Division, for the admins of its League and of that League's Organization. False while a team that is not
+  archived stands in it, and once the League is archived.
+  """
+  DELETE
+}
+
+extend type Season {
+  """In the order they were made. Empty when the Season is not split."""
+  divisions: [Division!]!
+}
+
+extend type LeagueTeam {
+  """The Division this team stands in. Null when it stands in none."""
+  division: Division
+}
+
+input CreateDivisionInput {
+  """
+  Made by the app when the form opens. Sending it again for the same Season returns the Division that was created the
+  first time.
+  """
+  requestId: ID!
+  seasonId: ID!
+  """1 to 60 characters. Spaces around it are left out."""
+  name: String!
+}
+
+input RenameDivisionInput {
+  divisionId: ID!
+  """1 to 60 characters. Spaces around it are left out."""
+  name: String!
+}
+
+type CreateDivisionResponse {
+  division: Division!
+}
+
+type RenameDivisionResponse {
+  division: Division!
+}
+
+type DeleteDivisionResponse implements DeleteResponse {
+  id: ID!
+}
+
+union CreateDivisionResult = CreateDivisionResponse | InputError | RefusedError
+
+union RenameDivisionResult = RenameDivisionResponse | InputError | RefusedError
+
+union DeleteDivisionResult = DeleteDivisionResponse | RefusedError
+
+extend type Mutation {
+  """
+  Adds a Division to a Season. League admins only.
+  Refused once the League is archived. An empty or too long name, a name that another Division of the Season has, in
+  whatever case, and a 21st Division must be fixed.
+  """
+  createDivision(input: CreateDivisionInput!): CreateDivisionResult!
+  """
+  Changes a Division's name. League admins only.
+  Refused once the League is archived. An empty or too long name, and a name that another Division of the Season has, in
+  whatever case, must be fixed.
+  """
+  renameDivision(input: RenameDivisionInput!): RenameDivisionResult!
+  """
+  Deletes a Division for good. League admins only. Archived teams that stood in it stand in none afterwards.
+  Refused while a team that is not archived stands in it, and once the League is archived.
+  """
+  deleteDivision(divisionId: ID!): DeleteDivisionResult!
 }
 
 """
@@ -3180,6 +3294,14 @@ extend type Game {
   Null when Game.league is null for this viewer, when anonymous, or when the viewer holds no league role.
   """
   viewerLeagueRole: LeagueGameRole
+}
+
+extend type GameSide {
+  """
+  The team of the League that plays on this side. Null in a game outside a League, on a side without such a team, and
+  when Game.league is null for this viewer.
+  """
+  leagueTeam: LeagueTeam
 }
 
 extend type League {
@@ -3785,6 +3907,10 @@ type League implements Community & Node {
   sportSubtype: String
   description: String
   visibility: LeagueVisibility!
+  """
+  Which players can enter statistics in every game of the League, next to its admins. SELF_REPORT in a new League.
+  """
+  statEntryMode: StatEntryMode!
   status: LeagueStatus!
   """When it was archived. Null while it is active."""
   archivedAt: DateTime
@@ -3930,6 +4056,8 @@ input UpdateLeagueInput {
   """
   visibility: LeagueVisibility
   timezone: String
+  """Counts at once in every game of the League, also in those that were played already."""
+  statEntryMode: StatEntryMode
 }
 
 type CreateLeagueResponse {
@@ -4043,8 +4171,7 @@ extend type Mutation {
   Afterwards changes to its games are refused:
   editing, deleting, starting, ending, cancelling, finalizing and reopening
   them, score and stat edits, roster changes and new game invitations. Adding
-  and removing game media, answering a game invitation and managing a game's
-  editors stay open.
+  and removing game media and answering a game invitation stay open.
   reportGameIssue, changeMemberRole, removeMember and leaveCommunity stay open;
   leaving or being removed still takes that person off their teams and clears
   their captaincies.
@@ -5614,7 +5741,7 @@ type Query {
   ): SoccerStatsConnection!
   """
   Resolve a URL to detect its media type and fetch oEmbed/OpenGraph metadata. Phase 1 of the Add Link flow.
-  Refused when the caller has no role on the game (participant, editor, or owner) or the game has not started or is
+  Refused when the caller neither plays in the game nor runs it (see GameAction), or the game has not started or is
   cancelled. A URL that cannot be opened, whatever the reason, is something to fix in the input.
   """
   resolveUrl(input: ResolveUrlInput!): ResolveUrlResult!
@@ -5658,13 +5785,12 @@ type Mutation {
   saveGameScore(input: SaveGameScoreInput!): SaveGameScoreResult!
   """
   Delete a game.
-  Refused when the game is gone, the caller may not delete it, or its League or Group is archived and the game is not
-  cancelled.
+  Refused when the game is gone, the caller may not delete it, it is a League's game that was finalized or forfeited, or
+  its League or Group is archived and the game is not cancelled.
   """
   deleteGame(input: DeleteGameInput!): DeleteGameResult!
   """
-  Add a team to a team game. Only the Game's owner, an editor, or an admin of its League or Group may
-  (GameAction.ADD_TEAM).
+  Add a team to a team game. Only the people who run the Game may (GameAction.ADD_TEAM).
   Each account added by someone else to a game whose result was entered after it was played is told with an
   AddedToGameNotification the first time it is added to that game.
   Refused when the Game is gone, cancelled, forfeited, a singles game or has no room for another team, the caller may
@@ -5695,7 +5821,7 @@ type Mutation {
   a side of their own, unless Game.places is another number than 2.
   Before the start nobody adds themselves to a game that is not a League's: they say IN with answerGame. A caller who is
   in and may add others can still put themselves on a team.
-  The Game's owner, its editors and the admins of its League or Group may add anybody else (GameAction.ADD_PARTICIPANTS),
+  The people who run the Game (see GameAction) may add anybody else (GameAction.ADD_PARTICIPANTS),
   and from the start on themselves too. Everybody else may add themselves from the start on, where the Game lets them join
   (GameAction.JOIN, or GameSideAction.JOIN on a team); bring a guest to a game they play in (GameAction.BRING_GUEST); and,
   as the captain of a League's team, put in somebody of that team who has not answered (GameSideAction.ADD_PARTICIPANTS).
@@ -5719,7 +5845,7 @@ type Mutation {
   """
   Put an athlete of a team game, who is on another team of that game or on none yet, on a team. They keep their place,
   so GameAthlete.id and their stats stay, and nobody counts as having left or been added.
-  A caller who is not the Game's owner, an editor, or an admin of its League or Group may move only themselves, where the
+  A caller who is not one of the people who run the Game (see GameAction) may move only themselves, where the
   team lets them join (GameSideAction.JOIN; for everybody else, guests included, GameAction.ADD_PARTICIPANTS). Before the
   start they change teams with answerGame instead.
   Only a caller who may move just themselves needs room on the team: with the other right a full team takes one more, so
@@ -5736,7 +5862,7 @@ type Mutation {
   the answer OUT: whoever takes themselves off, a member of the Game's Group, and everybody with an account in a
   League's game. Only that person can say IN again. Everybody else has no place any more, also one who had said OUT, and
   can be added again.
-  The Game's owner, its editors and the admins of its League or Group may take off anybody (GameAction.ADD_PARTICIPANTS).
+  The people who run the Game (see GameAction) may take off anybody (GameAction.ADD_PARTICIPANTS).
   Everybody else may take off themselves (GameAction.LEAVE; before the start this is the same as OUT with answerGame), the
   guests they brought (GameAthlete.broughtByViewer) and, as the captain of a League's team, the people of that team until
   the game starts (GameSideAction.ADD_PARTICIPANTS).
@@ -5755,7 +5881,7 @@ type Mutation {
   on.
   Before the start of a game that is not a League's, the athletes of a team stay in and are on no team, and the athlete
   of a singles side is taken off the game as with removeAthletes.
-  Only the Game's owner, an editor, or an admin of its League or Group may (GameAction.ADD_PARTICIPANTS).
+  Only the people who run the Game may (GameAction.ADD_PARTICIPANTS).
   Refused when the side is gone, the caller may not remove it, the Game is forfeited, or its League or Group is archived.
   """
   removeSide(input: RemoveSideInput!): RemoveSideResult!
@@ -5777,8 +5903,8 @@ type Mutation {
   endGame(input: EndGameInput!): EndGameResult!
   """
   Finalize the game. Transitions status from COMPLETE to FINALIZED.
-  Participants can then no longer change statistics or rosters. The Game's owner, its editors and the admins of
-  its League or Group can still change what they could while it was COMPLETE.
+  Participants can then no longer change statistics or rosters. The people who run the Game (see GameAction) can still
+  change what they could while it was COMPLETE.
   Refused when the game is not COMPLETE, its result was entered after it was played, the caller may not finalize it, or
   its League or Group is archived.
   """
@@ -5790,24 +5916,24 @@ type Mutation {
   """
   unfinalizeGameResults(input: UnfinalizeGameResultsInput!): UnfinalizeGameResultsResult!
   """
-  Cancel a SCHEDULED game. Owner, editor, group admin (group games) or league admin (league games).
+  Cancel a SCHEDULED game. Only for the people who run it (see GameAction).
   Each account that plays in it, except the one that cancelled it, is told with a GameCancelledNotification.
-  Refused when the game is not SCHEDULED, the caller is none of these, or its League or Group is archived.
+  Refused when the game is not SCHEDULED, the caller does not run it, or its League or Group is archived.
   """
   cancelGame(input: CancelGameInput!): CancelGameResult!
   """
   Add a user as an editor to a game. Someone who is one already stays one.
-  Refused when the caller is not the game's owner, or the user does not exist or cannot be added by them.
+  Refused when the caller may not (GameAction.MANAGE_EDITORS), or the user does not exist or cannot be added by them.
   """
   addGameEditor(input: AddGameEditorInput!): AddGameEditorResult!
   """
   Remove an editor from a game.
-  Refused when the caller is not the game's owner, or the user is the owner or has no role in the game.
+  Refused when the caller may not (GameAction.MANAGE_EDITORS), or the user is the owner or has no role in the game.
   """
   removeGameEditor(input: RemoveGameEditorInput!): RemoveGameEditorResult!
   """
   Transfer game ownership to another user. The current owner becomes an editor.
-  Refused when the caller is not the game's owner, or the user does not exist or cannot be added by them.
+  Refused when the caller may not (GameAction.MANAGE_EDITORS), or the user does not exist or cannot be added by them.
   """
   transferGameOwnership(input: TransferGameOwnershipInput!): TransferGameOwnershipResult!
   """
