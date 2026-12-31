@@ -17,7 +17,8 @@
       "moreOptions": "More options",
       "transferOwnership": "Transfer Ownership",
       "returnHome": "Return Home",
-      "send": "Send"
+      "send": "Send",
+      "share": "Share"
     },
     "pending": {
       "loading": "Loading…",
@@ -43,12 +44,14 @@
     },
     "success": {
       "contentUpdated": "Content updated",
+      "linkCopied": "Link copied",
       "ownershipTransferred": "Ownership transferred successfully"
     },
     "errors": {
       "loadError": "Something went wrong",
       "pageNotLoaded": "This page couldn't load.",
       "pageNotFound": "Page not found",
+      "notAvailable": "This page is not available. It may be private, or the link is wrong.",
       "signInToSee": "Sign in to see this.",
       "fileTooLarge": "File must be less than {limit}",
       "invalidFileType": "Please select an image or video file",
@@ -269,6 +272,7 @@
     "participants": {
       "title": "Participants",
       "noParticipants": "No participants yet",
+      "signInToSeeWho": "Sign in to see who is in.",
       "addTeam": "Add Team",
       "removeTeam": "Remove Team",
       "joinTeam": "Join Team",

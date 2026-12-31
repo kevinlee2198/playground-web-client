@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { MADE_UP_TOKEN } from "../../../tests/fixtures/mock-data/games";
+import { MADE_UP_TOKEN, mockSingles, mockUserRef } from "../../../tests/fixtures/mock-data/games";
+import { plannedGameFields } from "../../helpers/planned-game-fields";
 import { NEXT_STOPS } from "../../helpers/render-stops";
 import { NOBODY, SIGNED_IN, UNREADABLE, WITHOUT_TOKEN } from "../../helpers/token-results";
 import { unknownSport } from "../../helpers/unknown-sport";
@@ -20,12 +21,17 @@ vi.mock("next-intl/server", () => import("../../helpers/server-translations"));
 import { GamePageDocument } from "@/features/game-page/game-page.generated";
 import { generateMetadata } from "@/app/[locale]/game/[id]/page";
 
-const HIDDEN = { title: "Game Details", robots: { index: false } };
-const PRIVATE_GAME = {
+const HIDDEN = { robots: { index: false } };
+const PUBLIC_GAME = {
   sportType: "BASKETBALL",
-  visibility: "PRIVATE",
+  visibility: "PUBLIC",
   metadata: { __typename: "BasketballGameMetadata", basketballFormat: "FIVE_ON_FIVE" },
+  ...plannedGameFields,
+  startDate: "2026-03-10T19:00:00Z",
+  localStart: "2026-03-10T15:00",
+  timeZone: "America/New_York",
 };
+const PRIVATE_GAME = { ...PUBLIC_GAME, visibility: "PRIVATE" };
 
 const openMetadata = () =>
   generateMetadata({
@@ -44,13 +50,11 @@ beforeEach(() => {
 });
 
 describe("game page metadata", () => {
-  it("names the sport and the format in words", async () => {
-    expect(
-      await metadataOf({
-        sportType: "BASKETBALL",
-        metadata: { __typename: "BasketballGameMetadata", basketballFormat: "FIVE_ON_FIVE" },
-      }),
-    ).toEqual({ title: "Basketball Game | Playground", description: "Basketball - 5v5" });
+  it.each(["PUBLIC", "PROTECTED"])("names the sport, the format and the day of a %s game", async (visibility) => {
+    expect(await metadataOf({ ...PUBLIC_GAME, visibility })).toEqual({
+      title: "Basketball Game | Playground",
+      description: "Basketball - 5v5 - Tuesday, Mar 10, 2026",
+    });
     expect(authExchange).toHaveBeenCalledWith(
       GamePageDocument,
       { id: "1", token: MADE_UP_TOKEN },
@@ -61,20 +65,43 @@ describe("game page metadata", () => {
   it("leaves out a format the app does not know", async () => {
     expect(
       await metadataOf({
-        sportType: "BASKETBALL",
+        ...PUBLIC_GAME,
         metadata: { __typename: "BasketballGameMetadata", basketballFormat: "ONE_ON_ONE" },
       }),
-    ).toEqual({ title: "Basketball Game | Playground", description: "Basketball" });
+    ).toEqual({
+      title: "Basketball Game | Playground",
+      description: "Basketball - Tuesday, Mar 10, 2026",
+    });
+  });
+
+  it("names only the sport and the day of a game for anyone with the link", async () => {
+    readToken.mockResolvedValue(NOBODY);
+
+    expect(
+      await metadataOf({
+        ...PUBLIC_GAME,
+        visibility: "LINK",
+        shareToken: MADE_UP_TOKEN,
+        description: "Ann's birthday run",
+        place: { name: "Harbor Courts", address: { city: "Boston", state: "MA" } },
+        sides: [mockSingles(mockUserRef("8", "Bea Example"))],
+      }),
+    ).toEqual({
+      title: "Basketball Game | Playground",
+      description: "Basketball - Tuesday, Mar 10, 2026",
+      robots: { index: false },
+    });
   });
 
   it("keeps an absent game out of search results", async () => {
     expect(await metadataOf(null)).toEqual(HIDDEN);
   });
 
-  it("a private game has the same title and robots for a visitor as an absent one", async () => {
-    expect((await metadataOf(PRIVATE_GAME)).title).toBe("Basketball Game | Playground");
-
-    readToken.mockResolvedValue(NOBODY);
+  it.each([
+    ["somebody signed in", SIGNED_IN],
+    ["a visitor", NOBODY],
+  ])("a private game leaves only the app's name for %s, as an absent one does", async (_who, person) => {
+    readToken.mockResolvedValue(person);
 
     expect(await metadataOf(PRIVATE_GAME)).toEqual(HIDDEN);
     expect(await metadataOf(null)).toEqual(HIDDEN);
@@ -102,6 +129,6 @@ describe("game page metadata", () => {
   });
 
   it("names no sport the app does not know", async () => {
-    expect(await metadataOf(unknownSport)).toEqual({ title: "Game Details" });
+    expect(await metadataOf({ ...PUBLIC_GAME, ...unknownSport })).toEqual({ title: "Game Details" });
   });
 });

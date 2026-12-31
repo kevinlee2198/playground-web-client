@@ -14,14 +14,15 @@ const { authExchange, readToken, notFound, clientProps } = vi.hoisted(() => ({
 vi.mock("@/lib/graphql/request", () => ({ authExchange }));
 vi.mock("@/lib/graphql/access-token", () => ({ readToken }));
 vi.mock("next/navigation", () => ({ notFound, useSearchParams: () => new URLSearchParams() }));
-vi.mock("@/i18n/navigation", () => ({ useRouter: vi.fn() }));
+vi.mock("@/i18n/navigation", () => ({
+  useRouter: vi.fn(),
+  Link: (props: ComponentProps<"a">) => <a {...props} />,
+}));
 vi.mock("@/lib/auth-client", () => ({
   signInWithKeycloak: vi.fn(),
   useSession: () => ({ data: null, isPending: true }),
 }));
-vi.mock("next-intl/server", () => ({
-  getTranslations: async () => (key: string) => key,
-}));
+vi.mock("next-intl/server", () => import("../../helpers/server-translations"));
 vi.mock("@/features/game-page/game-detail-client", () => ({
   GameDetailClient: (props: Record<string, unknown>) => {
     clientProps(props);
@@ -37,14 +38,15 @@ import {
 import GameDetailPage from "@/app/[locale]/game/[id]/page";
 import { ViewerIdDocument } from "@/components/auth/viewer-id.generated";
 import type { GameDetailClient } from "@/features/game-page/game-detail-client";
-import { PagePerson } from "@/components/auth/page-person";
-import { SignInState } from "@/components/playground/sign-in-state";
+import GameNotFound from "@/app/[locale]/game/[id]/not-found";
 import { GameStatus, GameVisibility } from "@/graphql/enums.generated";
 import { mockGameStats } from "../../../tests/fixtures/mock-data/game-stats";
 import { MADE_UP_TOKEN } from "../../../tests/fixtures/mock-data/games";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { NOBODY, SIGNED_IN } from "../../helpers/token-results";
+
+const NOT_AVAILABLE = "This page is not available. It may be private, or the link is wrong.";
 
 type Game = NonNullable<GamePageQuery["game"]>;
 
@@ -135,6 +137,10 @@ describe("the game page for someone who is signed in", () => {
     answers.set(GamePageDocument, answerOf({ game: null }, "NOT_FOUND"));
 
     await expect(openPage()).rejects.toThrow("not found");
+
+    renderWithMessages(<GameNotFound />);
+    expect(screen.getByRole("heading", { name: NOT_AVAILABLE })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Return Home" })).toHaveAttribute("href", "/");
   });
 
   it.each([
@@ -175,18 +181,13 @@ describe("the game page for a visitor", () => {
   it.each([
     ["is null", answerOf({ game: null }, "NOT_FOUND")],
     ["is private", answerOf({ game: { ...game, visibility: GameVisibility.PRIVATE } })],
-  ])("asks to sign in when the game %s", async (_what, answer) => {
+  ])("says one thing and offers to sign in when the game %s", async (_what, answer) => {
     answers.set(GamePageDocument, answer);
 
-    const page = await openGame();
-    renderWithMessages(<>{page}</>);
+    renderWithMessages(<>{await openGame({ token: MADE_UP_TOKEN })}</>);
 
-    expect(page).toStrictEqual(
-      <PagePerson key="nobody" subject={null}>
-        <SignInState />
-      </PagePerson>,
-    );
-    expect(screen.getByRole("heading", { name: "Sign in to see this." })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: NOT_AVAILABLE })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign In" })).toBeInTheDocument();
     expect(sentDocuments()).toEqual([GamePageDocument]);
     expect(notFound).not.toHaveBeenCalled();
   });
@@ -197,6 +198,7 @@ describe("the game page for a visitor", () => {
     renderWithMessages(<>{await openGame()}</>);
 
     expect(notLoaded()).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Sign in to see this." })).toBeNull();
+    expect(screen.queryByRole("heading", { name: NOT_AVAILABLE })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sign In" })).toBeNull();
   });
 });

@@ -4,11 +4,13 @@ import { GameDetailClient } from "@/features/game-page/game-detail-client";
 import { pageFor } from "@/components/playground/page-for";
 import { PageNotLoaded } from "@/components/playground/page-not-loaded";
 import { SignInState } from "@/components/playground/sign-in-state";
+import { GameVisibility } from "@/graphql/enums.generated";
 import { getFormatFromMetadata, isKnownSport } from "@/lib/constants";
+import { formatGameDate } from "@/lib/game-date";
 import type { Viewer } from "@/lib/graphql/access-token";
 import { asViewer } from "@/lib/graphql/as-viewer";
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { getFormatter, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { loadVisibleGame } from "@/features/game-page/load-game";
 
@@ -29,18 +31,26 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
   const asked = await asViewer((viewer) => loadVisibleGame(id, token, viewer));
   const read = asked.kind === "asked" ? asked.value : null;
   if (read?.kind === "failed") return { title: t("game.detailTitle") };
-  if (read?.kind !== "loaded") {
-    return { title: t("game.detailTitle"), robots: { index: false } };
-  }
+  if (read?.kind !== "loaded") return { robots: { index: false } };
 
-  const { sportType, metadata } = read.data;
-  if (!isKnownSport(sportType)) return { title: t("game.detailTitle") };
+  const game = read.data;
+  const isForEveryone =
+    game.visibility === GameVisibility.PUBLIC || game.visibility === GameVisibility.PROTECTED;
+  const isByLink = game.visibility === GameVisibility.LINK;
+  if (!isForEveryone && !isByLink) return { robots: { index: false } };
 
-  const sportFormat = getFormatFromMetadata(metadata);
-  const sport = t(`sports.${sportType}`);
+  const hiddenFromSearch = isByLink ? { robots: { index: false } } : {};
+  if (!isKnownSport(game.sportType)) return { title: t("game.detailTitle"), ...hiddenFromSearch };
+
+  const sport = t(`sports.${game.sportType}`);
+  const sportFormat = isByLink ? null : getFormatFromMetadata(game.metadata);
+  const day = formatGameDate(await getFormatter(), game, "day");
   return {
     title: `${sport} Game | Playground`,
-    description: sportFormat ? `${sport} - ${t(`sportFormats.${sportFormat}`)}` : sport,
+    description: [sport, sportFormat && t(`sportFormats.${sportFormat}`), day]
+      .filter(Boolean)
+      .join(" - "),
+    ...hiddenFromSearch,
   };
 }
 
@@ -58,7 +68,9 @@ async function renderGame(props: PageProps, viewer: Viewer | null) {
   ]);
 
   if (loadedGame.kind === "notFound" && viewer) notFound();
-  if (loadedGame.kind === "notFound" || loadedGame.kind === "signIn") return <SignInState />;
+  if (loadedGame.kind === "notFound" || loadedGame.kind === "signIn") {
+    return <SignInState title={t("common.errors.notAvailable")} />;
+  }
   if (loadedGame.kind === "failed" || (viewerId && viewerId.kind !== "loaded")) {
     return <PageNotLoaded />;
   }
