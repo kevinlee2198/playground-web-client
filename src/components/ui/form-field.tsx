@@ -27,11 +27,16 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { deviceTimeZone, useViewerTimeZone } from "@/hooks/use-viewer-time-zone";
-import { formatLocalDateTime, localDateTimeIn } from "@/lib/game-date";
+import {
+  formatCalendarDay,
+  formatLocalDateTime,
+  type GameDateFormatter,
+  localDateTimeIn,
+} from "@/lib/game-date";
 import type { AnyFieldApi } from "@tanstack/react-form";
 import { CalendarIcon } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 export function toFieldErrors(errors: ReadonlyArray<unknown>) {
   return errors.map((e) => {
@@ -296,25 +301,40 @@ export function FormSwitchField({
   );
 }
 
-interface FormDateTimeFieldProps {
+interface DateFieldProps {
   field: AnyFieldApi;
   label: string;
-  timeLabel: string;
   required?: boolean;
   readOnly?: boolean;
 }
 
-export function FormDateTimeField({
+interface DayRange {
+  earliest: Date;
+  latest: Date;
+}
+
+interface CalendarFieldProps extends DateFieldProps {
+  day: string;
+  shownValue: (format: GameDateFormatter) => string;
+  onDayPick: (day: string) => void;
+  range?: DayRange;
+  children?: ReactNode;
+}
+
+function CalendarField({
   field,
   label,
-  timeLabel,
   required,
   readOnly,
-}: FormDateTimeFieldProps) {
+  day,
+  shownValue,
+  onDayPick,
+  range,
+  children,
+}: CalendarFieldProps) {
   const format = useFormatter();
   const isInBrowser = useViewerTimeZone() !== null;
-  const value: string = field.state.value;
-  const day = value.slice(0, 10);
+  const [isOpen, setIsOpen] = useState(false);
   const shownDay = new Date(`${day}T12:00`);
   const error = errorOf(field);
 
@@ -324,7 +344,7 @@ export function FormDateTimeField({
         {label}
         {required && <RequiredMark />}
       </FieldLabel>
-      <Popover>
+      <Popover open={isOpen} onOpenChange={setIsOpen}>
         <PopoverTrigger
           render={
             <Button
@@ -340,7 +360,7 @@ export function FormDateTimeField({
         >
           <CalendarIcon className="mr-2 h-4 w-4" />
           <span id={`${field.name}-value`}>
-            {isInBrowser ? formatLocalDateTime(format, value) : null}
+            {isInBrowser ? shownValue(format) : null}
           </span>
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0" align="start">
@@ -348,29 +368,66 @@ export function FormDateTimeField({
             mode="single"
             selected={shownDay}
             defaultMonth={shownDay}
+            startMonth={range?.earliest}
+            endMonth={range?.latest}
             onSelect={(date) => {
               if (!date) return;
-              const pickedDay = localDateTimeIn(date, deviceTimeZone()).slice(0, 10);
-              field.handleChange(`${pickedDay}${value.slice(10)}`);
+              onDayPick(localDateTimeIn(date, deviceTimeZone()).slice(0, 10));
+              if (!children) setIsOpen(false);
             }}
-            disabled={readOnly}
+            disabled={readOnly || (range && [{ before: range.earliest }, { after: range.latest }])}
             autoFocus
           />
-          <div className="border-t p-3">
-            <Input
-              type="time"
-              aria-label={timeLabel}
-              readOnly={readOnly}
-              value={value.slice(11, 16)}
-              onChange={(e) => {
-                if (!e.target.value) return;
-                field.handleChange(`${day}T${e.target.value}`);
-              }}
-            />
-          </div>
+          {children}
         </PopoverContent>
       </Popover>
       {error.sentence}
     </Field>
+  );
+}
+
+interface FormDateTimeFieldProps extends DateFieldProps {
+  timeLabel: string;
+}
+
+export function FormDateTimeField({ timeLabel, ...props }: FormDateTimeFieldProps) {
+  const { field, readOnly } = props;
+  const value: string = field.state.value;
+  const day = value.slice(0, 10);
+
+  return (
+    <CalendarField
+      {...props}
+      day={day}
+      shownValue={(format) => formatLocalDateTime(format, value)}
+      onDayPick={(pickedDay) => field.handleChange(`${pickedDay}${value.slice(10)}`)}
+    >
+      <div className="border-t p-3">
+        <Input
+          type="time"
+          aria-label={timeLabel}
+          readOnly={readOnly}
+          value={value.slice(11, 16)}
+          onChange={(e) => {
+            if (!e.target.value) return;
+            field.handleChange(`${day}T${e.target.value}`);
+          }}
+        />
+      </div>
+    </CalendarField>
+  );
+}
+
+export function FormDayField(props: DateFieldProps & { range: DayRange }) {
+  const { field } = props;
+  const day: string = field.state.value;
+
+  return (
+    <CalendarField
+      {...props}
+      day={day}
+      shownValue={(format) => formatCalendarDay(format, day)}
+      onDayPick={field.handleChange}
+    />
   );
 }

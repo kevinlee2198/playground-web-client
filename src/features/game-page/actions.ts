@@ -1,6 +1,6 @@
 "use server";
 
-import type { CancelGameInput, CreateGameInput } from "@/graphql/inputs.generated";
+import type { CancelGameInput, CreateGameInput, LogGameInput } from "@/graphql/inputs.generated";
 import { change, type Owner } from "@/lib/graphql/change";
 import { refresh } from "next/cache";
 import {
@@ -14,6 +14,7 @@ import {
   DeleteGameDocument,
   EndGameDocument,
   FinalizeGameResultsDocument,
+  LogGameDocument,
   ResumeGameDocument,
   StartGameDocument,
   UnfinalizeGameResultsDocument,
@@ -23,6 +24,10 @@ import { type GameUpdate, updateGameSchema } from "./form/update-schemas";
 
 export async function createGame(owner: Owner, input: CreateGameInput) {
   return change(owner, CreateGameDocument, { input });
+}
+
+export async function logGame(owner: Owner, input: LogGameInput) {
+  return change(owner, LogGameDocument, { input });
 }
 
 export async function updateGame(owner: Owner, input: GameUpdate) {

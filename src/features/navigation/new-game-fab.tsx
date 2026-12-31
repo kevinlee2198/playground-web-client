@@ -11,7 +11,7 @@ import { useScrollDirectionContext } from "./scroll-direction-provider";
 
 function isFabPage(pathname: string): boolean {
   if (pathname === "/" || pathname === "" || pathname === "/games") return true;
-  if (pathname === "/game") return false;
+  if (pathname === "/game/played") return false;
   return pathname.startsWith("/game/");
 }
 

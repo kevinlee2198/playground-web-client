@@ -383,7 +383,7 @@ export function UpdateGameForm({
         </GameRulesSection>
       )}
 
-      {isInputRefused && <InputRefused />}
+      {isInputRefused && <InputRefused>{t("game.errors.checkGame")}</InputRefused>}
 
       <div className="flex justify-end gap-3 pt-2">
         <Button type="button" variant="outline" onClick={onCancel} disabled={isPending}>

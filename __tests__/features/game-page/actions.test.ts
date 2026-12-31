@@ -11,6 +11,7 @@ import {
   deleteGame,
   endGame,
   finalizeGameResults,
+  logGame,
   removeGameEditor,
   resumeGame,
   startGame,
@@ -29,6 +30,7 @@ import {
   DeleteGameDocument,
   EndGameDocument,
   FinalizeGameResultsDocument,
+  LogGameDocument,
   ResumeGameDocument,
   StartGameDocument,
   UnfinalizeGameResultsDocument,
@@ -45,6 +47,7 @@ import {
 import type {
   CreateGameInput,
   GameMetadataInput,
+  LogGameInput,
   PlaceInput,
   UpdateGameInput,
 } from "@/graphql/inputs.generated";
@@ -92,6 +95,28 @@ describeChange("createGame", {
   document: CreateGameDocument,
   answer: { createGame: { __typename: "CreateGameResponse", game } },
   input: newGame,
+  refreshes: false,
+  checksInput: true,
+});
+
+const playedGame: LogGameInput = {
+  requestId: "request-1",
+  sport: { basketball: { format: BasketballFormat.FIVE_ON_FIVE } },
+  start: { date: "2026-03-10", timeZone: "America/New_York" },
+  sides: [
+    { athletes: [{ userId: "10" }], score: { points: 21 } },
+    { name: "Reds", athletes: [{ newGuestName: "Jamie" }], score: { points: 18 } },
+  ],
+  visibility: GameVisibility.LINK,
+};
+
+describeChange("logGame", {
+  call: (owner) => logGame(owner, playedGame),
+  document: LogGameDocument,
+  answer: {
+    logGame: { __typename: "LogGameResponse", game: { ...game, shareToken: "share-token" } },
+  },
+  input: playedGame,
   refreshes: false,
   checksInput: true,
 });

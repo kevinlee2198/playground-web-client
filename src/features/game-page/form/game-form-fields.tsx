@@ -1,4 +1,4 @@
-import { FormTextField } from "@/components/ui/form-field";
+import { FormComboboxField, FormTextField } from "@/components/ui/form-field";
 import { TypographyMuted } from "@/components/ui/typography";
 import { SportType } from "@/graphql/enums.generated";
 import { getFormats, SportFormat } from "@/lib/constants";
@@ -63,12 +63,49 @@ export function updateGameFormSchema(
   );
 }
 
-interface PlacesFieldProps {
+interface GameFieldProps {
   field: AnyFieldApi;
   readOnly: boolean;
 }
 
-export function PlacesField({ field, readOnly }: PlacesFieldProps) {
+export function SportField({ field, readOnly }: GameFieldProps) {
+  const t = useTranslations();
+
+  return (
+    <FormComboboxField
+      field={field}
+      label={t("game.form.sportType")}
+      required
+      readOnly={readOnly}
+      placeholder={t("game.form.selectSport")}
+      options={Object.values(SportType).map((sport) => ({
+        value: sport,
+        label: t(`sports.${sport}`),
+      }))}
+    />
+  );
+}
+
+export function FormatField({
+  field,
+  formats,
+  readOnly,
+}: GameFieldProps & { formats: readonly SportFormat[] }) {
+  const t = useTranslations();
+
+  return (
+    <FormComboboxField
+      field={field}
+      label={t("game.form.sportFormat")}
+      required
+      readOnly={readOnly}
+      placeholder={t("game.form.selectFormat")}
+      options={formats.map((format) => ({ value: format, label: t(`sportFormats.${format}`) }))}
+    />
+  );
+}
+
+export function PlacesField({ field, readOnly }: GameFieldProps) {
   const t = useTranslations("game.form");
 
   return (
@@ -86,25 +123,23 @@ function scrollToComplaint(complaint: Element | null) {
   complaint?.scrollIntoView({ block: "center" });
 }
 
-export function InputRefused() {
-  const t = useTranslations("game.errors");
-
+export function InputRefused({ children }: { children: string }) {
   return (
     <div
       ref={scrollToComplaint}
       role="alert"
       className="rounded-md border border-destructive bg-destructive/10 p-3"
     >
-      <TypographyMuted className="text-destructive">{t("checkGame")}</TypographyMuted>
+      <TypographyMuted className="text-destructive">{children}</TypographyMuted>
     </div>
   );
 }
 
 export function showFirstComplaint(
   form: HTMLFormElement | null,
-  openRules: () => void,
+  openRules?: () => void,
 ) {
-  if (form?.querySelector("[hidden] [aria-invalid=true]")) flushSync(openRules);
+  if (openRules && form?.querySelector("[hidden] [aria-invalid=true]")) flushSync(openRules);
   const control = form?.querySelector<HTMLElement>("[aria-invalid=true]");
   if (!control) return;
   control.focus({ preventScroll: true });

@@ -15,6 +15,27 @@ mutation CreateGame($input: CreateGameInput!) {
   }
 }
 
+mutation LogGame($input: LogGameInput!) {
+  logGame(input: $input) {
+    __typename
+    ... on LogGameResponse {
+      game {
+        id
+        shareToken
+      }
+    }
+    ... on RefusedError {
+      reference
+    }
+    ... on InputError {
+      reference
+    }
+    ... on RateLimitedError {
+      reference
+    }
+  }
+}
+
 mutation UpdateGame($input: UpdateGameInput!) {
   updateGame(input: $input) {
     __typename

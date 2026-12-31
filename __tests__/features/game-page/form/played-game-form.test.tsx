@@ -1,0 +1,352 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { foundPeople } from "../../../helpers/found-users";
+import { renderWithMessages } from "../../../helpers/render-with-messages";
+import { mockFoundUser } from "../../../../tests/fixtures/mock-data/search";
+
+const { logGame, push, readSearchUsers } = vi.hoisted(() => ({
+  logGame: vi.fn(),
+  push: vi.fn(),
+  readSearchUsers: vi.fn(),
+}));
+
+vi.mock("@/features/game-page/actions", () => ({ logGame }));
+vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
+vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
+vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ push }) }));
+vi.mock("@/features/search/reads/read-search-users", () => ({ readSearchUsers }));
+
+import { PlayedGameForm } from "@/features/game-page/form/played-game-form";
+import { toast } from "@/components/ui/toast";
+
+const priya = mockFoundUser({
+  id: "priya-id",
+  username: "priya",
+  firstName: "Priya",
+  lastName: "Shah",
+  displayName: "Priya Shah",
+});
+const PRIYA = /^Priya Shah/;
+
+async function choose(placeholder: string, option: string) {
+  fireEvent.keyDown(screen.getByPlaceholderText(placeholder), { key: "ArrowDown" });
+  fireEvent.click(await screen.findByRole("option", { name: option }));
+}
+
+async function open(sport: string, format?: string) {
+  renderWithMessages(<PlayedGameForm viewerId="me" />);
+  await choose("Select a sport", sport);
+  if (format) await choose("Select a format", format);
+}
+
+const side = (name: string) => within(screen.getByRole("group", { name }));
+
+function search(on: string, text: string) {
+  fireEvent.change(side(on).getByLabelText("Add Players"), { target: { value: text } });
+}
+
+async function addTyped(on: string, name: string) {
+  search(on, name);
+  fireEvent.click(await side(on).findByRole("button", { name: `Add “${name}”` }));
+}
+
+async function addPriya(on: string) {
+  search(on, "Pri");
+  fireEvent.click(await side(on).findByRole("button", { name: PRIYA }));
+}
+
+function remove(name: string) {
+  fireEvent.click(screen.getByRole("button", { name: `Remove ${name}` }));
+}
+
+function score(label: string, value: string) {
+  fireEvent.change(screen.getByRole("spinbutton", { name: label }), { target: { value } });
+}
+
+function save() {
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+}
+
+async function savedInput() {
+  save();
+  await waitFor(() => expect(logGame).toHaveBeenCalledOnce());
+  const [owner, input] = logGame.mock.calls[0];
+  expect(owner).toBe("alice");
+  return input;
+}
+
+async function expectComplaints(...sentences: string[]) {
+  save();
+  await waitFor(() =>
+    expect(screen.queryAllByRole("alert").map(({ textContent }) => textContent)).toEqual(sentences),
+  );
+  expect(logGame).not.toHaveBeenCalled();
+}
+
+beforeEach(() => {
+  logGame.mockReset().mockResolvedValue({
+    kind: "worked",
+    data: { __typename: "LogGameResponse", game: { id: "7", shareToken: "a token" } },
+  });
+  readSearchUsers.mockReset().mockResolvedValue(foundPeople(priya));
+  push.mockReset();
+  vi.mocked(toast.add).mockReset();
+});
+
+describe("the game that is sent", () => {
+  it("has both teams with accounts and typed names, the score and the day without a time", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-31T03:00:00Z") });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    await open("Basketball", "5v5");
+    await addPriya("Team 1");
+    await addTyped("Team 2", "Jamie");
+    fireEvent.change(side("Team 2").getByLabelText("Team Name"), { target: { value: " Reds " } });
+    score("You & Priya Shah", "21");
+    score("Reds", "0");
+
+    expect(await savedInput()).toEqual({
+      requestId: expect.any(String),
+      sport: { basketball: { format: "FIVE_ON_FIVE" } },
+      start: { date: "2026-12-30", timeZone: "America/New_York" },
+      sides: [
+        {
+          name: undefined,
+          athletes: [{ userId: "me" }, { userId: "priya-id" }],
+          score: { points: 21 },
+        },
+        { name: "Reds", athletes: [{ newGuestName: "Jamie" }], score: { points: 0 } },
+      ],
+      visibility: "LINK",
+    });
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/game/7?token=a%20token"));
+  });
+
+  it("calls a team with no name and nobody on it Team 2, and has no score when none was entered", async () => {
+    await open("Baseball");
+
+    expect((await savedInput()).sides).toEqual([
+      { name: undefined, athletes: [{ userId: "me" }], score: undefined },
+      { name: "Team 2", athletes: [], score: undefined },
+    ]);
+  });
+
+  it("has no team names in singles, and the tiebreak of a set", async () => {
+    await open("Tennis", "Doubles");
+    fireEvent.change(side("Team 1").getByLabelText("Team Name"), { target: { value: "Aces" } });
+    await choose("Select a format", "Singles");
+    expect(screen.queryByLabelText("Team Name")).not.toBeInTheDocument();
+    await addTyped("Side 2", "Kim");
+    score("You, Set 1", "7");
+    score("Kim, Set 1", "6");
+    score("Kim, tiebreak points, Set 1", "4");
+
+    const { sport, sides } = await savedInput();
+    expect(sport).toEqual({ tennis: { format: "SINGLES" } });
+    expect(sides).toEqual([
+      {
+        name: undefined,
+        athletes: [{ userId: "me" }],
+        score: { tennisSets: [{ games: 7, tiebreakPoints: null }] },
+      },
+      {
+        name: undefined,
+        athletes: [{ newGuestName: "Kim" }],
+        score: { tennisSets: [{ games: 6, tiebreakPoints: 4 }] },
+      },
+    ]);
+  });
+
+  it("has one or two people on each side in doubles", async () => {
+    await open("Pickleball", "Doubles");
+    await addPriya("Team 1");
+    expect(side("Team 1").queryByLabelText("Add Players")).not.toBeInTheDocument();
+    expect(side("Team 1").getByRole("button", { name: "Remove Priya Shah" })).toHaveFocus();
+    await addTyped("Team 2", "Kim");
+
+    const { sides } = await savedInput();
+    expect(sides.map(({ athletes }: { athletes: unknown[] }) => athletes)).toEqual([
+      [{ userId: "me" }, { userId: "priya-id" }],
+      [{ newGuestName: "Kim" }],
+    ]);
+  });
+
+  it("can be seen by anyone with the link or only by the people in it", async () => {
+    await open("Baseball");
+    const audience = within(screen.getByRole("radiogroup", { name: "Who can see this" }));
+    const names = ["Anyone with the link", "Only the people in this game"];
+    expect(audience.getAllByRole("radio")).toEqual(
+      names.map((name) => audience.getByRole("radio", { name })),
+    );
+    expect(audience.getByRole("radio", { name: names[0] })).toBeChecked();
+    fireEvent.click(audience.getByRole("radio", { name: names[1] }));
+
+    expect((await savedInput()).visibility).toBe("PRIVATE");
+  });
+});
+
+describe("the people of a side", () => {
+  it("cannot be chosen twice", async () => {
+    await open("Basketball", "5v5");
+    await addPriya("Team 1");
+    expect(side("Team 1").getByLabelText("Add Players")).toHaveValue("");
+    search("Team 2", "Pri");
+
+    expect(await side("Team 2").findByText("Chosen")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: PRIYA })).not.toBeInTheDocument();
+  });
+
+  it("offer Add me on each team with room while the person is on none", async () => {
+    await open("Tennis", "Singles");
+    await addTyped("Side 2", "Kim");
+    expect(screen.queryByRole("button", { name: "Add me" })).not.toBeInTheDocument();
+
+    remove("You");
+    expect(side("Side 2").queryByRole("button", { name: "Add me" })).not.toBeInTheDocument();
+    remove("Kim");
+    fireEvent.click(side("Side 2").getByRole("button", { name: "Add me" }));
+
+    expect(side("Side 2").getByText("You")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add me" })).not.toBeInTheDocument();
+  });
+
+  it("can be typed when the search fails, and says when a name is too long", async () => {
+    readSearchUsers.mockResolvedValue({ kind: "failed" });
+    await open("Baseball");
+    search("Team 2", "x".repeat(51));
+    expect(side("Team 2").getByRole("alert")).toHaveTextContent("Must be 50 characters or less");
+    expect(screen.queryByRole("button", { name: /^Add “/ })).not.toBeInTheDocument();
+    await addTyped("Team 2", "x".repeat(50));
+
+    expect((await savedInput()).sides[1].athletes).toEqual([{ newGuestName: "x".repeat(50) }]);
+  });
+
+  it("offers the typed name only once the search is over, so that nobody else lands under the finger", async () => {
+    const answer = Promise.withResolvers<ReturnType<typeof foundPeople>>();
+    readSearchUsers.mockReturnValue(answer.promise);
+    await open("Baseball");
+    search("Team 2", "Pri");
+    await waitFor(() => expect(readSearchUsers).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: "Add “Pri”" })).not.toBeInTheDocument();
+
+    answer.resolve(foundPeople(priya));
+    expect(await screen.findByRole("button", { name: "Add “Pri”" })).toBeInTheDocument();
+  });
+});
+
+describe("what must be fixed first", () => {
+  it("is the sport, and then its format unless another sport has none", async () => {
+    renderWithMessages(<PlayedGameForm viewerId="me" />);
+    await expectComplaints("Select a sport");
+    await choose("Select a sport", "Tennis");
+    await expectComplaints("Select a format");
+    await choose("Select a sport", "Baseball");
+    await savedInput();
+  });
+
+  it("is one person for each side in singles, too many after a change of format included", async () => {
+    await open("Tennis", "Doubles");
+    await addPriya("Team 1");
+    await choose("Select a format", "Singles");
+    const sentence = "Choose one person for each side.";
+    await expectComplaints(sentence, sentence);
+    expect(screen.getByRole("button", { name: "Remove You" })).toHaveFocus();
+
+    remove("Priya Shah");
+    await addTyped("Side 2", "Kim");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await savedInput();
+  });
+
+  it("is one or two people for each team in doubles, and nothing any more in a team format", async () => {
+    await open("Pickleball", "Doubles");
+    await expectComplaints("Choose one or two people for each team.");
+
+    await choose("Select a sport", "Baseball");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await savedInput();
+  });
+
+  it("is a name that was typed and not added, while its side has room", async () => {
+    await open("Pickleball", "Doubles");
+    search("Team 1", "Sam");
+    search("Team 2", "Jamie");
+    const sentence = "Add this name or clear it.";
+    await expectComplaints(sentence, sentence);
+    expect(side("Team 1").getByLabelText("Add Players")).toHaveFocus();
+
+    await choose("Select a format", "Singles");
+    await expectComplaints(sentence);
+    await addTyped("Side 2", "Jamie");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect((await savedInput()).sides).toMatchObject([
+      { athletes: [{ userId: "me" }] },
+      { athletes: [{ newGuestName: "Jamie" }] },
+    ]);
+  });
+
+  it("is half a score, together with everything else", async () => {
+    await open("Tennis", "Singles");
+    score("You, Set 1", "6");
+    await expectComplaints(
+      "Choose one person for each side.",
+      "Enter a whole number from 0 to 99.",
+    );
+    expect(screen.getByRole("spinbutton", { name: "Side 2, Set 1" })).toBeInvalid();
+    expect(screen.getByRole("spinbutton", { name: "You, Set 1" })).toBeValid();
+  });
+
+  it("is a team name that is too long, but not in singles, which have none", async () => {
+    await open("Tennis", "Doubles");
+    fireEvent.change(side("Team 1").getByLabelText("Team Name"), {
+      target: { value: "x".repeat(51) },
+    });
+    await addTyped("Team 2", "Kim");
+    await expectComplaints("Must be 50 characters or less");
+    await choose("Select a format", "Singles");
+    await savedInput();
+  });
+});
+
+describe("another sport", () => {
+  it("keeps the people, and the score only when it is counted the same way", async () => {
+    await open("Basketball", "5v5");
+    await addTyped("Team 2", "Jamie");
+    score("You", "3");
+    score("Jamie", "2");
+    await choose("Select a sport", "Baseball");
+    expect(screen.getByRole("spinbutton", { name: "Jamie" })).toHaveValue(2);
+
+    await choose("Select a sport", "Volleyball");
+    expect(screen.getByRole("spinbutton", { name: "Jamie, Set 1" })).toHaveValue(null);
+  });
+});
+
+describe("after a save that did not work", () => {
+  it("the same game is sent again with the same requestId", async () => {
+    logGame.mockResolvedValueOnce({ kind: "failed" });
+    await open("Baseball");
+    await addTyped("Team 2", "Jamie");
+    score("Jamie", "4");
+    score("You", "5");
+    const first = await savedInput();
+    await waitFor(() => expect(toast.add).toHaveBeenCalledOnce());
+
+    fireEvent.click(await screen.findByRole("button", { name: "Save" }));
+    await waitFor(() => expect(logGame).toHaveBeenCalledTimes(2));
+    expect(logGame.mock.calls[1][1]).toEqual(first);
+  });
+
+  it("because of something entered, says it above Save", async () => {
+    logGame.mockResolvedValueOnce({
+      kind: "refused",
+      error: { __typename: "InputError", reference: "reference-1" },
+    });
+    await open("Baseball");
+    await savedInput();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Check the date and the people.");
+    expect(toast.add).not.toHaveBeenCalled();
+  });
+});

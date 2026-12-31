@@ -8,9 +8,9 @@ import { useCurrentUser } from "@/components/auth/current-user";
 import { personName } from "@/components/playground/person";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { ChosenPeople } from "@/features/search/chosen-people";
+import { FoundPerson } from "@/features/search/found-person";
 import { PeopleSearch } from "@/features/search/people-search";
 import type { UserSearchResultFragment } from "@/features/search/user-search-result.generated";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -27,7 +27,6 @@ import { useChange } from "@/hooks/use-change";
 import { useSearchResults } from "@/features/search/use-search-results";
 import { focusHeading } from "@/lib/focus-heading";
 import { getFullName } from "@/lib/utils";
-import { UserPlus } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Fragment, useId, useRef, useState } from "react";
 
@@ -167,28 +166,13 @@ function InviteUsersPanel({
   }
 
   function renderFoundPerson(user: UserSearchResultFragment): React.ReactNode {
-    const answerLabel = answerLabels.get(user.id);
     const isStaged = stagedUsers.some(({ id }) => id === user.id);
-    const name = (
-      <div>
-        <span className="text-sm">{getFullName(user)}</span>
-        <span className="ml-2 text-xs text-muted-foreground">@{user.username}</span>
-      </div>
-    );
-    return answerLabel || isStaged ? (
-      <div className="flex min-h-11 items-center justify-between p-2">
-        {name}
-        <Badge variant="secondary">{answerLabel ?? t("invitations.chosen")}</Badge>
-      </div>
-    ) : (
-      <button
-        type="button"
-        className="flex w-full min-h-11 items-center justify-between rounded-md p-2 text-left hover:bg-accent"
-        onClick={() => handleStageUser(user)}
-      >
-        {name}
-        <UserPlus className="h-4 w-4 shrink-0 text-muted-foreground" />
-      </button>
+    return (
+      <FoundPerson
+        user={user}
+        takenAs={answerLabels.get(user.id) ?? (isStaged ? t("search.chosen") : null)}
+        onChoose={handleStageUser}
+      />
     );
   }
 

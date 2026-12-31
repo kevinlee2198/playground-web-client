@@ -83,8 +83,8 @@ describe("NewGameFab", () => {
     expect(screen.getByLabelText("New Game")).toBeInTheDocument();
   });
 
-  it("renders null on the create game page", () => {
-    setup({ pathname: "/game" });
+  it.each(["/game", "/game/played"])("renders null on %s, where a game is made", (pathname) => {
+    setup({ pathname });
 
     const { container } = render(<NewGameFab />);
     expect(container.firstChild).toBeNull();
