@@ -1,10 +1,10 @@
 "use client";
 
-import { isComing } from "@/features/game/answers/answerable-game";
+import { isComing, isLeagueGame } from "@/features/game/answers/answerable-game";
 import { approveFollowRequest, declineFollowRequest } from "@/features/people/actions";
 import { Button } from "@/components/ui/button";
 import { TypographyMuted, TypographyP, TypographySmall } from "@/components/ui/typography";
-import { GameAnswer, type SportType } from "@/graphql/enums.generated";
+import { GameAnswer, type GameKind, type SportType } from "@/graphql/enums.generated";
 import { useChange } from "@/hooks/use-change";
 import { Link } from "@/i18n/navigation";
 import type { Translator } from "@/i18n/translator";
@@ -41,8 +41,8 @@ function isIn(place: Place): boolean {
   return place?.answer === GameAnswer.IN;
 }
 
-function isExpected(place: Place): boolean {
-  return isIn(place) || place?.answer === null;
+function isExpected(game: { kind: GameKind | null; viewerAthlete: Place }): boolean {
+  return isIn(game.viewerAthlete) || (isLeagueGame(game) && game.viewerAthlete?.answer === null);
 }
 
 function answerNow(
@@ -168,7 +168,7 @@ function getNotificationContent(
           time: game ? formatGameDate(format, game, "clock") : "",
           isTomorrow: game && isTomorrow(game, now) ? "yes" : "no",
           peopleIn: game ? tCount("in", { count: game.answers.count.in }) : "",
-          asks: game && isComing(game, now) && isExpected(game.viewerAthlete) ? "yes" : "no",
+          asks: game && isComing(game, now) && isExpected(game) ? "yes" : "no",
           link: renderLink,
         }),
         href: game ? `/game/${game.id}` : null,

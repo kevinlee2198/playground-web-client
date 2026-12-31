@@ -226,7 +226,7 @@ test.describe("Notifications", () => {
           __typename: "GameReminderNotification",
           id: "notif-reminder",
           ...entry,
-          game: { ...plan, id: "reminder", viewerAthlete: isIn, answers },
+          game: { ...plan, id: "reminder", kind: null, viewerAthlete: isIn, answers },
         },
       ],
       [

@@ -19,7 +19,7 @@ vi.mock("@/components/ui/toast", () => ({
 }));
 
 import { NotificationItem } from "@/features/notifications/notification-item";
-import { GameAnswer, GameStatus, SportType } from "@/graphql/enums.generated";
+import { GameAnswer, GameKind, GameStatus, SportType } from "@/graphql/enums.generated";
 import type {
   NotificationEntry_AthleteCannotComeNotification_Fragment as AthleteCannotComeNotification,
   NotificationEntry_GameQuestionNotification_Fragment as GameQuestionNotification,
@@ -131,6 +131,7 @@ describe("GameReminderNotification", () => {
       ...entry,
       game: {
         ...sunday,
+        kind: null,
         viewerAthlete: { answer: GameAnswer.IN },
         answers: { count: { in: 9 } },
         ...overrides,
@@ -139,10 +140,10 @@ describe("GameReminderNotification", () => {
   }
 
   it.each([
-    ["who is in", { answer: GameAnswer.IN }],
-    ["whose team counts on them", { answer: null }],
-  ])("asks somebody %s whether they still come, and leads to the game", (_, viewerAthlete) => {
-    renderItem(reminder({ viewerAthlete }));
+    ["who is in", {}],
+    ["whose team counts on them", { kind: GameKind.REGULAR, viewerAthlete: { answer: null } }],
+  ])("asks somebody %s whether they still come, and leads to the game", (_, overrides) => {
+    renderItem(reminder(overrides));
 
     expect(screen.getByText("Game Reminder")).toBeInTheDocument();
     expectLinkToTheGame("Soccer: Tomorrow 10:00 PM. 9 in. Still coming?");
@@ -159,6 +160,7 @@ describe("GameReminderNotification", () => {
     ["who can't", { viewerAthlete: { answer: GameAnswer.OUT } }],
     ["who waits", { viewerAthlete: { answer: GameAnswer.WAITING } }],
     ["who has no place any more", { viewerAthlete: null }],
+    ["whose answer was emptied by a move to another day", { viewerAthlete: { answer: null } }],
     ["whose game is cancelled", { gameStatus: GameStatus.CANCELLED }],
   ])("does not ask somebody %s", (_, overrides) => {
     renderItem(reminder(overrides));

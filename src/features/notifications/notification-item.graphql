@@ -64,6 +64,7 @@ fragment NotificationEntry on Notification {
   ... on GameReminderNotification {
     game {
       id
+      kind
       sportType
       ...GamePlan
       gameStatus
