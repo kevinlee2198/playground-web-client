@@ -9,7 +9,6 @@ import type { GameVisibility, SportType } from "@/graphql/enums.generated";
 import type { LogGameAthleteInput, LogGameInput } from "@/graphql/inputs.generated";
 import type { Translator } from "@/i18n/translator";
 import {
-  getAthletesPerSide,
   getFormats,
   SportFormat,
   SportTypeConfig,
@@ -44,8 +43,14 @@ export function isSingles(format: SportFormat | undefined): boolean {
 }
 
 export function placesOnSide(format: SportFormat | undefined): number {
-  if (isSingles(format)) return 1;
-  return format === SportFormat.DOUBLES ? getAthletesPerSide(format)! : MOST_ON_A_TEAM;
+  switch (format) {
+    case SportFormat.SINGLES:
+      return 1;
+    case SportFormat.DOUBLES:
+      return 2;
+    default:
+      return MOST_ON_A_TEAM;
+  }
 }
 
 type Complaints = Partial<

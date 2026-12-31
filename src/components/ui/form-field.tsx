@@ -308,12 +308,16 @@ interface DateFieldProps {
   readOnly?: boolean;
 }
 
+interface DayRange {
+  earliest: Date;
+  latest: Date;
+}
+
 interface CalendarFieldProps extends DateFieldProps {
   day: string;
   shownValue: (format: GameDateFormatter) => string;
   onDayPick: (day: string) => void;
-  earliest?: Date;
-  latest?: Date;
+  range?: DayRange;
   children?: ReactNode;
 }
 
@@ -325,8 +329,7 @@ function CalendarField({
   day,
   shownValue,
   onDayPick,
-  earliest,
-  latest,
+  range,
   children,
 }: CalendarFieldProps) {
   const format = useFormatter();
@@ -365,19 +368,14 @@ function CalendarField({
             mode="single"
             selected={shownDay}
             defaultMonth={shownDay}
-            startMonth={earliest}
-            endMonth={latest}
+            startMonth={range?.earliest}
+            endMonth={range?.latest}
             onSelect={(date) => {
               if (!date) return;
               onDayPick(localDateTimeIn(date, deviceTimeZone()).slice(0, 10));
               if (!children) setIsOpen(false);
             }}
-            disabled={
-              readOnly || [
-                ...(earliest ? [{ before: earliest }] : []),
-                ...(latest ? [{ after: latest }] : []),
-              ]
-            }
+            disabled={readOnly || (range && [{ before: range.earliest }, { after: range.latest }])}
             autoFocus
           />
           {children}
@@ -420,12 +418,7 @@ export function FormDateTimeField({ timeLabel, ...props }: FormDateTimeFieldProp
   );
 }
 
-interface FormDayFieldProps extends DateFieldProps {
-  earliest: Date;
-  latest: Date;
-}
-
-export function FormDayField(props: FormDayFieldProps) {
+export function FormDayField(props: DateFieldProps & { range: DayRange }) {
   const { field } = props;
   const day: string = field.state.value;
 

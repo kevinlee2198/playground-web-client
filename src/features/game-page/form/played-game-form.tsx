@@ -49,8 +49,7 @@ export function PlayedGameForm({ viewerId }: { viewerId: string }) {
   const [isSaving, send] = useChange();
   const [requestId] = useState(() => crypto.randomUUID());
   const [isInputRefused, setIsInputRefused] = useState(false);
-  const today = useToday();
-  const [openedOn] = useState(today);
+  const [openedOn] = useState(useToday());
   const viewer: ChosenPerson = {
     id: viewerId,
     name: t("common.labels.you"),
@@ -82,7 +81,7 @@ export function PlayedGameForm({ viewerId }: { viewerId: string }) {
     onSubmitInvalid: () => showFirstComplaint(formRef.current),
   });
 
-  const { sportType, format, sides } = useSelector(form.store, ({ values }) => values);
+  const { sportType, format, sides, score } = useSelector(form.store, ({ values }) => values);
   const chosenIds = new Set(sides.flatMap(({ people }) => people.map((person) => person.id)));
   const formats = sportType ? getFormats(sportType) : [];
   const headings = sides.map((_side, index) =>
@@ -107,7 +106,7 @@ export function PlayedGameForm({ viewerId }: { viewerId: string }) {
   function startScoreOf(sport: SportType | null) {
     if (!sport) return;
     const settings = SportTypeConfig[sport].score;
-    if (form.state.values.score?.kind === settings.kind) return;
+    if (score?.kind === settings.kind) return;
     form.setFieldValue("score", draftOf(settings, null, null, null));
   }
 
@@ -178,26 +177,24 @@ export function PlayedGameForm({ viewerId }: { viewerId: string }) {
         })}
       </FieldSet>
 
-      {sportType ? (
+      {sportType && score ? (
         <form.Field name="score">
-          {(field) =>
-            field.state.value ? (
-              <FieldSet className="min-w-0 gap-3">
-                <FieldLegend>{t("game.played.finalScore")}</FieldLegend>
-                <ScoreFields
-                  sport={sportType}
-                  draft={field.state.value}
-                  onChange={field.handleChange}
-                  nameA={nameA}
-                  nameB={nameB}
-                  start={null}
-                  limit={MAX_SETS}
-                  isSaving={isSaving}
-                  issues={field.state.meta.errors.flatMap((issue) => issue ?? [])}
-                />
-              </FieldSet>
-            ) : null
-          }
+          {(field) => (
+            <FieldSet className="min-w-0 gap-3">
+              <FieldLegend>{t("game.played.finalScore")}</FieldLegend>
+              <ScoreFields
+                sport={sportType}
+                draft={score}
+                onChange={field.handleChange}
+                nameA={nameA}
+                nameB={nameB}
+                start={null}
+                limit={MAX_SETS}
+                isSaving={isSaving}
+                issues={field.state.meta.errors.flatMap((issue) => issue ?? [])}
+              />
+            </FieldSet>
+          )}
         </form.Field>
       ) : null}
 

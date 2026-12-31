@@ -28,8 +28,7 @@ export function PlayedDayField({ field, readOnly }: PlayedDayFieldProps) {
       label={t("when")}
       required
       readOnly={readOnly}
-      earliest={earliest}
-      latest={latest}
+      range={{ earliest, latest }}
     />
   );
 }

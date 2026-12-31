@@ -47,10 +47,8 @@ export function SidePeopleField({
   const typedName = text.trim();
   const isNameTooLong = typedName.length > TYPED_NAME_MAX_LENGTH;
   const isSearchOver = search.debouncedValue === typedName && !search.isPending;
-  const invalid = {
-    "aria-invalid": complaint !== null || undefined,
-    "aria-describedby": complaint !== null ? errorId : undefined,
-  };
+  const isInvalid = complaint !== null || undefined;
+  const invalid = { "aria-invalid": isInvalid, "aria-describedby": isInvalid && errorId };
 
   function choose(person: ChosenPerson) {
     flushSync(() => {
@@ -62,7 +60,7 @@ export function SidePeopleField({
   }
 
   return (
-    <Field data-invalid={invalid["aria-invalid"]}>
+    <Field data-invalid={isInvalid}>
       {people.length > 0 ? (
         <ul ref={listRef} aria-labelledby={headingId}>
           {people.map((person) => (
