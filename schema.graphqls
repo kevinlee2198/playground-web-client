@@ -1,4 +1,4 @@
-# From the backend at 9f58bfbb5ad593edee0a3ba7c43695ffdcd2a972
+# From the backend at 2f7fe9a3f2bdb285e1d4686e6e4f97fa2db0d248
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -5062,6 +5062,8 @@ enum ReportPart {
   DISPLAY_NAME
   BIOGRAPHY
   DESCRIPTION
+  """What was written when the game was cancelled."""
+  CANCEL_NOTE
   TEAM_NAME
   GUEST_NAME
   PLACE_NAME

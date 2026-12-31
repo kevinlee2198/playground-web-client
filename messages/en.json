@@ -1208,6 +1208,7 @@
         "DISPLAY_NAME": "Display name",
         "BIOGRAPHY": "Biography",
         "DESCRIPTION": "Description",
+        "CANCEL_NOTE": "Note on cancelling",
         "TEAM_NAME": "Name of a team",
         "GUEST_NAME": "Name of a guest",
         "PLACE_NAME": "Name of the place",
