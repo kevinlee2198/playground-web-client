@@ -24,16 +24,22 @@ interface CancelGameDialogProps {
   gameId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  finalFocus?: () => HTMLElement | null;
 }
 
-export function CancelGameDialog({ gameId, open, onOpenChange }: CancelGameDialogProps) {
+export function CancelGameDialog({
+  gameId,
+  open,
+  onOpenChange,
+  finalFocus,
+}: CancelGameDialogProps) {
   const t = useTranslations("game.cancelQuestion");
   const change = useChange();
   const [isCancelling] = change;
 
   return (
     <AlertDialog open={open} onOpenChange={isCancelling ? undefined : onOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent finalFocus={finalFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>{t("title")}</AlertDialogTitle>
           <AlertDialogDescription>{t("description")}</AlertDialogDescription>
