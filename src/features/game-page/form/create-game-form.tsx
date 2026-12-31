@@ -2,22 +2,9 @@
 
 import { createGame } from "@/features/game-page/actions";
 import { Button } from "@/components/ui/button";
-import {
-  FormComboboxField,
-  FormDateTimeField,
-} from "@/components/ui/form-field";
-import {
-  BasketballFormat,
-  FootballFormat,
-  GameVisibility,
-  PickleballFormat,
-  SoccerFormat,
-  SportType,
-  StatEntryMode,
-  TennisFormat,
-  VolleyballFormat,
-} from "@/graphql/enums.generated";
-import type { CreateGameInput, GameSportInput } from "@/graphql/inputs.generated";
+import { FormDateTimeField } from "@/components/ui/form-field";
+import { GameVisibility, SportType, StatEntryMode } from "@/graphql/enums.generated";
+import type { CreateGameInput } from "@/graphql/inputs.generated";
 import type { VenueDetailsFragment } from "@/graphql/place.generated";
 import { useChange } from "@/hooks/use-change";
 import { deviceTimeZone } from "@/hooks/use-viewer-time-zone";
@@ -31,50 +18,27 @@ import type { GroupToAddToFragment } from "@/features/game-page/reads/groups-to-
 import { useForm, useSelector } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
-import { z } from "zod";
 import { plannedAudience } from "./audience-choices";
 import {
   createGameFormSchema,
+  FormatField,
   InputRefused,
   PlacesField,
   showFirstComplaint,
+  SportField,
 } from "./game-form-fields";
 import { GameRuleField, GameRulesSection } from "./game-rule-fields";
 import { GroupField, GroupFieldReadHere } from "./group-field";
 import { PlaceFields } from "./place-fields";
+import { sportInput } from "./sport-input";
 import { StatEntryModeRadioGroup } from "./stat-entry-mode-radio-group";
 import { VisibilityRadioGroup } from "./visibility-radio-group";
-
-const sportTypeOptions = Object.values(SportType);
 
 interface CreateGameFormProps {
   startDate: Date;
   venue?: VenueDetailsFragment | null;
   groups: GroupToAddToFragment[] | null;
   openedFrom?: GroupToAddToFragment;
-}
-
-function sportInput(
-  sportType: SportType,
-  format: SportFormat | undefined,
-  rules: Partial<GameRules>,
-): GameSportInput {
-  switch (sportType) {
-    case SportType.BASEBALL:
-      return { baseball: rules };
-    case SportType.BASKETBALL:
-      return { basketball: { format: z.enum(BasketballFormat).parse(format), ...rules } };
-    case SportType.FOOTBALL:
-      return { football: { format: z.enum(FootballFormat).parse(format), ...rules } };
-    case SportType.PICKLEBALL:
-      return { pickleball: { format: z.enum(PickleballFormat).parse(format), ...rules } };
-    case SportType.TENNIS:
-      return { tennis: { format: z.enum(TennisFormat).parse(format), ...rules } };
-    case SportType.VOLLEYBALL:
-      return { volleyball: { format: z.enum(VolleyballFormat).parse(format), ...rules } };
-    case SportType.SOCCER:
-      return { soccer: { format: z.enum(SoccerFormat).parse(format), ...rules } };
-  }
 }
 
 export function CreateGameForm({
@@ -176,19 +140,7 @@ export function CreateGameForm({
           },
         }}
       >
-        {(field) => (
-          <FormComboboxField
-            field={field}
-            label={t("game.form.sportType")}
-            required
-            readOnly={isPending}
-            placeholder={t("game.form.selectSport")}
-            options={sportTypeOptions.map((sport) => ({
-              value: sport,
-              label: t(`sports.${sport}`),
-            }))}
-          />
-        )}
+        {(field) => <SportField field={field} readOnly={isPending} />}
       </form.Field>
 
       {availableFormats.length > 0 && (
@@ -197,17 +149,7 @@ export function CreateGameForm({
           listeners={{ onChange: ({ value }) => suggestPlaces(value) }}
         >
           {(field) => (
-            <FormComboboxField
-              field={field}
-              label={t("game.form.sportFormat")}
-              required
-              readOnly={isPending}
-              placeholder={t("game.form.selectFormat")}
-              options={availableFormats.map((fmt) => ({
-                value: fmt,
-                label: t(`sportFormats.${fmt}`),
-              }))}
-            />
+            <FormatField field={field} formats={availableFormats} readOnly={isPending} />
           )}
         </form.Field>
       )}
@@ -292,7 +234,7 @@ export function CreateGameForm({
         </GameRulesSection>
       )}
 
-      {isInputRefused && <InputRefused />}
+      {isInputRefused && <InputRefused>{t("game.errors.checkGame")}</InputRefused>}
 
       <div className="flex justify-end gap-3 pt-2">
         <Button type="submit" disabled={isPending} focusableWhenDisabled>

@@ -3,28 +3,24 @@
 import { saveGameScore } from "@/features/game-page/score-actions";
 import type { GameDetailFragment, GameSideFragment } from "@/features/game/game-detail.generated";
 import { sideName } from "@/features/game/score/side-name";
-import { PointsFields } from "@/features/game-page/scoreboard/points-fields";
 import {
   draftOf,
   draftSchema,
+  MAX_SETS,
   type ScoreDraft,
   toSideScores,
 } from "@/features/game-page/scoreboard/score-draft";
-import type { ScoreIssue } from "@/features/game-page/scoreboard/score-rows";
-import { SetsFields } from "@/features/game-page/scoreboard/sets-fields";
-import { TennisFields } from "@/features/game-page/scoreboard/tennis-fields";
+import { ScoreFields } from "@/features/game-page/scoreboard/score-fields";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { GameStatus } from "@/graphql/enums.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
 import type { useChange } from "@/hooks/use-change";
-import { getSetUnit, SportTypeConfig, type SportScoreSettings } from "@/lib/constants";
+import { SportTypeConfig, type SportScoreSettings } from "@/lib/constants";
 import { rulesOf } from "@/features/game/game-rules";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { useRef } from "react";
-
-const MAX_SETS = 25;
 
 function setLimit(metadata: GameMetadataFragment, saved: ScoreDraft): number {
   if (saved.kind === "points") return 0;
@@ -48,7 +44,6 @@ export function ScoreForm({
 }: ScoreFormProps) {
   const t = useTranslations();
   const settings: SportScoreSettings = SportTypeConfig[game.sportType].score;
-  const unit = getSetUnit(game.sportType);
   const start = game.gameStatus === GameStatus.IN_PROGRESS ? 0 : null;
   const saved = draftOf(settings, sideA.score, sideB.score, start);
   const limit = setLimit(game.metadata, saved);
@@ -84,31 +79,6 @@ export function ScoreForm({
       formRef.current?.querySelector<HTMLInputElement>("[aria-invalid=true]")?.focus(),
   });
 
-  function renderFields(
-    draft: ScoreDraft,
-    onChange: (draft: ScoreDraft) => void,
-    issues: ScoreIssue[],
-  ) {
-    const shared = {
-      onChange,
-      nameA: sideName(sideA, game.participationType, t),
-      nameB: sideName(sideB, game.participationType, t),
-      isSaving,
-      issues,
-    };
-    const cards = { start, unit, limit };
-    switch (draft.kind) {
-      case "points":
-        return <PointsFields value={draft} {...shared} />;
-      case "sets":
-        return <SetsFields value={draft} {...shared} {...cards} />;
-      case "tennis":
-        return <TennisFields value={draft} {...shared} {...cards} />;
-      default:
-        draft satisfies never;
-    }
-  }
-
   return (
     <form
       ref={formRef}
@@ -124,11 +94,17 @@ export function ScoreForm({
           const issues = field.state.meta.errors.filter((issue) => issue !== undefined);
           return (
             <>
-              {renderFields(
-                field.state.value,
-                field.handleChange,
-                issues.filter(({ path }) => path !== undefined),
-              )}
+              <ScoreFields
+                sport={game.sportType}
+                draft={field.state.value}
+                onChange={field.handleChange}
+                nameA={sideName(sideA, game.participationType, t)}
+                nameB={sideName(sideB, game.participationType, t)}
+                start={start}
+                limit={limit}
+                isSaving={isSaving}
+                issues={issues.filter(({ path }) => path !== undefined)}
+              />
               <FieldError errors={issues.filter(({ path }) => path === undefined)} />
             </>
           );

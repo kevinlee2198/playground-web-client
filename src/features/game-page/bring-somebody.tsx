@@ -24,6 +24,7 @@ import { useChange } from "@/hooks/use-change";
 import { useFirstPage } from "@/hooks/use-first-page";
 import { useNextPages } from "@/hooks/use-next-pages";
 import type { Translator } from "@/i18n/translator";
+import { TYPED_NAME_MAX_LENGTH } from "@/lib/constants";
 import { useForm } from "@tanstack/react-form";
 import { UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -32,7 +33,6 @@ import { z } from "zod";
 import { participantsTitle } from "./participants-title";
 import { useRequestIds } from "./use-request-ids";
 
-const NAME_MAX_LENGTH = 50;
 const NO_TEAM = "";
 
 function bringSchema(t: Translator) {
@@ -41,7 +41,7 @@ function bringSchema(t: Translator) {
       .string()
       .trim()
       .min(1, t("common.errors.required"))
-      .max(NAME_MAX_LENGTH, t("common.errors.tooLong", { max: NAME_MAX_LENGTH })),
+      .max(TYPED_NAME_MAX_LENGTH, t("common.errors.tooLong", { max: TYPED_NAME_MAX_LENGTH })),
     sideId: z.string(),
   });
 }

@@ -1,0 +1,114 @@
+import {
+  draftSchema,
+  isEntered,
+  type ScoreDraft,
+  toSideScores,
+} from "@/features/game-page/scoreboard/score-draft";
+import type { ScoreIssue } from "@/features/game-page/scoreboard/score-rows";
+import type { GameVisibility, SportType } from "@/graphql/enums.generated";
+import type { LogGameAthleteInput, LogGameInput } from "@/graphql/inputs.generated";
+import type { Translator } from "@/i18n/translator";
+import {
+  getAthletesPerSide,
+  getFormats,
+  SportFormat,
+  SportTypeConfig,
+  TYPED_NAME_MAX_LENGTH,
+} from "@/lib/constants";
+import { sportInput } from "./sport-input";
+
+const MOST_ON_A_TEAM = 50;
+
+export interface ChosenPerson {
+  id: string;
+  name: string;
+  athlete: LogGameAthleteInput;
+}
+
+export interface PlayedSide {
+  name: string;
+  people: ChosenPerson[];
+}
+
+export interface PlayedGame {
+  sportType: SportType;
+  format: SportFormat | undefined;
+  day: string;
+  sides: PlayedSide[];
+  score: ScoreDraft | null;
+  visibility: GameVisibility;
+}
+
+export function isSingles(format: SportFormat | undefined): boolean {
+  return format === SportFormat.SINGLES;
+}
+
+export function placesOnSide(format: SportFormat | undefined): number {
+  if (isSingles(format)) return 1;
+  return format === SportFormat.DOUBLES ? getAthletesPerSide(format)! : MOST_ON_A_TEAM;
+}
+
+type Complaints = Partial<
+  Record<
+    "sportType" | "format" | "score" | `sides[${number}].name` | `sides[${number}].people`,
+    ScoreIssue[]
+  >
+>;
+
+export function complaintsAbout(
+  { sportType, format, sides, score }: PlayedGame,
+  t: Translator,
+): { fields: Complaints } | undefined {
+  const fields: Complaints = {};
+  if (!sportType) {
+    fields.sportType = [{ message: t("game.form.selectSport") }];
+  } else if (!format && getFormats(sportType).length > 0) {
+    fields.format = [{ message: t("game.form.selectFormat") }];
+  }
+
+  const places = placesOnSide(format);
+  for (const [index, { name, people }] of sides.entries()) {
+    if (!isSingles(format) && name.trim().length > TYPED_NAME_MAX_LENGTH) {
+      const message = t("common.errors.tooLong", { max: TYPED_NAME_MAX_LENGTH });
+      fields[`sides[${index}].name`] = [{ message }];
+    }
+    if (places < MOST_ON_A_TEAM && (people.length === 0 || people.length > places)) {
+      const message = t(places === 1 ? "game.played.onePerSide" : "game.played.oneOrTwoPerTeam");
+      fields[`sides[${index}].people`] = [{ message }];
+    }
+  }
+
+  if (sportType && score && isEntered(score)) {
+    const { error } = draftSchema(SportTypeConfig[sportType].score, t).safeParse(score);
+    if (error) fields.score = error.issues;
+  }
+  return Object.keys(fields).length > 0 ? { fields } : undefined;
+}
+
+export function playedGameInput(
+  { sportType, format, day, sides, score, visibility }: PlayedGame,
+  requestId: string,
+  timeZone: string,
+  t: Translator,
+): LogGameInput {
+  const scores =
+    score && isEntered(score)
+      ? toSideScores(draftSchema(SportTypeConfig[sportType].score, t).parse(score))
+      : [];
+
+  return {
+    requestId,
+    sport: sportInput(sportType, format, {}),
+    start: { date: day, timeZone },
+    sides: sides.map(({ name, people }, index) => {
+      const nameIfEmpty =
+        people.length === 0 ? t("game.played.team", { number: index + 1 }) : undefined;
+      return {
+        name: isSingles(format) ? undefined : name.trim() || nameIfEmpty,
+        athletes: people.map(({ athlete }) => athlete),
+        score: scores.at(index),
+      };
+    }),
+    visibility,
+  };
+}

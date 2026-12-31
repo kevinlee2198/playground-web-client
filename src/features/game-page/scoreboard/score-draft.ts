@@ -5,6 +5,7 @@ import type { Translator } from "@/i18n/translator";
 import type { SportScoreSettings } from "@/lib/constants";
 import { z } from "zod";
 
+export const MAX_SETS = 25;
 const MAX_POINTS = 999;
 const MAX_GAMES = 99;
 const MAX_TIEBREAK_POINTS = 99;
@@ -62,6 +63,11 @@ export function draftOf(
       };
     }
   }
+}
+
+export function isEntered(draft: ScoreDraft): boolean {
+  const parts = draft.kind === "points" ? [draft] : draft.sets;
+  return parts.some(({ a, b }) => a !== null || b !== null);
 }
 
 export function draftSchema(

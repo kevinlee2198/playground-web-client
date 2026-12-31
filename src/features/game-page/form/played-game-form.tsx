@@ -1,0 +1,225 @@
+"use client";
+
+import { Button } from "@/components/ui/button";
+import { FieldLegend, FieldSet } from "@/components/ui/field";
+import { FormTextField } from "@/components/ui/form-field";
+import { gamePath } from "@/features/game/game-link";
+import { enteredNameOf } from "@/features/game/score/side-name";
+import { logGame } from "@/features/game-page/actions";
+import {
+  draftOf,
+  MAX_SETS,
+  type ScoreDraft,
+} from "@/features/game-page/scoreboard/score-draft";
+import { ScoreFields } from "@/features/game-page/scoreboard/score-fields";
+import { GameBelongsTo, type SportType } from "@/graphql/enums.generated";
+import { useChange } from "@/hooks/use-change";
+import { deviceTimeZone } from "@/hooks/use-viewer-time-zone";
+import { useRouter } from "@/i18n/navigation";
+import { getFormats, type SportFormat, SportTypeConfig } from "@/lib/constants";
+import { useForm, useSelector } from "@tanstack/react-form";
+import { useTranslations } from "next-intl";
+import { type KeyboardEvent, useId, useRef, useState } from "react";
+import { audienceChoices, homeIn } from "./audience-choices";
+import { FormatField, InputRefused, showFirstComplaint, SportField } from "./game-form-fields";
+import { PlayedDayField, useToday } from "./played-day-field";
+import {
+  type ChosenPerson,
+  complaintsAbout,
+  isSingles,
+  type PlayedGame,
+  type PlayedSide,
+  placesOnSide,
+  playedGameInput,
+} from "./played-game";
+import { SidePeopleField } from "./side-people-field";
+import { VisibilityRadioGroup } from "./visibility-radio-group";
+
+const HOME = homeIn(null);
+const AUDIENCES = audienceChoices(GameBelongsTo.NOTHING, true);
+
+function keepEnterFromSaving(event: KeyboardEvent) {
+  if (event.key === "Enter" && event.target instanceof HTMLInputElement) event.preventDefault();
+}
+
+export function PlayedGameForm({ viewerId }: { viewerId: string }) {
+  const t = useTranslations();
+  const id = useId();
+  const router = useRouter();
+  const [isSaving, send] = useChange();
+  const [requestId] = useState(() => crypto.randomUUID());
+  const [isInputRefused, setIsInputRefused] = useState(false);
+  const today = useToday();
+  const [openedOn] = useState(today);
+  const viewer: ChosenPerson = {
+    id: viewerId,
+    name: t("common.labels.you"),
+    athlete: { userId: viewerId },
+  };
+
+  const formRef = useRef<HTMLFormElement>(null);
+  const form = useForm({
+    defaultValues: {
+      sportType: undefined as unknown as SportType,
+      format: undefined as SportFormat | undefined,
+      day: openedOn,
+      sides: [
+        { name: "", people: [viewer] },
+        { name: "", people: [] },
+      ] as PlayedSide[],
+      score: null as ScoreDraft | null,
+      visibility: AUDIENCES[0],
+    } satisfies PlayedGame,
+    validators: { onSubmit: ({ value }) => complaintsAbout(value, t) },
+    onSubmit: ({ value }) => {
+      const input = playedGameInput(value, requestId, deviceTimeZone(), t);
+      setIsInputRefused(false);
+      send((owner) => logGame(owner, input), {
+        worked: ({ game }) => router.push(gamePath(game)),
+        input: () => setIsInputRefused(true),
+      });
+    },
+    onSubmitInvalid: () => showFirstComplaint(formRef.current),
+  });
+
+  const { sportType, format, sides } = useSelector(form.store, ({ values }) => values);
+  const chosenIds = new Set(sides.flatMap(({ people }) => people.map((person) => person.id)));
+  const formats = sportType ? getFormats(sportType) : [];
+  const headings = sides.map((_side, index) =>
+    t(isSingles(format) ? "game.played.side" : "game.played.team", { number: index + 1 }),
+  );
+  const [nameA, nameB] = sides.map(
+    ({ name, people }, index) =>
+      enteredNameOf({
+        name: isSingles(format) ? null : name.trim(),
+        athletes: people.map((person) => ({ person: { name: person.name } })),
+      }) ?? headings[index],
+  );
+
+  function forgetComplaintsAboutSides() {
+    for (const index of sides.keys()) {
+      for (const part of ["name", "people"] as const) {
+        form.setFieldMeta(`sides[${index}].${part}`, (meta) => ({ ...meta, errorMap: {} }));
+      }
+    }
+  }
+
+  function startScoreOf(sport: SportType | null) {
+    if (!sport) return;
+    const settings = SportTypeConfig[sport].score;
+    if (form.state.values.score?.kind === settings.kind) return;
+    form.setFieldValue("score", draftOf(settings, null, null, null));
+  }
+
+  return (
+    <form
+      ref={formRef}
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        form.handleSubmit();
+      }}
+      className="space-y-6"
+    >
+      <form.Field
+        name="sportType"
+        listeners={{
+          onChange: ({ value }) => {
+            form.setFieldValue("format", undefined);
+            forgetComplaintsAboutSides();
+            startScoreOf(value);
+          },
+        }}
+      >
+        {(field) => <SportField field={field} readOnly={isSaving} />}
+      </form.Field>
+
+      {formats.length > 0 ? (
+        <form.Field name="format" listeners={{ onChange: forgetComplaintsAboutSides }}>
+          {(field) => <FormatField field={field} formats={formats} readOnly={isSaving} />}
+        </form.Field>
+      ) : null}
+
+      <form.Field name="day">
+        {(field) => <PlayedDayField field={field} readOnly={isSaving} />}
+      </form.Field>
+
+      <FieldSet disabled={isSaving} onKeyDown={keepEnterFromSaving}>
+        <FieldLegend>{t("game.played.who")}</FieldLegend>
+        {headings.map((heading, index) => {
+          const headingId = `${id}-side-${index}`;
+          return (
+            <FieldSet key={index} className="min-w-0 gap-4 rounded-md border p-4">
+              <FieldLegend id={headingId} variant="label" className="mb-0 px-1">
+                {heading}
+              </FieldLegend>
+              {isSingles(format) ? null : (
+                <form.Field name={`sides[${index}].name`}>
+                  {(field) => (
+                    <FormTextField field={field} label={t("game.participants.teamName")} />
+                  )}
+                </form.Field>
+              )}
+              <form.Field name={`sides[${index}].people`}>
+                {(field) => (
+                  <SidePeopleField
+                    headingId={headingId}
+                    people={field.state.value}
+                    onChange={field.handleChange}
+                    places={placesOnSide(format)}
+                    chosenIds={chosenIds}
+                    viewer={viewer}
+                    complaint={field.state.meta.errors[0]?.message ?? null}
+                  />
+                )}
+              </form.Field>
+            </FieldSet>
+          );
+        })}
+      </FieldSet>
+
+      {sportType ? (
+        <form.Field name="score">
+          {(field) =>
+            field.state.value ? (
+              <FieldSet className="min-w-0 gap-3">
+                <FieldLegend>{t("game.played.finalScore")}</FieldLegend>
+                <ScoreFields
+                  sport={sportType}
+                  draft={field.state.value}
+                  onChange={field.handleChange}
+                  nameA={nameA}
+                  nameB={nameB}
+                  start={null}
+                  limit={MAX_SETS}
+                  isSaving={isSaving}
+                  issues={field.state.meta.errors.flatMap((issue) => issue ?? [])}
+                />
+              </FieldSet>
+            ) : null
+          }
+        </form.Field>
+      ) : null}
+
+      <form.Field name="visibility">
+        {(field) => (
+          <VisibilityRadioGroup
+            home={HOME}
+            choices={AUDIENCES}
+            value={field.state.value}
+            onChange={field.handleChange}
+            disabled={isSaving}
+          />
+        )}
+      </form.Field>
+
+      {isInputRefused ? <InputRefused>{t("game.played.checkGame")}</InputRefused> : null}
+
+      <div className="flex justify-end pt-2">
+        <Button type="submit" className="min-h-11" disabled={isSaving} focusableWhenDisabled>
+          {isSaving ? t("common.pending.saving") : t("common.actions.save")}
+        </Button>
+      </div>
+    </form>
+  );
+}

@@ -171,6 +171,23 @@
       "pointsPerSet": "Points Per Set",
       "pointsPerFinalSet": "Points Per Final Set"
     },
+    "played": {
+      "planOrPlayed": "Plan or add a game",
+      "plan": "Plan a game",
+      "add": "Add a played game",
+      "when": "When did you play?",
+      "who": "Who played?",
+      "team": "Team {number, number}",
+      "side": "Side {number, number}",
+      "addPlayers": "Add Players",
+      "searchOrType": "Search people or type a name…",
+      "addNamed": "Add “{name}”",
+      "addMe": "Add me",
+      "onePerSide": "Choose one person for each side.",
+      "oneOrTwoPerTeam": "Choose one or two people for each team.",
+      "finalScore": "Final score",
+      "checkGame": "Check the date, the time and the people."
+    },
     "status": {
       "SCHEDULED": "Upcoming",
       "IN_PROGRESS": "Live",
@@ -921,7 +938,6 @@
     "sendInvitations": "Send Invitations",
     "takeBack": "Take back",
     "takeBackNamed": "Take back the invitation to {name}",
-    "chosen": "Chosen",
     "notInvited": "Not invited: {names}"
   },
   "leagues": {
@@ -1337,6 +1353,7 @@
     "recent": "Recent",
     "clearAll": "Clear all",
     "results": "Results",
+    "chosen": "Chosen",
     "viewAllResults": "View all results",
     "title": "Search",
     "openSearch": "Open search"
