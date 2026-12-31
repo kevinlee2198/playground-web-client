@@ -1,0 +1,10 @@
+query ReportedFile($caseId: ID!) {
+  reportCase(id: $caseId) {
+    copies {
+      number
+      file {
+        url
+      }
+    }
+  }
+}

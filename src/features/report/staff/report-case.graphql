@@ -1,0 +1,52 @@
+query ReportCase($id: ID!) {
+  reportCase(id: $id) {
+    ...StaffReportCase
+  }
+}
+
+fragment StaffReportCase on ReportCase {
+  id
+  kind
+  waiting {
+    ...WaitingFacts
+  }
+  responsible {
+    ...ReportedPerson
+  }
+  copies {
+    ...ReportedCopy
+  }
+  reports {
+    number
+    reporter {
+      ...ReportedPerson
+    }
+    createdDate
+    reason
+    note
+  }
+  actions {
+    id
+    decision
+    createdDate
+    decidedBy {
+      ...ReportedPerson
+    }
+  }
+}
+
+fragment ReportedCopy on ReportCopy {
+  number
+  createdDate
+  lines {
+    part
+    text
+    author {
+      ...ReportedPerson
+    }
+    writtenAt
+  }
+  file {
+    isVideo
+  }
+}

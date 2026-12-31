@@ -1162,7 +1162,75 @@
     "notTold": "We don’t tell them who reported it.",
     "mayGuess": "If we remove it, they may guess.",
     "askOrganizer": "A wrong score or time? Ask the organizer.",
-    "thanks": "Thank you. We look at every report, and at urgent ones within a day."
+    "thanks": "Thank you. We look at every report, and at urgent ones within a day.",
+    "staff": {
+      "title": "Reports",
+      "view": {
+        "waiting": "Waiting",
+        "decided": "Decided"
+      },
+      "nothingWaiting": "Nothing is waiting.",
+      "nothingDecided": "Nothing was decided yet.",
+      "firstWaiting": "The first {count, number}",
+      "kind": {
+        "PERSON": "Person",
+        "GAME": "Game",
+        "CHAT_MESSAGE": "Message",
+        "GAME_MEDIA": "Picture or video"
+      },
+      "urgent": "Urgent",
+      "reports": "{count, plural, one {# report} other {# reports}}",
+      "since": "since {date}",
+      "decision": {
+        "DISMISS": "Dismissed by {name}"
+      },
+      "copies": {
+        "title": "What was reported",
+        "asOf": "As it was on {date}",
+        "empty": "No text and no picture.",
+        "picture": "A picture"
+      },
+      "part": {
+        "MESSAGE": "Reported message",
+        "EARLIER_MESSAGE": "Before it",
+        "CHAT_NAME": "Name of the chat",
+        "DISPLAY_NAME": "Display name",
+        "BIOGRAPHY": "Biography",
+        "DESCRIPTION": "Description",
+        "TEAM_NAME": "Name of a team",
+        "GUEST_NAME": "Name of a guest",
+        "PLACE_NAME": "Name of the place",
+        "TITLE": "Title",
+        "ADDRESS": "Address of the link"
+      },
+      "file": {
+        "picture": {
+          "label": "The reported picture",
+          "show": "Show the picture",
+          "hide": "Hide the picture"
+        },
+        "video": {
+          "label": "The reported video",
+          "show": "Show the video",
+          "hide": "Hide the video"
+        }
+      },
+      "responsible": {
+        "title": "The person behind it",
+        "nobody": "Nobody with an account."
+      },
+      "reportsTitle": "The reports",
+      "decisionsTitle": "Decided before",
+      "dismiss": {
+        "action": "Dismiss",
+        "question": "Dismiss these reports?",
+        "description": "Nothing changes, and the person behind it learns nothing. Whoever reported it reads that we took no action."
+      },
+      "procedure": {
+        "title": "Procedure for urgent reports",
+        "notWritten": "Not written yet."
+      }
+    }
   },
   "settings": {
     "display": {
@@ -1215,7 +1283,8 @@
         "AddedToGameNotification": "{hasAddedBy, select, yes {<link>{displayName}</link>} other {Someone}} added you to {hasGame, select, yes {a {sportType} game on {date}} other {a game}}",
         "GameInvitationReceivedNotification": "<link>{inviterName}</link> invited you to {hasGame, select, yes {a {sportType} game} other {a game that's no longer available}}",
         "FollowRequestReceivedNotification": "<link>{displayName}</link> requested to follow you",
-        "FollowRequestApprovedNotification": "<link>{displayName}</link> approved your follow request"
+        "FollowRequestApprovedNotification": "<link>{displayName}</link> approved your follow request",
+        "ReportDecidedNotification": "{actionTaken, select, yes {We looked at your report and took action.} other {We looked at your report and took no action.}}"
       },
       "unknown": "You have a new notification"
     }

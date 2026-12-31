@@ -1,0 +1,19 @@
+query WaitingReportCases {
+  waitingReportCases {
+    ...WaitingCase
+  }
+}
+
+fragment WaitingCase on ReportCase {
+  id
+  kind
+  waiting {
+    ...WaitingFacts
+  }
+}
+
+fragment WaitingFacts on WaitingReports {
+  urgent
+  count
+  since
+}

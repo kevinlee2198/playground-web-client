@@ -1,0 +1,8 @@
+mutation DecideReport($input: DecideReportInput!) {
+  decideReport(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
