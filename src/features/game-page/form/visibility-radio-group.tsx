@@ -20,6 +20,7 @@ export function VisibilityRadioGroup({ home, choices, ...props }: VisibilityRadi
 
   return (
     <ChoiceCardRadioGroup
+      key={choices.join()}
       {...props}
       legend={t("label")}
       options={choices.map((visibility) => ({

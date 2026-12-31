@@ -26,6 +26,7 @@ export function participationTypeOf(metadata: MockGame["metadata"]): MockGame["p
 export const nothingAllowed = {
   canUpdate: false,
   canSetVisibility: false,
+  canChangeGroup: false,
   canDelete: false,
   canStart: false,
   canEnd: false,

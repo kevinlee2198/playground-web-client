@@ -9,6 +9,9 @@ mutation CreateGame($input: CreateGameInput!) {
     ... on RefusedError {
       reference
     }
+    ... on InputError {
+      reference
+    }
   }
 }
 

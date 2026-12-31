@@ -2,6 +2,7 @@ import { GamesDocument } from "@/features/find-games/reads/games.generated";
 import { ChosenVenueDocument } from "@/features/game-page/form/chosen-venue.generated";
 import { LatestGamesAtVenueDocument, VenuePageDocument } from "@/features/venue/venue-page.generated";
 import { answer } from "../fixtures/graphql-mock";
+import { answerGroupsToAddTo } from "../fixtures/group-answers";
 import { waitUntilLive } from "../fixtures/live-control";
 import { mockGameCard, mockGameList } from "../fixtures/mock-data/game-cards";
 import { mockTeam, pointsScore } from "../fixtures/mock-data/games";
@@ -168,6 +169,7 @@ test.describe("Venue Page", () => {
     letKeycloakAnswer(next);
     answerVenue(next);
     answerVenueGames(next);
+    answerGroupsToAddTo(next);
     next.onFetch(
       answer(ChosenVenueDocument, ({ id }) => {
         expect(id).toBe("9");

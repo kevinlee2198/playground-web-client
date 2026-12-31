@@ -1,4 +1,4 @@
-# From the backend at b5acce70c1b1dc7c8025a5031376b417db2b87b8
+# From the backend at 39bf63f28059329178b304305a7957fed008ef87
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -1484,6 +1484,12 @@ type GameAthlete {
   """Without a name for a visitor to a planned game with the visibility LINK."""
   person: Person!
   """
+  The number on their shirt: the one they have on the League's team this side was made from, as it is now, or had when
+  they were on it last. Null when they have none or never were on that team. Beside a person without a name only members
+  of the League get it.
+  """
+  number: String
+  """
   Null when they have not answered, and when it is not for the viewer (see GameAnswers). The viewer always gets their own,
   and everybody gets IN outside a League's game.
   """
@@ -1528,8 +1534,8 @@ type Game implements Node {
   localStart: LocalDateTime!
   """
   IANA time zone of the place where the game is played, e.g. "America/New_York".
-  From the coordinates of the place; without them the zone of the league or group, or else of the device that made
-  the game.
+  From the coordinates of the place; without them the zone of the league, or of the group for a weekly game, or else of
+  the device that made the game.
   """
   timeZone: String!
   """The planned end. Null when none was planned. Ending the game does not change it."""
@@ -1678,6 +1684,12 @@ enum GameAction {
   admins, and for nobody while the League is UNLISTED.
   """
   SET_VISIBILITY
+  """
+  Change what Group the game is in, with updateGame. While the game belongs to nothing, for its owner: move it into a
+  Group. In a Group, for the Group's admins: take it out, but not while the game has no owner, because then nobody would
+  run it. False for a game made by a weekly series, a League's game and a cancelled one.
+  """
+  CHANGE_GROUP
   """
   For the owner, and for the admins of the game's League or Group. In a League only for its admins, and for nobody once
   the result is final or the game was forfeited.
@@ -2050,7 +2062,8 @@ input CreateGameInput {
   """Where at the place, such as "Court 3". At most 50 characters, and only together with a place."""
   court: String
   """
-  Defaults to PUBLIC if not provided.
+  Defaults to PUBLIC if not provided, and to PRIVATE in a Group. A Group's game accepts PUBLIC, LINK or PRIVATE; anything
+  else returns an InputError. Only the Group's admins may choose PUBLIC or LINK.
   """
   visibility: GameVisibility
   """
@@ -2059,6 +2072,11 @@ input CreateGameInput {
   statEntryMode: StatEntryMode
   """How many people can be in. Omit for no limit."""
   places: PositiveInt
+  """
+  The Group the game is planned in, for a viewer with Group.can(action: ADD_GAME). Its members then answer the game
+  without an invitation, and the viewer owns it but is not in it until they answer. Omit for a game of no Group.
+  """
+  groupId: ID
 }
 
 """When a game was played, at the place."""
@@ -2106,8 +2124,13 @@ input LogGameInput {
   place: PlaceInput
   """Where at the place, such as "Court 3". At most 50 characters, and only together with a place."""
   court: String
-  """LINK or PRIVATE; any other returns an InputError."""
+  """LINK or PRIVATE; any other returns an InputError. In a Group only its admins may choose LINK."""
   visibility: GameVisibility!
+  """
+  The Group whose game this was, for a viewer with Group.can(action: ADD_GAME). Everybody in it sees the game. Omit for a
+  game of no Group.
+  """
+  groupId: ID
 }
 
 type LogGameResponse {
@@ -2168,6 +2191,12 @@ input UpdateGameInput {
   InputError.
   """
   kind: GameKind
+  """
+  Omit to leave unchanged. A Group moves the game into it, null takes the game out of its Group. Either needs
+  can(action: CHANGE_GROUP), and moving in also Group.can(action: ADD_GAME). A game of one Group goes into another only
+  after it was taken out. Moving in turns PROTECTED into PRIVATE; otherwise who can view the game stays as chosen.
+  """
+  groupId: ID
 }
 
 """
@@ -2299,7 +2328,7 @@ type ResumeGameResponse {
   game: Game!
 }
 
-union CreateGameResult = CreateGameResponse | RefusedError
+union CreateGameResult = CreateGameResponse | RefusedError | InputError
 union LogGameResult = LogGameResponse | RefusedError | InputError | RateLimitedError
 union UpdateGameResult = UpdateGameResponse | RefusedError | InputError
 union SaveGameScoreResult = SaveGameScoreResponse | RefusedError | InputError
@@ -2817,6 +2846,11 @@ enum GroupAction {
   ADD_MEMBER
   """Invite people and share the link, for its administrators. False once it is archived."""
   INVITE
+  """
+  Plan a game in this Group with createGame, add a played one with logGame, and move an own game in with updateGame. For
+  every member. False once it is archived.
+  """
+  ADD_GAME
   """False for who is not a member, and for the only administrator."""
   LEAVE
 }
@@ -2975,8 +3009,9 @@ type InvitationConnection implements Connection {
 }
 
 """
-The one good link of a League or a Group. Everybody who opens it can join as a MEMBER, any number of people, until it
-expires or is revoked. What goes into the address is in ShareInviteLinkResponse only.
+The one good link of a League, a Group or a LeagueTeam. Everybody who opens it can join as a MEMBER, any number of
+people, until it expires or is revoked. A team's link puts them on the team too, and ends when its captain is captain no
+longer, or when the team or its Season ends. What goes into the address is in ShareInviteLinkResponse only.
 """
 type InviteLink {
   id: ID!
@@ -2990,6 +3025,28 @@ type InviteLinkPage {
   sport: SportType
   """Whether everybody can see who is in it, as in a PUBLIC League. Otherwise only those who are in it can."""
   namesArePublic: Boolean!
+  """The team that whoever joins is put on. Null for the link of a League or a Group."""
+  team: InviteLinkTeam
+  """
+  Another team of the same Season that the viewer is on. `joinByLink` is then refused: only the League's admins put
+  somebody on a second team.
+  """
+  viewerTeam: InviteLinkTeam
+  """Whether the team has no captain yet, so that who joins can be it. False for the link of a League or a Group."""
+  canBeCaptain: Boolean!
+}
+
+"""A LeagueTeam as somebody sees it who may not be in its League."""
+type InviteLinkTeam {
+  name: String!
+}
+
+"""Whose link is meant. An Organization has none."""
+input InviteLinkPlaceInput @oneOf {
+  leagueId: ID
+  groupId: ID
+  organizationId: ID
+  teamId: ID
 }
 
 type InviteMembersResponse {
@@ -3027,6 +3084,8 @@ type RevokeInviteLinkResponse {
 type JoinByLinkResponse {
   """What the viewer is in now."""
   community: Community!
+  """The team the viewer is on now. Null for the link of a League or a Group."""
+  team: LeagueTeam
 }
 
 union InviteMembersResult = InviteMembersResponse | InputError | RefusedError | RateLimitedError
@@ -3049,7 +3108,8 @@ extend type Query {
   """
   The page of an invite link, also for somebody who is not signed in. Null for every link that does not work for the
   viewer: a wrong one, one that expired or was revoked, one of an archived League or Group, and any link of one that
-  the viewer was removed from.
+  the viewer was removed from. So is a team's link once the team is archived or its Season is over, and for whoever
+  somebody else took off the team.
   """
   inviteLink(token: String!): InviteLinkPage
 }
@@ -3077,24 +3137,41 @@ extend type Mutation {
   """Take an open invitation back. Administrators only. Nobody is told. Revoking it again changes nothing."""
   revokeInvitation(invitationId: ID!): RevokeInvitationResult!
   """
-  Give the link of a League or a Group and make it good for 30 days from now. Administrators only. There is one link:
-  sharing again gives the same one, until it is revoked. Refused for an Organization, which people join by invitation
-  only, and once it is archived.
+  Give the link of a League, a Group or a LeagueTeam and make it good for 30 days from now. Administrators only, and for
+  a team its captain too. There is one link for each: sharing again gives the same one, until it is revoked. Refused for
+  an Organization, which people join by invitation only, once it is archived, and for a team once its Season is over.
   """
-  shareInviteLink(in: CommunityRefInput!): ShareInviteLinkResult!
+  shareInviteLink(in: InviteLinkPlaceInput!): ShareInviteLinkResult!
   """
-  End a link for good. Administrators only. The next one that is shared is another. Revoking it again changes nothing.
+  End a link for good, for whoever may share it. The next one that is shared is another. Revoking it again changes
+  nothing.
   """
   revokeInviteLink(linkId: ID!): RevokeInviteLinkResult!
   """
-  Join by a link, as a MEMBER. Joining where the viewer is already in changes nothing. Refused for every link that
-  `inviteLink` answers with null, without saying why.
+  Join by a link, as a MEMBER, and by a team's link also as a player of the team. Joining where the viewer is already in
+  changes nothing. Refused for every link that `inviteLink` answers with null, without saying why, and for a team's link
+  as a whole while the viewer is on another team of the Season.
   """
-  joinByLink(token: String!): JoinByLinkResult!
+  joinByLink(
+    token: String!
+    """
+    Be the captain of the team, if it has none at that moment; otherwise a player like any other. Means nothing for the
+    link of a League or a Group.
+    """
+    asCaptain: Boolean! = false
+  ): JoinByLinkResult!
 }
 
 extend type League {
   """The link that is good now. Administrators only; null for everyone else and when there is none."""
+  inviteLink: InviteLink
+}
+
+extend type LeagueTeam {
+  """
+  The link that is good now, which also puts people on the team. For whoever `can(action: INVITE)`; null for everyone
+  else and when there is none.
+  """
   inviteLink: InviteLink
 }
 
@@ -3600,6 +3677,11 @@ type LeagueTeamPlayer implements Node {
   member: Member
   """Whether they run the team."""
   captain: Boolean!
+  """
+  The number on their shirt: one to three digits, as they were entered, so "0" and "00" are two numbers. Null when they
+  have none. Two players may have the same. Beside a person without a name only members of the League get it.
+  """
+  number: String
   """Whether the viewer may do this right now. False for all of it once the Season is over."""
   can(action: LeagueTeamPlayerAction!): Boolean!
 }
@@ -3612,6 +3694,13 @@ enum LeagueTeamPlayerAction {
   MOVE
   """Make them captain, for the captain and the League's admins. False for who has no account or is captain already."""
   MAKE_CAPTAIN
+  """
+  End their captaincy without anybody in their place, for the captain themselves and the League's admins. False for who
+  is not captain.
+  """
+  END_CAPTAINCY
+  """Change the number on their shirt, for the captain and the League's admins."""
+  UPDATE
 }
 
 """Whom to put on a team."""
@@ -3640,6 +3729,18 @@ type SetLeagueTeamCaptainResponse {
   team: LeagueTeam!
 }
 
+type EndLeagueTeamCaptaincyResponse {
+  team: LeagueTeam!
+}
+
+union EndLeagueTeamCaptaincyResult = EndLeagueTeamCaptaincyResponse | RefusedError
+
+type ChangeTeamPlayerNumberResponse {
+  player: LeagueTeamPlayer!
+}
+
+union ChangeTeamPlayerNumberResult = ChangeTeamPlayerNumberResponse | InputError | RefusedError
+
 union AddTeamPlayerResult = AddTeamPlayerResponse | InputError | RefusedError
 
 union RemoveTeamPlayerResult = RemoveTeamPlayerResponse | RefusedError
@@ -3652,10 +3753,16 @@ extend type Mutation {
   """
   Puts somebody on a team. The team's captain and League admins. Who is on the team already stays on it. A captain adds
   nobody who is on another team of the Season; an admin does, and they are then on both.
-  Refused once the team or the League is archived or the Season is over. An empty name must be fixed.
+  Refused once the team or the League is archived or the Season is over. An empty name must be fixed, and a number that
+  is not one to three digits. Who is on the team already keeps the number they have.
   The requestId is made by the app when the form opens: a name sent again with it is the same person.
   """
-  addTeamPlayer(teamId: ID!, player: TeamPlayerRefInput!, requestId: ID!): AddTeamPlayerResult!
+  addTeamPlayer(teamId: ID!, player: TeamPlayerRefInput!, number: String, requestId: ID!): AddTeamPlayerResult!
+  """
+  Changes the number on a player's shirt. The team's captain and League admins. Null for no number.
+  Refused once the team or the League is archived or the Season is over. Anything but one to three digits must be fixed.
+  """
+  changeTeamPlayerNumber(teamPlayerId: ID!, number: String): ChangeTeamPlayerNumberResult!
   """
   Takes somebody off a team; they stay a Member of the League. The team's captain, League admins, and everybody for
   themselves. The captain's own going leaves the team without one.
@@ -3664,7 +3771,7 @@ extend type Mutation {
   removeTeamPlayer(teamPlayerId: ID!): RemoveTeamPlayerResult!
   """
   Takes somebody off their team and puts them on another of the same Season. League admins only. A captain is not one
-  on the other team.
+  on the other team, and the number on their shirt stays behind.
   Refused once a team or the League is archived or the Season is over.
   """
   moveTeamPlayer(teamPlayerId: ID!, teamId: ID!): MoveTeamPlayerResult!
@@ -3674,6 +3781,12 @@ extend type Mutation {
   Refused once the team or the League is archived or the Season is over.
   """
   setLeagueTeamCaptain(teamPlayerId: ID!): SetLeagueTeamCaptainResult!
+  """
+  Leaves the team without a captain; who was it stays on the team. The captain for themselves, and League admins. For a
+  player who is not captain it changes nothing.
+  Refused once the team or the League is archived or the Season is over.
+  """
+  endLeagueTeamCaptaincy(teamPlayerId: ID!): EndLeagueTeamCaptaincyResult!
 }
 
 """
@@ -3686,8 +3799,8 @@ type LeagueTeam implements Node {
   name: String!
   color: String
   """
-  Who runs the team: one of its players, with an account. Null when it has none. Leaving the team ends it, and coming
-  back does not bring it back.
+  Who runs the team: one of its players, with an account. Null when it has none; the League's admins then run it alone.
+  Leaving the team ends it, and coming back does not bring it back.
   """
   captain: LeagueTeamPlayer
   """Who is on the team now, in the order in which they came."""
@@ -3711,6 +3824,8 @@ enum LeagueTeamAction {
   MOVE
   """Put somebody on it, for the same admins and for its captain."""
   ADD_PLAYER
+  """Share its link and end it, for the same admins and for its captain."""
+  INVITE
 }
 
 type LeagueTeamEdge implements Edge {
@@ -3810,10 +3925,10 @@ extend type Mutation {
   """
   deleteLeagueTeam(teamId: ID!): DeleteLeagueTeamResult!
   """
-  Makes the teams of one Season anew in another Season of the same League, with everybody who is on them now and with
-  their captains. League admins only. A team whose name the other Season has already, in whatever case, is left out, so
-  sending it again makes nothing twice. Who left the League is not copied. Divisions that the other Season does not have
-  by their name are made too, in the same order.
+  Makes the teams of one Season anew in another Season of the same League, with everybody who is on them now, with
+  their captains and the numbers on their shirts. League admins only. A team whose name the other Season has already, in
+  whatever case, is left out, so sending it again makes nothing twice. Who left the League is not copied. Divisions that
+  the other Season does not have by their name are made too, in the same order.
   Refused once the Season to copy to is over or the League is archived, and as a whole when the Season would get more
   than 20 Divisions.
   """
@@ -4176,6 +4291,40 @@ type MemberRemovedNotification implements Notification & Node {
   communityName: String!
   """The admin who removed you. Null for a system-driven change."""
   removedBy: User
+}
+
+"""
+Somebody came onto a LeagueTeam. You are the player, and somebody else put you there; or you run the team, as its
+captain or as an admin of the League while it has none. Admins also hear who became its first captain by its link.
+Copying teams into another Season tells each account on them once.
+"""
+type TeamPlayerJoinedNotification implements Notification & Node {
+  id: ID!
+  isRead: Boolean!
+  createdDate: DateTime!
+  """Null if it was deleted or you can no longer read its League."""
+  team: LeagueTeam
+  """Who came, as they are now. Null when the team is."""
+  player: LeagueTeamPlayer
+  """Who put them there; the player themselves when they joined by the team's link. In a block, name and user are null."""
+  by: Person!
+}
+
+"""
+Somebody is off a LeagueTeam. You are the player, and somebody else took you off; or you run the team, as its captain or
+as an admin of the League while it has none. Who was removed from the whole League gets a MemberRemovedNotification
+instead.
+"""
+type TeamPlayerLeftNotification implements Notification & Node {
+  id: ID!
+  isRead: Boolean!
+  createdDate: DateTime!
+  """Null if it was deleted or you can no longer read its League."""
+  team: LeagueTeam
+  """Who went. Null when the team is."""
+  player: LeagueTeamPlayer
+  """Who took them off; the player themselves when they left. In a block, name and user are null."""
+  by: Person!
 }
 
 """A league you are a member of was archived (see archiveLeague for what that changes). cancelledGameCount says how many of its upcoming games the archive cancelled."""

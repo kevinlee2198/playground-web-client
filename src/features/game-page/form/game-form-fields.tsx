@@ -1,4 +1,5 @@
 import { FormTextField } from "@/components/ui/form-field";
+import { TypographyMuted } from "@/components/ui/typography";
 import { SportType } from "@/graphql/enums.generated";
 import { getFormats, SportFormat } from "@/lib/constants";
 import { type GameRules, getRules } from "@/features/game/game-rules";
@@ -81,8 +82,22 @@ export function PlacesField({ field, readOnly }: PlacesFieldProps) {
   );
 }
 
-export function scrollToComplaint(complaint: Element | null) {
+function scrollToComplaint(complaint: Element | null) {
   complaint?.scrollIntoView({ block: "center" });
+}
+
+export function InputRefused() {
+  const t = useTranslations("game.errors");
+
+  return (
+    <div
+      ref={scrollToComplaint}
+      role="alert"
+      className="rounded-md border border-destructive bg-destructive/10 p-3"
+    >
+      <TypographyMuted className="text-destructive">{t("checkGame")}</TypographyMuted>
+    </div>
+  );
 }
 
 export function showFirstComplaint(
