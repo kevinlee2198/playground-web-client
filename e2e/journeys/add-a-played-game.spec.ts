@@ -15,6 +15,7 @@ test("somebody added to a played game finds the message, and the game behind it"
   await signIn(annsPage, ann);
   await main.getByRole("link", { name: "Create Game" }).click();
   await main.getByRole("link", { name: "Add a played game" }).click();
+  await expect(annsPage).toHaveURL(/\/en\/game\/played$/);
   await annsPage.getByPlaceholder("Select a sport").click();
   await annsPage.getByRole("option", { name: "Baseball", exact: true }).click();
   await teamTwo.getByLabel("Add Players").fill(ben.username);
