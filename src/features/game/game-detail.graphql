@@ -2,12 +2,15 @@ fragment GameDetail on Game {
   id
   revision
   gameStatus
+  cancelNote
   ...AnswerableGame
   canUpdate: can(action: UPDATE)
   canSetVisibility: can(action: SET_VISIBILITY)
   canDelete: can(action: DELETE)
   canStart: can(action: START)
   canEnd: can(action: END)
+  canCancel: can(action: CANCEL)
+  canResume: can(action: RESUME)
   canFinalizeResults: can(action: FINALIZE_RESULTS)
   canUnfinalizeResults: can(action: UNFINALIZE_RESULTS)
   canManageEditors: can(action: MANAGE_EDITORS)

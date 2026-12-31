@@ -148,6 +148,8 @@
       "innings": "Number of Innings",
       "places": "Places",
       "noLimit": "No limit",
+      "anotherDay": "Another day: everybody is asked again, and guests that players brought are taken off.",
+      "everyoneWillSee": "Everyone will see the place and {count, plural, =0 {who is in} one {the # who is in} other {the # who are in}}.",
       "pointsPerSet": "Points Per Set",
       "pointsPerFinalSet": "Points Per Final Set"
     },
@@ -187,6 +189,9 @@
       "end": "End Game",
       "starting": "Starting…",
       "ending": "Ending…",
+      "cancel": "Cancel the game",
+      "cancelling": "Cancelling…",
+      "resume": "It's on after all",
       "finalizeResults": "Confirm Results",
       "unfinalizeResults": "Reopen Results",
       "finalizing": "Confirming…",
@@ -196,6 +201,13 @@
     "endConfirmation": {
       "title": "End this game?",
       "description": "The game can't be started again."
+    },
+    "cancelQuestion": {
+      "title": "Cancel this game?",
+      "description": "Everybody who is in, waits or has not answered is told.",
+      "note": "Why? (optional)",
+      "noteExample": "The field is under water",
+      "keep": "Keep the game"
     },
     "deleteConfirmation": {
       "description": "Are you sure you want to delete this game? This action cannot be undone."
@@ -1196,6 +1208,7 @@
         "DISPLAY_NAME": "Display name",
         "BIOGRAPHY": "Biography",
         "DESCRIPTION": "Description",
+        "CANCEL_NOTE": "Note on cancelling",
         "TEAM_NAME": "Name of a team",
         "GUEST_NAME": "Name of a guest",
         "PLACE_NAME": "Name of the place",
@@ -1269,6 +1282,8 @@
         "GameStartedNotification": "Game Started",
         "GameRescheduledNotification": "Game Moved",
         "GameCancelledNotification": "Game Cancelled",
+        "GameResumedNotification": "On After All",
+        "GamesChangedNotification": "Games Changed",
         "AddedToGameNotification": "Added to a Game",
         "GameInvitationReceivedNotification": "Game Invitation",
         "FollowRequestReceivedNotification": "Follow Request",
@@ -1277,8 +1292,10 @@
       "body": {
         "NewFollowerNotification": "<link>{displayName}</link> started following you",
         "GameStartedNotification": "{hasGame, select, yes {A <link>{sportType}</link> game has started} other {A game has started}}",
-        "GameRescheduledNotification": "{changed, select, start {{hasGame, select, yes {A <link>{sportType}</link> game you play in was moved to {date}} other {A game you play in was moved to another time}}} other {The place of {hasGame, select, yes {a <link>{sportType}</link> game you play in on {date}} other {a game you play in}} has changed}}",
-        "GameCancelledNotification": "{hasGame, select, yes {A <link>{sportType}</link> game you play in on {date} was cancelled} other {A game you play in was cancelled}}",
+        "GameRescheduledNotification": "{changed, select, start {{hasGame, select, yes {<link>{sportType}</link>: Moved to {date}} other {A game was moved to another time}}} other {The place of {hasGame, select, yes {a <link>{sportType}</link> game on {date}} other {a game}} has changed}}{asks, select, yes {. Are you in?} other {}}",
+        "GameCancelledNotification": "{hasGame, select, yes {A <link>{sportType}</link> game on {date} was cancelled} other {A game was cancelled}}",
+        "GameResumedNotification": "{hasGame, select, yes {<link>{sportType}</link>, {date}: It's on after all{asks, select, yes {. Still coming?} other {}}} other {A game is on after all}}",
+        "GamesChangedNotification": "{count, plural, one {A game} other {Games}} of {hasGroup, select, yes {<link>{groupName}</link>} other {a group}} {count, plural, one {has} other {have}} changed",
         "AddedToGameNotification": "{hasAddedBy, select, yes {<link>{displayName}</link>} other {Someone}} added you to {hasGame, select, yes {a {sportType} game on {date}} other {a game}}",
         "GameInvitationReceivedNotification": "<link>{inviterName}</link> invited you to {hasGame, select, yes {a {sportType} game} other {a game that's no longer available}}",
         "FollowRequestReceivedNotification": "<link>{displayName}</link> requested to follow you",

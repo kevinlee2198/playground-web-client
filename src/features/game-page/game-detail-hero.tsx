@@ -12,12 +12,12 @@ import { SportBadge } from "@/features/game/sport-badge";
 import { SportIcon } from "@/features/game/sport-icon";
 import { Badge } from "@/components/ui/badge";
 import { TypographyMuted } from "@/components/ui/typography";
-import { GameStatus } from "@/graphql/enums.generated";
 import { Link } from "@/i18n/navigation";
 import {
   getFormatFromMetadata,
   getSportFgClass,
   getSportWashClass,
+  isBeforePlay,
 } from "@/lib/constants";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { cn } from "@/lib/utils";
@@ -34,6 +34,7 @@ export function GameDetailHero({ game }: GameDetailHeroProps) {
   const sportFormat = getFormatFromMetadata(game.metadata);
 
   const gameTime = <GameTime game={game} style="hero" />;
+  const isUnplayed = isBeforePlay(game.gameStatus);
   const recordedBy = game.recording?.recordedBy ?? null;
 
   return (
@@ -62,7 +63,7 @@ export function GameDetailHero({ game }: GameDetailHeroProps) {
           )}
         </div>
 
-        {game.gameStatus === GameStatus.SCHEDULED && game.sides.length > 0 ? (
+        {isUnplayed && game.sides.length > 0 ? (
           <Matchup game={game} showTotals={false} className="max-w-full text-center text-2xl" />
         ) : null}
 
@@ -74,7 +75,7 @@ export function GameDetailHero({ game }: GameDetailHeroProps) {
 
         <GameRulesLine sportType={game.sportType} metadata={game.metadata} />
 
-        {game.gameStatus !== GameStatus.SCHEDULED ? (
+        {!isUnplayed ? (
           <TypographyMuted className="flex flex-col items-center justify-center gap-1 text-center sm:flex-row">
             <span>
               <Calendar className="mr-1 inline size-3.5" aria-hidden="true" />
@@ -105,7 +106,7 @@ export function GameDetailHero({ game }: GameDetailHeroProps) {
           </TypographyMuted>
         ) : null}
 
-        {game.gameStatus !== GameStatus.SCHEDULED ? <GameAudience game={game} /> : null}
+        {!isUnplayed ? <GameAudience game={game} /> : null}
 
         <GamePlace game={game} />
       </div>

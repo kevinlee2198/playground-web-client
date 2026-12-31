@@ -10,7 +10,7 @@ import { GameParticipants } from "@/features/game-page/game-participants";
 import { InvitationActionCard } from "@/features/game-page/invitation-action-card";
 import { ownAthlete } from "@/features/game/own-athlete";
 import { sideName } from "@/features/game/score/side-name";
-import { ParticipationType } from "@/graphql/enums.generated";
+import { GameStatus, ParticipationType } from "@/graphql/enums.generated";
 import { createStatsStore } from "@/features/stats/stats-grid/stats-store";
 import { StatEntryProvider, useNewStatEntry } from "@/features/stats/stats-grid/use-stat-entry";
 import { StatsStoreProvider } from "@/features/stats/stats-grid/use-stats-store";
@@ -81,6 +81,8 @@ export function GameDetailClient({
         message = t("game.live.gameEnded");
       } else if (game.gameStatus === "CANCELLED") {
         message = t("game.live.gameCancelled");
+      } else if (prev.gameStatus === "CANCELLED") {
+        message = t("game.actions.resume");
       }
     } else if (prev.sides.length !== game.sides.length) {
       const prevIds = new Set(prev.sides.map(({ id }) => id));
@@ -124,7 +126,7 @@ export function GameDetailClient({
 
       <GameDetailHero game={game} />
 
-      {game.viewerInvitation && (
+      {game.viewerInvitation && game.gameStatus !== GameStatus.CANCELLED && (
         <InvitationActionCard
           invitation={game.viewerInvitation}
           isAthlete={isAthlete}

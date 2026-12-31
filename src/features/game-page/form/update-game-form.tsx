@@ -19,7 +19,7 @@ import type { GameUpdate } from "@/features/game-page/form/update-schemas";
 import { type PickedPlace, placeInputOf } from "@/lib/place";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import {
   PlacesField,
   scrollToComplaint,
@@ -43,6 +43,7 @@ interface UpdateGameFormProps {
   metadata: GameMetadataFragment;
   sportType: SportType;
   currentPlaces: number | null;
+  inCount: number;
   currentPlace: PickedPlace | null;
   currentCourt: string | null;
   currentVisibility: GameVisibility;
@@ -137,6 +138,14 @@ function metadataInput(
   }
 }
 
+function Consequence({ children }: { children: ReactNode }) {
+  return (
+    <div role="status">
+      {children ? <TypographyMuted className="mt-2 text-pretty">{children}</TypographyMuted> : null}
+    </div>
+  );
+}
+
 export function UpdateGameForm({
   change: [isPending, send],
   gameId,
@@ -149,6 +158,7 @@ export function UpdateGameForm({
   metadata,
   sportType,
   currentPlaces,
+  inCount,
   currentPlace,
   currentCourt,
   currentVisibility,
@@ -177,6 +187,21 @@ export function UpdateGameForm({
     (choice) =>
       choice !== GameVisibility.PROTECTED || canBeProtected || opened.visibility === choice,
   );
+
+  function isMovedToAnotherDay(localStart: string) {
+    return (
+      localStart !== opened.localStart &&
+      localStart.slice(0, 10) !== currentLocalStart.slice(0, 10)
+    );
+  }
+
+  function showsGroupGameToEveryone(visibility: GameVisibility) {
+    return (
+      home.belongsTo === GameBelongsTo.GROUP &&
+      visibility === GameVisibility.PUBLIC &&
+      opened.visibility !== GameVisibility.PUBLIC
+    );
+  }
 
   const formRef = useRef<HTMLFormElement>(null);
   const form = useForm({
@@ -214,13 +239,18 @@ export function UpdateGameForm({
       {!isStartFixed && (
         <form.Field name="localStart">
           {(field) => (
-            <FormDateTimeField
-              field={field}
-              label={t("game.form.startDate")}
-              timeLabel={t("game.form.startTime")}
-              required
-              readOnly={isPending}
-            />
+            <div>
+              <FormDateTimeField
+                field={field}
+                label={t("game.form.startDate")}
+                timeLabel={t("game.form.startTime")}
+                required
+                readOnly={isPending}
+              />
+              <Consequence>
+                {isMovedToAnotherDay(field.state.value) && t("game.form.anotherDay")}
+              </Consequence>
+            </div>
           )}
         </form.Field>
       )}
@@ -248,13 +278,19 @@ export function UpdateGameForm({
       {canSetVisibility ? (
         <form.Field name="visibility">
           {(field) => (
-            <VisibilityRadioGroup
-              home={home}
-              choices={visibilityChoices}
-              value={field.state.value}
-              onChange={field.handleChange}
-              disabled={isPending}
-            />
+            <div>
+              <VisibilityRadioGroup
+                home={home}
+                choices={visibilityChoices}
+                value={field.state.value}
+                onChange={field.handleChange}
+                disabled={isPending}
+              />
+              <Consequence>
+                {showsGroupGameToEveryone(field.state.value) &&
+                  t("game.form.everyoneWillSee", { count: inCount })}
+              </Consequence>
+            </div>
           )}
         </form.Field>
       ) : (

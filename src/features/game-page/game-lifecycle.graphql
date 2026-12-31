@@ -51,6 +51,24 @@ mutation EndGame($input: EndGameInput!) {
   }
 }
 
+mutation CancelGame($input: CancelGameInput!) {
+  cancelGame(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation ResumeGame($input: ResumeGameInput!) {
+  resumeGame(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
 mutation FinalizeGameResults($input: FinalizeGameResultsInput!) {
   finalizeGameResults(input: $input) {
     __typename

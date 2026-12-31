@@ -3,6 +3,7 @@ import { belongsToNothing, mockAnswers } from "../../tests/fixtures/mock-data/ga
 
 export const plannedGameFields = {
   revision: 0,
+  cancelNote: null,
   localStart: "2026-03-10T15:00",
   startDay: null,
   startedAt: null,

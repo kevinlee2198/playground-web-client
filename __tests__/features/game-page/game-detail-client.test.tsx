@@ -191,6 +191,17 @@ describe("GameDetailClient live announcements", () => {
     expect(announcement(container)).toBe("game.live.participantRemoved");
   });
 
+  it("announces a game that is cancelled, and one that is on after all", () => {
+    const at = (gameStatus: string) => ({ ...singlesGame(alice), gameStatus }) as GameDetailFragment;
+    const { container, rerender } = render(client(at("SCHEDULED")));
+
+    rerender(client(at("CANCELLED")));
+    expect(announcement(container)).toBe("game.live.gameCancelled");
+
+    rerender(client(at("SCHEDULED")));
+    expect(announcement(container)).toBe("game.actions.resume");
+  });
+
   it("announces nothing when the sides are unchanged", () => {
     const { container, rerender } = render(client(singlesGame(alice)));
 
@@ -259,6 +270,17 @@ describe("GameDetailClient invitation", () => {
     render(client({ ...singlesGame(null), ...game, viewerInvitation }));
 
     expect(screen.getByText(said)).toBeInTheDocument();
+  });
+
+  it("asks about no invitation while the game is cancelled, and again once it is on after all", () => {
+    const at = (gameStatus: string) =>
+      ({ ...singlesGame(null), gameStatus, viewerInvitation }) as GameDetailFragment;
+    const { rerender } = render(client(at("CANCELLED")));
+    expect(screen.queryByText(/join a team/)).toBeNull();
+
+    rerender(client(at("SCHEDULED")));
+
+    expect(screen.getByText(/join a team/)).toBeInTheDocument();
   });
 });
 

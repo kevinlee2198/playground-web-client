@@ -1,5 +1,6 @@
 "use client";
 
+import { isComing } from "@/features/game/answers/answerable-game";
 import { approveFollowRequest, declineFollowRequest } from "@/features/people/actions";
 import { Button } from "@/components/ui/button";
 import { TypographyMuted, TypographyP, TypographySmall } from "@/components/ui/typography";
@@ -10,6 +11,7 @@ import { formatGameDate, type GameDateFormatter } from "@/lib/game-date";
 import { cn } from "@/lib/utils";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { useState } from "react";
+import { ChangedGames } from "./changed-games";
 import type { NotificationEntryFragment } from "./notification-item.generated";
 
 type FollowRequestAction = "approved" | "declined";
@@ -37,6 +39,7 @@ function getNotificationContent(
   tNotif: Translator<"notifications.templates">,
   tSports: Translator<"sports">,
   format: GameDateFormatter,
+  now: Date,
 ): NotificationContent {
   switch (notification.__typename) {
     case "NewFollowerNotification":
@@ -69,9 +72,23 @@ function getNotificationContent(
           hasGame: game ? "yes" : "no",
           sportType: game ? tSports(game.sportType) : "",
           date: game ? formatGameDate(format, game, "short") : "",
+          asks: game && isComing(game, now) && !game.viewerAthlete?.answer ? "yes" : "no",
           link: renderLink,
         }),
         href: game ? `/game/${game.id}` : null,
+      };
+    }
+    case "GamesChangedNotification": {
+      const { group, games } = notification;
+      return {
+        title: tNotif("title.GamesChangedNotification"),
+        body: tNotif.rich("body.GamesChangedNotification", {
+          count: games.length,
+          hasGroup: group ? "yes" : "no",
+          groupName: group?.name ?? "",
+          link: renderLink,
+        }),
+        href: null,
       };
     }
     case "GameCancelledNotification": {
@@ -82,6 +99,20 @@ function getNotificationContent(
           hasGame: game ? "yes" : "no",
           sportType: game ? tSports(game.sportType) : "",
           date: game ? formatGameDate(format, game, "short") : "",
+          link: renderLink,
+        }),
+        href: game ? `/game/${game.id}` : null,
+      };
+    }
+    case "GameResumedNotification": {
+      const { game } = notification;
+      return {
+        title: tNotif("title.GameResumedNotification"),
+        body: tNotif.rich("body.GameResumedNotification", {
+          hasGame: game ? "yes" : "no",
+          sportType: game ? tSports(game.sportType) : "",
+          date: game ? formatGameDate(format, game, "short") : "",
+          asks: game && isComing(game, now) ? "yes" : "no",
           link: renderLink,
         }),
         href: game ? `/game/${game.id}` : null,
@@ -166,7 +197,7 @@ export function NotificationItem({ notification, isNew, readAgain }: Notificatio
   const [requestAction, setRequestAction] = useState<FollowRequestAction | null>(null);
   const [isActionPending, send] = useChange();
 
-  const content = getNotificationContent(notification, tNotif, tSports, formatter);
+  const content = getNotificationContent(notification, tNotif, tSports, formatter, now);
 
   function handleFollowRequestAction(
     requestId: string,
@@ -239,7 +270,7 @@ export function NotificationItem({ notification, isNew, readAgain }: Notificatio
   }
 
   const innerContent = (
-    <span className="block min-w-0 w-full">
+    <div className="min-w-0 w-full">
       {isNew && (
         <TypographyMuted as="span" className="sr-only">
           {tCommon("labels.new")}
@@ -249,11 +280,14 @@ export function NotificationItem({ notification, isNew, readAgain }: Notificatio
       <TypographyP as="span" className="block text-sm wrap-anywhere">
         {content.body}
       </TypographyP>
+      {notification.__typename === "GamesChangedNotification" ? (
+        <ChangedGames games={notification.games} />
+      ) : null}
       <TypographyMuted as="span" className="mt-1 block text-xs">
         {relativeTime}
       </TypographyMuted>
       {isFollowRequestReceived && renderFollowRequestActions()}
-    </span>
+    </div>
   );
 
   const sharedClasses = cn(

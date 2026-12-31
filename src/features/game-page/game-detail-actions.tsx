@@ -1,6 +1,12 @@
 "use client";
 
-import { endGame, finalizeGameResults, startGame, unfinalizeGameResults } from "@/features/game-page/actions";
+import {
+  endGame,
+  finalizeGameResults,
+  resumeGame,
+  startGame,
+  unfinalizeGameResults,
+} from "@/features/game-page/actions";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,9 +36,23 @@ import { isLeagueGame } from "@/features/game/answers/answerable-game";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { ReportDialog } from "@/features/report/report-dialog";
 import { useChange } from "@/hooks/use-change";
-import { Flag, Lock, LockOpen, MoreHorizontal, Pencil, Play, Square, Trash2, UserPlus, Users } from "lucide-react";
+import {
+  CalendarCheck,
+  CalendarX,
+  Flag,
+  Lock,
+  LockOpen,
+  MoreHorizontal,
+  Pencil,
+  Play,
+  Square,
+  Trash2,
+  UserPlus,
+  Users,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
+import { CancelGameDialog } from "./cancel-game-dialog";
 import { DeleteGameDialog } from "./delete-game-dialog";
 import { InviteUsersDialog } from "./invite-users-dialog";
 import { ManageEditorsDialog } from "./manage-editors-dialog";
@@ -47,13 +67,15 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
   const t = useTranslations();
   const [isStarting, sendStart] = useChange();
   const [isEnding, sendEnd] = useChange();
+  const [isResuming, sendResume] = useChange();
   const [isFinalizing, sendFinalize] = useChange();
   const [isUnfinalizing, sendUnfinalize] = useChange();
   const updateChange = useChange();
   const [isUpdating] = updateChange;
-  const isSaving = isStarting || isEnding || isFinalizing || isUnfinalizing;
+  const isSaving = isStarting || isEnding || isResuming || isFinalizing || isUnfinalizing;
   const [showEndDialog, setShowEndDialog] = useState(false);
   const endButtonRef = useRef<HTMLButtonElement>(null);
+  const [showCancelDialog, setShowCancelDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showUpdateDialog, setShowUpdateDialog] = useState(false);
   const [showEditorsDialog, setShowEditorsDialog] = useState(false);
@@ -62,6 +84,7 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
 
   const isStartFixed = game.recording !== null || game.startedAt !== null;
 
+  if (showCancelDialog && !game.canCancel) setShowCancelDialog(false);
   if (showDeleteDialog && !game.canDelete) setShowDeleteDialog(false);
 
   function handleStart(): void {
@@ -71,6 +94,12 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
   function handleEnd(): void {
     setShowEndDialog(false);
     sendEnd((owner) => endGame(owner, game.id));
+  }
+
+  function handleResume(): void {
+    sendResume((owner) => resumeGame(owner, game.id), {
+      worked: () => document.getElementById("game-status")?.focus(),
+    });
   }
 
   function handleFinalize(): void {
@@ -104,6 +133,16 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
             >
               <Square className="mr-2 h-4 w-4" />
               {t("game.actions.end")}
+            </Button>
+          )}
+          {game.canResume && (
+            <Button
+              onClick={handleResume}
+              disabled={isSaving}
+              className="flex-1 md:flex-none w-full min-h-11 md:w-auto"
+            >
+              <CalendarCheck className="mr-2 h-4 w-4" />
+              {t("game.actions.resume")}
             </Button>
           )}
 
@@ -156,17 +195,24 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
                 <Flag className="h-4 w-4" />
                 {t("report.report")}
               </DropdownMenuItem>
+              {(game.canCancel || game.canDelete) && <DropdownMenuSeparator />}
+              {game.canCancel && (
+                <DropdownMenuItem
+                  variant="destructive"
+                  onClick={() => setShowCancelDialog(true)}
+                >
+                  <CalendarX className="h-4 w-4" />
+                  {t("game.actions.cancel")}
+                </DropdownMenuItem>
+              )}
               {game.canDelete && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onClick={() => setShowDeleteDialog(true)}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                    {t("game.actions.delete")}
-                  </DropdownMenuItem>
-                </>
+                <DropdownMenuItem
+                  variant="destructive"
+                  onClick={() => setShowDeleteDialog(true)}
+                >
+                  <Trash2 className="h-4 w-4" />
+                  {t("game.actions.delete")}
+                </DropdownMenuItem>
               )}
             </DropdownMenuContent>
           </DropdownMenu>
@@ -201,6 +247,12 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <CancelGameDialog
+        gameId={game.id}
+        open={showCancelDialog}
+        onOpenChange={setShowCancelDialog}
+      />
 
       <DeleteGameDialog
         gameId={game.id}
@@ -250,6 +302,7 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
             metadata={game.metadata}
             sportType={game.sportType}
             currentPlaces={game.places}
+            inCount={game.answers.count.in}
             currentPlace={game.place}
             currentCourt={game.court}
             currentVisibility={game.visibility}

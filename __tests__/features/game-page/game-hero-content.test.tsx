@@ -30,7 +30,35 @@ describe("GameHeroContent status", () => {
   });
 });
 
-it.each([GameStatus.SCHEDULED, GameStatus.IN_PROGRESS, GameStatus.COMPLETE])(
+describe("a cancelled game", () => {
+  const cancelled = { gameStatus: GameStatus.CANCELLED, sides: [] };
+
+  it("says so without teams too, with the note under it", () => {
+    renderWithMessages(
+      <GameDetailHero
+        game={basketballGameDetail({ ...cancelled, cancelNote: "The field is under water" })}
+      />,
+    );
+
+    const status = screen.getByLabelText("Game cancelled");
+    expect(status).toHaveTextContent("Cancelled");
+    expect(status.nextElementSibling).toHaveTextContent("The field is under water");
+    expect(document.querySelectorAll("time")).toHaveLength(1);
+  });
+
+  it("shows nothing under the status without a note", () => {
+    renderWithMessages(<GameHeroContent game={basketballGameDetail(cancelled)} />);
+
+    expect(screen.getByLabelText("Game cancelled").nextElementSibling).toBeNull();
+  });
+});
+
+it.each([
+  GameStatus.SCHEDULED,
+  GameStatus.IN_PROGRESS,
+  GameStatus.COMPLETE,
+  GameStatus.CANCELLED,
+])(
   "the page says who can see a game right under its date: %s",
   (gameStatus) => {
     renderWithMessages(<GameDetailHero game={basketballGameDetail({ gameStatus })} />);
