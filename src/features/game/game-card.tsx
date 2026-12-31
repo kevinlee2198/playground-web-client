@@ -135,7 +135,7 @@ export function GameCard({
       <div
         className={cn(
           "relative overflow-hidden rounded-2xl bg-card text-card-foreground shadow-card transition-[transform,box-shadow] duration-[var(--duration-normal)] ease-[var(--ease-default)] touch-manipulation",
-          "has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring",
+          "has-[>a:focus-visible]:ring-2 has-[>a:focus-visible]:ring-ring",
           "group-hover/game-card:-translate-y-0.5 group-hover/game-card:shadow-card-hover",
           washClass,
           isLive ? "border-2 border-live shadow-card-hover" : "border border-border",
