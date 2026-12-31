@@ -3,32 +3,38 @@ import { NextIntlClientProvider } from "next-intl";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
-import type { GameInvitationFragment } from "@/features/game-page/invite-users-dialog.generated";
-import { GameInvitationStatus } from "@/graphql/enums.generated";
+import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import type { UserSearchResultFragment } from "@/features/search/user-search-result.generated";
-import { MADE_UP_TOKEN } from "../../../tests/fixtures/mock-data/games";
+import {
+  belongsToGroup,
+  mockAnswers,
+  mockAskedAthletes,
+  mockAthletes,
+  mockGame,
+  mockGuest,
+  mockTeam,
+  mockUserRef,
+} from "../../../tests/fixtures/mock-data/games";
 import { foundPeople } from "../../helpers/found-users";
 import { pressOutsideDialog } from "../../helpers/press-outside";
 
-const { mockReadInvitations, mockSendInvitations, mockCancelInvitation, mockSearchUsers } =
-  vi.hoisted(() => ({
-    mockReadInvitations: vi.fn(),
-    mockSendInvitations: vi.fn(),
-    mockCancelInvitation: vi.fn(),
-    mockSearchUsers: vi.fn(),
-  }));
+const { mockSendInvitations, mockTakeBack, mockSearchUsers } = vi.hoisted(() => ({
+  mockSendInvitations: vi.fn(),
+  mockTakeBack: vi.fn(),
+  mockSearchUsers: vi.fn(),
+}));
 
 vi.mock("@/features/game-page/invitation-actions", () => ({
   sendGameInvitations: mockSendInvitations,
-  cancelGameInvitation: mockCancelInvitation,
-}));
-vi.mock("@/features/game-page/reads/read-game-invitations", () => ({
-  readGameInvitations: mockReadInvitations,
+  withdrawGameInvitations: mockTakeBack,
 }));
 vi.mock("@/features/search/reads/read-search-users", () => ({
   readSearchUsers: mockSearchUsers,
 }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
+vi.mock("@/components/auth/current-user", () => ({
+  useCurrentUser: () => ({ user: { username: "olive" } }),
+}));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 
 import { InviteUsersDialog } from "@/features/game-page/invite-users-dialog";
@@ -47,49 +53,31 @@ function user(id: string, displayName: string): UserSearchResultFragment {
   };
 }
 
-function invitation(id: string, invitee: UserSearchResultFragment, status: GameInvitationStatus): GameInvitationFragment {
-  return {
-    id,
-    invitee: {
-      id: invitee.id,
-      username: invitee.username,
-      displayName: invitee.displayName,
-    },
-    status,
-  };
-}
-
-function loaded(...invitations: GameInvitationFragment[]) {
-  const only = (status: GameInvitationStatus) => ({
-    edges: invitations.filter((sent) => sent.status === status).map((node) => ({ node })),
-  });
-  return {
-    kind: "loaded",
-    data: {
-      pending: only(GameInvitationStatus.PENDING),
-      accepted: only(GameInvitationStatus.ACCEPTED),
-    },
-  };
-}
-
-const refused = { kind: "refused", error: { __typename: "RefusedError", reference: "1" } };
-
-function sent(invitations: GameInvitationFragment[], notInvited: string[] = []) {
-  return {
-    kind: "worked",
-    data: { __typename: "SendGameInvitationsResponse", invitations, notInvited },
-  };
-}
-
 const alice = user("10", "Alice Smith");
 const bob = user("11", "Bob Jones");
 const carol = user("12", "Carol King");
+const me = user("13", "Olive Park");
 
-function dialog(open: boolean, onOpenChange: (open: boolean) => void = vi.fn()) {
+const ref = ({ id, displayName }: UserSearchResultFragment) => mockUserRef(id, displayName);
+
+const carolIsAsked = { answers: mockAnswers({ asked: mockAskedAthletes(ref(carol)) }) };
+const nobodyIsAsked = { answers: mockAnswers() };
+
+const refused = { kind: "refused", error: { __typename: "RefusedError", reference: "1" } };
+
+function sent(...notInvited: string[]) {
+  return { kind: "worked", data: { __typename: "SendGameInvitationsResponse", notInvited } };
+}
+
+function dialog(
+  open: boolean,
+  onOpenChange: (open: boolean) => void = vi.fn(),
+  game: Partial<GameDetailFragment> = carolIsAsked,
+) {
   return (
     <NextIntlClientProvider locale="en" messages={messages}>
       <InviteUsersDialog
-        game={{ id: "7", shareToken: MADE_UP_TOKEN }}
+        game={mockGame({ id: "7", ...game })}
         open={open}
         onOpenChange={onOpenChange}
       />
@@ -97,16 +85,12 @@ function dialog(open: boolean, onOpenChange: (open: boolean) => void = vi.fn()) 
   );
 }
 
-async function openDialog() {
-  const view = render(dialog(true));
-  await screen.findByText("Carol King");
-  return view;
-}
+const openDialog = (game?: Partial<GameDetailFragment>) => render(dialog(true, vi.fn(), game));
+
+const searchBox = () => screen.getByRole("textbox", { name: "Search users to invite…" });
 
 function search(text: string) {
-  fireEvent.change(screen.getByRole("textbox", { name: "Search users to invite…" }), {
-    target: { value: text },
-  });
+  fireEvent.change(searchBox(), { target: { value: text } });
 }
 
 async function stage(name: string) {
@@ -120,23 +104,10 @@ function pressButton(name: string) {
   fireEvent.click(button);
 }
 
-function send() {
-  pressButton("Send Invitations");
-}
-
-function cancelCarol() {
-  pressButton("Cancel invitation");
-}
-
-async function expectFreeButtons() {
-  await waitFor(() => {
-    expect(screen.getByRole("button", { name: "Cancel invitation" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Send Invitations" })).toBeEnabled();
-  });
-}
+const send = () => pressButton("Send Invitations");
+const takeCarolBack = () => pressButton("Take back the invitation to Carol King");
 
 beforeEach(() => {
-  mockReadInvitations.mockResolvedValue(loaded(invitation("inv-1", carol, "PENDING")));
   mockSearchUsers.mockResolvedValue(foundPeople(alice, bob, carol));
 });
 
@@ -148,43 +119,9 @@ afterEach(() => {
 });
 
 describe("InviteUsersDialog", () => {
-  it("lists pending invitations, then accepted ones", async () => {
-    mockReadInvitations.mockResolvedValue(
-      loaded(
-        invitation("inv-1", alice, "ACCEPTED"),
-        invitation("inv-2", bob, "PENDING"),
-        invitation("inv-3", carol, "PENDING"),
-      ),
-    );
-
-    await openDialog();
-
-    expect(screen.getAllByText(/^@/).map((line) => line.textContent)).toEqual([
-      "@bobjones",
-      "@carolking",
-      "@alicesmith",
-    ]);
-    const badges = [...document.querySelectorAll('[data-slot="badge"]')];
-    expect(badges.map((badge) => badge.textContent)).toEqual(["Pending", "Pending", "Accepted"]);
-    expect(mockReadInvitations).toHaveBeenCalledExactlyOnceWith(
-      { gameId: "7", token: MADE_UP_TOKEN },
-      expect.any(AbortSignal),
-    );
-  });
-
-  it("says it is loading the invitations, as text inside a status in the dialog, while they first load", async () => {
-    mockReadInvitations.mockReturnValue(new Promise(() => {}));
-
-    render(dialog(true));
-
-    const dialogElement = await screen.findByRole("dialog");
-    expect(within(dialogElement).getByRole("status")).toHaveTextContent("Loading…");
-  });
-
-  it("stays open after a press outside, and closes by the X", async () => {
+  it("stays open after a press outside, and closes by the X", () => {
     const onOpenChange = vi.fn();
     render(dialog(true, onOpenChange));
-    await screen.findByText("Carol King");
 
     pressOutsideDialog();
     expect(onOpenChange).not.toHaveBeenCalled();
@@ -194,7 +131,7 @@ describe("InviteUsersDialog", () => {
   });
 
   it("searches after typing and stages a picked user", async () => {
-    await openDialog();
+    openDialog();
 
     search(" o ");
 
@@ -208,60 +145,44 @@ describe("InviteUsersDialog", () => {
     fireEvent.click(aliceButton);
 
     expect(screen.getByRole("button", { name: "Remove Alice Smith" })).toBeInTheDocument();
-    expect(screen.getByPlaceholderText("Search users to invite…")).toHaveValue("");
+    expect(searchBox()).toHaveValue("");
+    expect(searchBox()).toHaveFocus();
     expect(screen.queryByRole("button", { name: /Bob Jones/ })).not.toBeInTheDocument();
   });
 
-  it("takes the name of the button that removes a chosen person from the messages", async () => {
-    const actions = { ...messages.common.actions, removePerson: "Retirer {name}" };
-    const translated = { ...messages, common: { ...messages.common, actions } } as typeof messages;
-    render(
-      <NextIntlClientProvider locale="en" messages={translated}>
-        <InviteUsersDialog game={{ id: "7", shareToken: null }} open onOpenChange={vi.fn()} />
-      </NextIntlClientProvider>,
-    );
-    await screen.findByText("Carol King");
-
-    await stage("Alice Smith");
-
-    expect(screen.getByRole("button", { name: "Retirer Alice Smith" })).toBeInTheDocument();
-  });
-
-  it("shows a found person who is invited or chosen with what they are, not with a button", async () => {
-    mockReadInvitations.mockResolvedValue(
-      loaded(invitation("inv-1", carol, "PENDING"), invitation("inv-2", bob, "ACCEPTED")),
-    );
-    await openDialog();
+  it.each<[string, Partial<GameDetailFragment>]>([
+    ["In", { sides: [mockTeam({ athletes: mockAthletes(ref(bob)) })] }],
+    ["In", { sides: [], answers: mockAnswers({ withoutSide: mockAthletes(ref(bob)) }) }],
+    ["Waiting", { sides: [], answers: mockAnswers({ waiting: mockAthletes(ref(bob)) }) }],
+    ["Can't make it", { sides: [], answers: mockAnswers({ cannot: mockAthletes(ref(bob)) }) }],
+    ["Not answered", { sides: [], answers: mockAnswers({ asked: mockAskedAthletes(ref(bob)) }) }],
+  ])("shows a found person who has a place with their answer, not with a button: %s", async (answer, game) => {
+    openDialog(game);
     await stage("Alice Smith");
     search("o");
 
     expect(await screen.findByText("Chosen")).toBeInTheDocument();
-    expect(screen.getAllByText("Pending")).toHaveLength(2);
-    expect(screen.getAllByText("Accepted")).toHaveLength(2);
-    expect(
-      screen.queryByRole("button", { name: /^(Alice Smith|Bob Jones|Carol King)/ }),
-    ).not.toBeInTheDocument();
-    expect(screen.queryByText("No users found")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Carol King/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^(Alice Smith|Bob Jones)/ })).toBeNull();
+    const badges = [...document.querySelectorAll('[data-slot="badge"]')].map(
+      ({ textContent }) => textContent,
+    );
+    expect(badges).toContain(answer);
   });
 
-  it("starts over and reloads the invitations each time it opens", async () => {
-    const { rerender } = await openDialog();
-    search("o");
-    fireEvent.click(await screen.findByRole("button", { name: /Alice Smith/ }));
+  it("starts over each time it opens", async () => {
+    const { rerender } = openDialog();
+    await stage("Alice Smith");
     search("b");
     await screen.findByRole("button", { name: /Bob Jones/ });
 
     rerender(dialog(false));
-    await waitFor(() =>
-      expect(screen.queryByPlaceholderText("Search users to invite…")).not.toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     rerender(dialog(true));
 
-    expect(await screen.findByText("Carol King")).toBeInTheDocument();
-    expect(screen.getByPlaceholderText("Search users to invite…")).toHaveValue("");
+    expect(searchBox()).toHaveValue("");
     expect(screen.queryByRole("button", { name: "Remove Alice Smith" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Bob Jones/ })).not.toBeInTheDocument();
-    expect(mockReadInvitations).toHaveBeenCalledTimes(2);
   });
 
   function holdTheClosingAnimation() {
@@ -269,27 +190,20 @@ describe("InviteUsersDialog", () => {
     Element.prototype.getAnimations = () => [{ finished: promise }] as unknown as Animation[];
   }
 
-  it("starts over, without the old list, when it reopens during the closing animation", async () => {
-    const { rerender } = await openDialog();
+  it("starts over when it reopens during the closing animation", async () => {
+    const { rerender } = openDialog();
     await stage("Alice Smith");
-    const reload = Promise.withResolvers<unknown>();
-    mockReadInvitations.mockReturnValueOnce(reload.promise);
     holdTheClosingAnimation();
 
     rerender(dialog(false));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     rerender(dialog(true));
 
-    await waitFor(() => expect(mockReadInvitations).toHaveBeenCalledTimes(2));
-    expect(screen.queryByText("Carol King")).not.toBeInTheDocument();
-
-    await act(async () => reload.resolve(loaded()));
-    expect(await screen.findByText("No invitations sent yet")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Remove Alice Smith" })).not.toBeInTheDocument();
   });
 
-  it("sends no search for what was typed just before it closed", async () => {
-    const { rerender } = await openDialog();
+  it("sends no search for what was typed just before it closed", () => {
+    const { rerender } = openDialog();
     holdTheClosingAnimation();
     vi.useFakeTimers();
     search("o");
@@ -301,13 +215,11 @@ describe("InviteUsersDialog", () => {
     expect(mockSearchUsers).not.toHaveBeenCalled();
   });
 
-  it("names the people who were left out and lists the others", async () => {
+  it("invites everybody who was chosen, and names the people who were left out", async () => {
     const dana = user("14", "Dana Cole");
     mockSearchUsers.mockResolvedValue(foundPeople(alice, bob, dana));
-    mockSendInvitations.mockResolvedValue(
-      sent([invitation("inv-3", alice, "PENDING")], [bob.id, dana.id]),
-    );
-    await openDialog();
+    mockSendInvitations.mockResolvedValue(sent(bob.id, dana.id));
+    openDialog();
     await stage("Alice Smith");
     await stage("Bob Jones");
     await stage("Dana Cole");
@@ -317,20 +229,16 @@ describe("InviteUsersDialog", () => {
 
     const line = await screen.findByText("Not invited: Bob Jones and Dana Cole");
     expect(statuses).toContain(line.closest('[role="status"]'));
-    expect(mockSendInvitations).toHaveBeenCalledExactlyOnceWith("alice", "7", [
-      alice.id,
-      bob.id,
-      dana.id,
-    ]);
-    expect(screen.getByText("@alicesmith")).toBeInTheDocument();
-    expect(screen.getByText("Carol King")).toBeInTheDocument();
+    expect(mockSendInvitations).toHaveBeenCalledExactlyOnceWith("alice", {
+      gameId: "7",
+      userIds: [alice.id, bob.id, dana.id],
+    });
     expect(screen.queryByRole("button", { name: /^Remove/ })).not.toBeInTheDocument();
-    expect(mockReadInvitations).toHaveBeenCalledOnce();
   });
 
   it("stops naming the people who were left out when someone is chosen", async () => {
-    mockSendInvitations.mockResolvedValue(sent([], [bob.id]));
-    await openDialog();
+    mockSendInvitations.mockResolvedValue(sent(bob.id));
+    openDialog();
     await stage("Bob Jones");
     send();
     await screen.findByText("Not invited: Bob Jones");
@@ -343,13 +251,13 @@ describe("InviteUsersDialog", () => {
   it("keeps someone chosen while a send is under way", async () => {
     const answer = Promise.withResolvers<unknown>();
     mockSendInvitations.mockReturnValue(answer.promise);
-    await openDialog();
+    openDialog();
     await stage("Alice Smith");
     send();
     await screen.findByText("Sending…");
     await stage("Bob Jones");
 
-    await act(async () => answer.resolve(sent([invitation("inv-3", alice, "PENDING")])));
+    await act(async () => answer.resolve(sent()));
 
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Send Invitations" })).toBeEnabled(),
@@ -367,11 +275,10 @@ describe("InviteUsersDialog", () => {
       return dialog(open, setOpen);
     }
     render(<Opened />);
-    await screen.findByText("Carol King");
     await stage("Alice Smith");
     send();
     await screen.findByText("Sending…");
-    expect(screen.getByRole("button", { name: "Cancel invitation" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Take back/ })).toBeDisabled();
 
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     const isOpenWhileSending = screen.queryByText("Sending…") !== null;
@@ -381,72 +288,15 @@ describe("InviteUsersDialog", () => {
     expect(screen.getByRole("button", { name: "Remove Alice Smith" })).toBeInTheDocument();
   });
 
-  it("a refusal reads the list again and keeps the chosen people", async () => {
-    mockSendInvitations.mockResolvedValue(refused);
-    await openDialog();
-    await stage("Alice Smith");
-    mockReadInvitations.mockResolvedValue(loaded(invitation("inv-4", bob, "PENDING")));
-
-    send();
-
-    expect(await screen.findByText("Bob Jones")).toBeInTheDocument();
-    expect(screen.queryByText("Carol King")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Remove Alice Smith" })).toBeInTheDocument();
-  });
-
-  it("someone already invited appears once and is not named", async () => {
-    mockSendInvitations
-      .mockResolvedValueOnce(refused)
-      .mockResolvedValueOnce(sent([invitation("inv-3", alice, "ACCEPTED")]));
-    await openDialog();
-    await stage("Alice Smith");
-    mockReadInvitations.mockResolvedValue(loaded(invitation("inv-3", alice, "PENDING")));
-    send();
-    await screen.findByText("@alicesmith");
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Send Invitations" })).toBeEnabled(),
-    );
-    search("o");
-    await screen.findByRole("button", { name: /^Bob Jones/ });
-    expect(screen.getAllByText("Pending")).toHaveLength(2);
-    expect(screen.queryByText("Chosen")).not.toBeInTheDocument();
-    search("");
-
-    send();
-
-    expect(await screen.findByText("Accepted")).toBeInTheDocument();
-    expect(screen.getAllByText("Alice Smith")).toHaveLength(1);
-    expect(screen.queryByText(/Not invited/)).not.toBeInTheDocument();
-  });
-
   it.each([
-    ["sending", mockSendInvitations, send],
-    ["cancelling", mockCancelInvitation, cancelCarol],
-  ])("a refusal moves the focus to the title, and frees the buttons while the list is read again: %s", async (_case, action, press) => {
-    action.mockResolvedValue(refused);
-    await openDialog();
+    ["sending", mockSendInvitations, send, sent()],
+    ["taking back", mockTakeBack, takeCarolBack, { kind: "worked", data: {} }],
+    ["refused sending", mockSendInvitations, send, refused],
+    ["refused taking back", mockTakeBack, takeCarolBack, refused],
+  ])("puts the focus on the title after %s", async (_case, action, press, outcome) => {
+    action.mockResolvedValue(outcome);
+    openDialog();
     await stage("Alice Smith");
-    const reading = Promise.withResolvers<unknown>();
-    mockReadInvitations.mockReturnValueOnce(reading.promise);
-
-    press();
-
-    await waitFor(() => expect(mockReadInvitations).toHaveBeenCalledTimes(2));
-    expect(screen.getByRole("heading", { name: "Invite Users" })).toHaveFocus();
-    await expectFreeButtons();
-
-    await act(async () => reading.resolve(loaded()));
-    expect(await screen.findByText("No invitations sent yet")).toBeInTheDocument();
-  });
-
-  it.each([
-    ["sending", mockSendInvitations, send, () => sent([])],
-    ["cancelling", mockCancelInvitation, cancelCarol, () => ({ kind: "worked", data: {} })],
-  ])("puts the focus in the search box after choosing someone, and on the title after %s", async (_case, action, press, outcome) => {
-    action.mockResolvedValue(outcome());
-    await openDialog();
-    await stage("Alice Smith");
-    expect(screen.getByPlaceholderText("Search users to invite…")).toHaveFocus();
 
     press();
 
@@ -455,158 +305,131 @@ describe("InviteUsersDialog", () => {
     );
   });
 
-  it("a refusal leaves the focus in the search box of a person who went on typing", async () => {
+  it("a refusal keeps the chosen people, and the focus of a person who went on typing", async () => {
     const answer = Promise.withResolvers<unknown>();
     mockSendInvitations.mockReturnValue(answer.promise);
-    await openDialog();
+    openDialog();
     await stage("Alice Smith");
     send();
     await screen.findByText("Sending…");
-    const box = screen.getByPlaceholderText("Search users to invite…");
-    box.focus();
+    searchBox().focus();
 
     await act(async () => answer.resolve(refused));
 
-    await waitFor(() => expect(mockReadInvitations).toHaveBeenCalledTimes(2));
-    expect(box).toHaveFocus();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Send Invitations" })).toBeEnabled(),
+    );
+    expect(searchBox()).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Remove Alice Smith" })).toBeInTheDocument();
+  });
+});
+
+describe("taking an invitation back", () => {
+  it("is offered for those who were asked and have not answered, and for nobody else", () => {
+    openDialog({
+      ...belongsToGroup,
+      sides: [mockTeam({ athletes: mockAthletes(mockUserRef("20", "Ina")) })],
+      answers: mockAnswers({
+        withoutSide: mockAthletes(mockUserRef("21", "Finn")),
+        waiting: mockAthletes(mockUserRef("22", "Will")),
+        cannot: mockAthletes(mockUserRef("23", "Nora")),
+        asked: mockAskedAthletes(ref(alice), ref(carol)),
+      }),
+    });
+
+    const people = within(screen.getByRole("list")).getAllByRole("listitem");
+    expect(people.map(({ textContent }) => textContent)).toEqual([
+      "Alice Smith@aliceTake back",
+      "Carol King@carolTake back",
+    ]);
+    expect(
+      screen.getAllByRole("button", { name: /^Take back/ }).map(({ ariaLabel }) => ariaLabel),
+    ).toEqual([
+      "Take back the invitation to Alice Smith",
+      "Take back the invitation to Carol King",
+    ]);
+  });
+
+  it("is offered for those who can't make it when the game is in no group", async () => {
+    mockTakeBack.mockResolvedValue({ kind: "worked", data: {} });
+    openDialog({ answers: mockAnswers({ cannot: mockAthletes(ref(bob)), asked: [] }) });
+
+    expect(screen.getByRole("heading", { name: "Can't make it" })).toBeInTheDocument();
+    pressButton("Take back the invitation to Bob Jones");
+    await waitFor(() =>
+      expect(mockTakeBack).toHaveBeenCalledExactlyOnceWith("alice", {
+        gameId: "7",
+        athleteIds: ["athlete-11"],
+      }),
+    );
+  });
+
+  it("is not offered for oneself", () => {
+    openDialog({
+      answers: mockAnswers({
+        cannot: mockAthletes(ref(me)),
+        asked: mockAskedAthletes(ref(me), ref(carol)),
+      }),
+    });
+
+    expect(
+      screen.getAllByRole("button", { name: /^Take back/ }).map(({ ariaLabel }) => ariaLabel),
+    ).toEqual(["Take back the invitation to Carol King"]);
+    expect(screen.queryByRole("heading", { name: "Can't make it" })).not.toBeInTheDocument();
   });
 
   it.each([
-    [
-      "sending",
-      mockSendInvitations,
-      send,
-      () => sent([invitation("inv-3", alice, "PENDING")]),
-      () => expect(screen.getByText("@alicesmith")).toBeInTheDocument(),
-    ],
-    [
-      "cancelling",
-      mockCancelInvitation,
-      cancelCarol,
-      () => ({ kind: "worked", data: {} }),
-      () => expect(screen.getByText("No invitations sent yet")).toBeInTheDocument(),
-    ],
-  ])("a list asked for before a change that worked does not undo it: %s", async (_case, action, press, outcome, expectChange) => {
-    action.mockResolvedValueOnce(refused).mockResolvedValueOnce(outcome());
-    await openDialog();
-    await stage("Alice Smith");
-    const older = Promise.withResolvers<unknown>();
-    mockReadInvitations
-      .mockReturnValueOnce(older.promise)
-      .mockReturnValueOnce(new Promise(() => {}));
-    press();
-    await waitFor(() => expect(mockReadInvitations).toHaveBeenCalledTimes(2));
-    await expectFreeButtons();
-
-    press();
-    await waitFor(expectChange);
-    await waitFor(() => expect(mockReadInvitations).toHaveBeenCalledTimes(3));
-    await act(async () => older.resolve(loaded(invitation("inv-1", carol, "PENDING"))));
-
-    expectChange();
+    ["nobody is asked", mockAnswers({ asked: [] })],
+    ["the server does not say who is asked", mockAnswers({ asked: null })],
+  ])("has no list when %s", (_when, answers) => {
+    openDialog({ answers });
+    expect(screen.queryByRole("heading", { name: "Not answered" })).not.toBeInTheDocument();
   });
 
-  it("stays open while an invitation is being cancelled", async () => {
-    const cancelled = Promise.withResolvers<unknown>();
-    mockCancelInvitation.mockReturnValue(cancelled.promise);
+  it("names a person who has no account by the name the game has for them", () => {
+    openDialog({ answers: mockAnswers({ asked: mockAskedAthletes(mockGuest("Gus")) }) });
+    expect(
+      screen.getByRole("button", { name: "Take back the invitation to Gus" }),
+    ).toBeInTheDocument();
+  });
+
+  it("sends the id of that person's place, not of the person", async () => {
+    mockTakeBack.mockResolvedValue({ kind: "worked", data: {} });
+    openDialog();
+    takeCarolBack();
+    await waitFor(() =>
+      expect(mockTakeBack).toHaveBeenCalledExactlyOnceWith("alice", {
+        gameId: "7",
+        athleteIds: ["athlete-12"],
+      }),
+    );
+  });
+
+  it("goes away with the place, and the person can be invited again", async () => {
+    const { rerender } = openDialog();
+    rerender(dialog(true, vi.fn(), nobodyIsAsked));
+
+    expect(screen.queryByRole("button", { name: /^Take back/ })).not.toBeInTheDocument();
+    search("o");
+    expect(await screen.findByRole("button", { name: /^Carol King/ })).toBeInTheDocument();
+  });
+
+  it("keeps the dialog open and the other button still, without saying that it sends", async () => {
+    const takenBack = Promise.withResolvers<unknown>();
+    mockTakeBack.mockReturnValue(takenBack.promise);
     const onOpenChange = vi.fn();
     render(dialog(true, onOpenChange));
-    const cancel = await screen.findByRole("button", { name: "Cancel invitation" });
-    fireEvent.click(cancel);
-    await waitFor(() => expect(cancel).toBeDisabled());
+    await stage("Alice Smith");
+    takeCarolBack();
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Take back/ })).toBeDisabled());
 
+    expect(screen.getByRole("button", { name: "Send Invitations" })).toBeDisabled();
+    expect(screen.queryByText("Sending…")).not.toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
-    await act(async () => cancelled.resolve({ kind: "failed" }));
+    await act(async () => takenBack.resolve({ kind: "failed" }));
     expect(onOpenChange).not.toHaveBeenCalled();
 
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     expect(onOpenChange).toHaveBeenCalledOnce();
-  });
-
-  it("does not say it is sending while an invitation is being cancelled", async () => {
-    const cancelled = Promise.withResolvers<unknown>();
-    mockCancelInvitation.mockReturnValue(cancelled.promise);
-    await openDialog();
-    await stage("Alice Smith");
-    const cancel = screen.getByRole("button", { name: "Cancel invitation" });
-
-    fireEvent.click(cancel);
-
-    await waitFor(() => expect(cancel).toBeDisabled());
-    expect(screen.getByRole("button", { name: "Send Invitations" })).toBeDisabled();
-    expect(screen.queryByText("Sending…")).not.toBeInTheDocument();
-
-    await act(async () => cancelled.resolve({ kind: "worked", data: {} }));
-    expect(screen.queryByText("Carol King")).not.toBeInTheDocument();
-  });
-
-  describe("when the invitations cannot be loaded", () => {
-    async function openFailedDialog() {
-      render(dialog(true));
-      return screen.findByRole("button", { name: "Try again" });
-    }
-
-    it.each(["failed", "notFound"])("shows the error, not an empty list: %s", async (kind) => {
-      mockReadInvitations.mockResolvedValueOnce({ kind });
-
-      await openFailedDialog();
-
-      expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
-      expect(screen.queryByText("No invitations sent yet")).not.toBeInTheDocument();
-      expect(screen.queryByPlaceholderText("Search users to invite…")).not.toBeInTheDocument();
-    });
-
-    it("asks the person to sign in when that is why the list did not load", async () => {
-      mockReadInvitations.mockResolvedValueOnce({ kind: "signIn" });
-
-      await openFailedDialog();
-
-      expect(screen.getByRole("alert")).toHaveTextContent("Sign in, then try again.");
-    });
-
-    it("loads the list on a retry, and moves the focus to the title", async () => {
-      mockReadInvitations.mockResolvedValueOnce({ kind: "failed" });
-      const retry = await openFailedDialog();
-      retry.focus();
-
-      fireEvent.click(retry);
-
-      expect(await screen.findByText("Carol King")).toBeInTheDocument();
-      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-      expect(screen.getByRole("heading", { name: "Invite Users" })).toHaveFocus();
-    });
-
-    it("keeps the error when the retry fails too", async () => {
-      mockReadInvitations.mockResolvedValue({ kind: "failed" });
-      const retry = await openFailedDialog();
-
-      fireEvent.click(retry);
-      expect(retry).toHaveAttribute("aria-busy", "true");
-
-      await waitFor(() => expect(mockReadInvitations).toHaveBeenCalledTimes(2));
-      await waitFor(() =>
-        expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong"),
-      );
-      expect(screen.queryByText("No invitations sent yet")).not.toBeInTheDocument();
-    });
-
-    it("shows the error, not the old list, when it cannot be read after a refusal", async () => {
-      mockSendInvitations.mockResolvedValue(refused);
-      await openDialog();
-      await stage("Alice Smith");
-      mockReadInvitations.mockResolvedValueOnce({ kind: "failed" });
-
-      send();
-
-      expect(await screen.findByText("Something went wrong")).toBeInTheDocument();
-      expect(screen.queryByText("Carol King")).not.toBeInTheDocument();
-    });
-  });
-
-  it("shows an invitee's name and username", async () => {
-    render(dialog(true));
-
-    expect(await screen.findByText("Carol King")).toBeInTheDocument();
-    expect(screen.getByText("@carolking")).toBeInTheDocument();
   });
 });

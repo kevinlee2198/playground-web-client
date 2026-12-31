@@ -132,6 +132,11 @@ fragment NotificationEntry on Notification {
     game {
       id
       sportType
+      ...GamePlan
+      gameStatus
+      viewerAthlete {
+        answer
+      }
     }
   }
   ... on FollowRequestReceivedNotification {

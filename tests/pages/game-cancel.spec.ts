@@ -30,7 +30,7 @@ function game(overrides: Partial<MockGame> = {}): Partial<MockGame> {
     ...startInNewYork(new Date(Date.now() + TWO_DAYS_MS).toISOString()),
     ...nothingAllowed,
     revision: 1,
-    viewerAthlete: { answer: "IN", waitingPosition: null },
+    viewerAthlete: { answer: "IN", waitingPosition: null, invitedBy: null },
     answers: mockAnswers({
       count: { in: 1, notAnswered: null, cannot: null },
       withoutSide: mockAthletes(mockUserRef(TEST_BACKEND_USER_ID, "Test Player")),
@@ -101,7 +101,7 @@ test("an organizer who can't make it still runs the game, and cancels it from th
   const cannotCome = {
     ...organizer,
     revision: 2,
-    viewerAthlete: { answer: "OUT" as const, waitingPosition: null },
+    viewerAthlete: { answer: "OUT" as const, waitingPosition: null, invitedBy: null },
     answers: mockAnswers(),
   };
   answerGamePage(next, game(organizer));
@@ -157,7 +157,7 @@ test("an organizer who can't make it passes the game on from there", async ({
   authenticatedPage: page,
   next,
 }) => {
-  const cannotCome = { viewerAthlete: { answer: "OUT" as const, waitingPosition: null } };
+  const cannotCome = { viewerAthlete: { answer: "OUT" as const, waitingPosition: null, invitedBy: null } };
   answerGamePage(next, game({ ...cannotCome, canCancel: true, canManageEditors: true }));
   next.onFetch(
     answer(GameMembersDocument, () => ({

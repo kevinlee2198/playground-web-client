@@ -72,10 +72,10 @@ const ALLOWED: { keys: string[]; reason: string }[] = [
   },
   {
     keys: [
-      "invitations.invited",
-      "game.myGamesFilter.invited",
+      "game.answers.lists.notAnswered",
+      "game.myGamesFilter.notAnswered",
     ],
-    reason: "the viewer is invited; games with an invitation",
+    reason: "people who have not answered; games the viewer has not answered",
   },
   {
     keys: [

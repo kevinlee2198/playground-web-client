@@ -50,7 +50,6 @@ export function GameListFilters({ currentFilters, statusChoice }: GameListFilter
       gameStatus: null,
       startAfter: null,
       startBefore: null,
-      invitedToMe: null,
       myGamesFilter: null,
     });
   };

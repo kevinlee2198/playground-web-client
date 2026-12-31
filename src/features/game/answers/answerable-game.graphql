@@ -11,12 +11,12 @@ fragment AnswerableGame on Game {
   group {
     id
   }
-  viewerInvitation {
-    status
-  }
   viewerAthlete {
     answer
     waitingPosition
+    invitedBy {
+      name
+    }
   }
   answers {
     count {

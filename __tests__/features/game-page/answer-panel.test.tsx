@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { hoursFromNow } from "../../helpers/answerable-game";
+import { hoursFromNow, viewer } from "../../helpers/answerable-game";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 vi.mock("@/features/game-page/participant-actions", () => ({ addAthlete: vi.fn() }));
@@ -16,6 +16,7 @@ import { AnswerPanel } from "@/features/game-page/answer-panel";
 import { addAthlete } from "@/features/game-page/participant-actions";
 import { readGuests } from "@/features/game-page/reads/read-guests";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
+import { GameAnswer } from "@/graphql/enums.generated";
 import { signInWithKeycloak } from "@/lib/auth-client";
 import {
   mockAnswers,
@@ -72,7 +73,7 @@ describe("who may answer", () => {
   });
 
   it("keeps the buttons for somebody who is in, whom the server no longer asks", () => {
-    show({ canAnswer: false, viewerAthlete: { answer: "IN", waitingPosition: null } });
+    show({ canAnswer: false, viewerAthlete: viewer(GameAnswer.IN) });
     expect(buttons()).toEqual(["I'm in", "Can't make it"]);
   });
 
@@ -80,7 +81,7 @@ describe("who may answer", () => {
     show({
       canAnswer: false,
       places: 1,
-      viewerAthlete: { answer: "WAITING", waitingPosition: 1 },
+      viewerAthlete: viewer(GameAnswer.WAITING, 1),
       answers: mockAnswers({
         count: { in: 1, notAnswered: null, cannot: null },
         waitingCount: 1,

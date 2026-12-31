@@ -26,7 +26,6 @@ export function answerableGame({
     kind: null,
     places: null,
     group: null,
-    viewerInvitation: null,
     viewerAthlete: null,
     answers: { count: { in: inCount }, waitingCount },
     ...overrides,
@@ -36,4 +35,10 @@ export function answerableGame({
 export const viewer = (answer: GameAnswer | null, waitingPosition: number | null = null) => ({
   answer,
   waitingPosition,
+  invitedBy: null,
+});
+
+export const invitedBy = (name: string | null, answer: GameAnswer | null = null) => ({
+  ...viewer(answer),
+  invitedBy: { name },
 });

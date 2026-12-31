@@ -93,6 +93,7 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
 
   if (showCancelDialog && !game.canCancel) setShowCancelDialog(false);
   if (showDeleteDialog && !game.canDelete) setShowDeleteDialog(false);
+  if (showInviteDialog && !game.canInvite) setShowInviteDialog(false);
 
   function handleStart(): void {
     sendStart((owner) => startGame(owner, game.id));

@@ -8,7 +8,6 @@
       "delete": "Delete",
       "remove": "Remove",
       "removePerson": "Remove {name}",
-      "accept": "Accept",
       "decline": "Decline",
       "declinePerson": "Decline {name}",
       "retry": "Try again",
@@ -28,9 +27,7 @@
       "leaving": "Leaving…",
       "uploading": "Uploading…",
       "searching": "Searching…",
-      "sending": "Sending…",
-      "accepting": "Accepting…",
-      "declining": "Declining…"
+      "sending": "Sending…"
     },
     "labels": {
       "owner": "Owner",
@@ -223,6 +220,7 @@
     "answers": {
       "question": "Are you in?",
       "teamQuestion": "Your team counts on you. Are you in?",
+      "invitationQuestion": "{name} asks: are you in?",
       "in": "I'm in",
       "cannot": "Can't make it",
       "stillRunsGame": "You still run this game",
@@ -451,7 +449,7 @@
     "myGamesFilter": {
       "all": "All",
       "managing": "Managing",
-      "invited": "Invited"
+      "notAnswered": "Not answered"
     }
   },
   "stats": {
@@ -908,19 +906,9 @@
     "inviteUsers": "Invite Users",
     "searchPlaceholder": "Search users to invite…",
     "sendInvitations": "Send Invitations",
-    "cancelInvitation": "Cancel invitation",
-    "existingTitle": "Sent Invitations",
-    "noExisting": "No invitations sent yet",
-    "status": {
-      "PENDING": "Pending",
-      "ACCEPTED": "Accepted"
-    },
+    "takeBack": "Take back",
+    "takeBackNamed": "Take back the invitation to {name}",
     "chosen": "Chosen",
-    "pendingTitle": "You've been invited!",
-    "invitedBy": "Invited by {name}",
-    "accepted": "Invitation accepted",
-    "acceptedGuidanceTeam": "Invitation accepted \u2014 join a team below to participate",
-    "acceptedGuidanceIndividual": "Invitation accepted \u2014 join the game below to participate",
     "notInvited": "Not invited: {names}"
   },
   "leagues": {
@@ -1318,7 +1306,7 @@
         "PlaceFreeNotification": "{hasGame, select, yes {<link>{sportType}</link>, {date}: A place came free} other {A place came free in a game}}",
         "AthleteCannotComeNotification": "{hasGame, select, yes {<link>{sportType}</link>, {date}: } other {}}{hasUser, select, yes {<link>{displayName}</link>} other {Somebody}} can't make it{hasGame, select, yes {{isAhead, select, yes {. {peopleIn}.} other {}}} other { to a game}}",
         "AddedToGameNotification": "{hasAddedBy, select, yes {<link>{displayName}</link>} other {Someone}} added you to {hasGame, select, yes {a {sportType} game on {date}} other {a game}}",
-        "GameInvitationReceivedNotification": "<link>{inviterName}</link> invited you to {hasGame, select, yes {a {sportType} game} other {a game that's no longer available}}",
+        "GameInvitationReceivedNotification": "<link>{inviterName}</link> {asks, select, yes {asks: are you in? {sportType}, {date}} other {invited you to {hasGame, select, yes {a {sportType} game on {date}} other {a game}}}}",
         "FollowRequestReceivedNotification": "<link>{displayName}</link> requested to follow you",
         "FollowRequestApprovedNotification": "<link>{displayName}</link> approved your follow request",
         "ReportDecidedNotification": "{actionTaken, select, yes {We looked at your report and took action.} other {We looked at your report and took no action.}}"

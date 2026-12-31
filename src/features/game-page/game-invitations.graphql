@@ -2,9 +2,6 @@ mutation SendGameInvitations($input: SendGameInvitationsInput!) {
   sendGameInvitations(input: $input) {
     __typename
     ... on SendGameInvitationsResponse {
-      invitations {
-        ...GameInvitation
-      }
       notInvited
     }
     ... on RefusedError {
@@ -13,26 +10,8 @@ mutation SendGameInvitations($input: SendGameInvitationsInput!) {
   }
 }
 
-mutation AcceptGameInvitation($input: AcceptGameInvitationInput!) {
-  acceptGameInvitation(input: $input) {
-    __typename
-    ... on RefusedError {
-      reference
-    }
-  }
-}
-
-mutation DeclineGameInvitation($input: DeclineGameInvitationInput!) {
-  declineGameInvitation(input: $input) {
-    __typename
-    ... on RefusedError {
-      reference
-    }
-  }
-}
-
-mutation CancelGameInvitation($input: CancelGameInvitationInput!) {
-  cancelGameInvitation(input: $input) {
+mutation WithdrawGameInvitations($input: WithdrawGameInvitationsInput!) {
+  withdrawGameInvitations(input: $input) {
     __typename
     ... on RefusedError {
       reference
