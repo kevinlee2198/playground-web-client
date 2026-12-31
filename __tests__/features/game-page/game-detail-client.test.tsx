@@ -206,6 +206,16 @@ describe("GameDetailClient names of a game for anyone with the link", () => {
 });
 
 describe("GameDetailClient live announcements", () => {
+  it("announces nobody without a name to a visitor of a game for anyone with the link", () => {
+    const both = { ...singlesGame(nameless), visibility: "LINK" as const, recording: null };
+    const one = { ...both, sides: both.sides.slice(1) };
+    const { container, rerender } = render(client(one, {}, null));
+
+    rerender(client(both, {}, null));
+
+    expect(announcement(container)).toBe("");
+  });
+
   it("announces a removal when a singles side loses its athlete", () => {
     const { container, rerender } = render(client(singlesGame(alice)));
 

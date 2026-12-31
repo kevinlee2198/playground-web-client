@@ -59,6 +59,11 @@ export function GameDetailClient({
     }
   }, [pageGame, initialStats, statsStore]);
 
+  const hasNames =
+    currentUserId !== null ||
+    game.visibility !== GameVisibility.LINK ||
+    game.recording !== null;
+
   const prevGameRef = useRef(game);
   const announcerRef = useRef<HTMLDivElement>(null);
   const clearAnnouncerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -88,9 +93,13 @@ export function GameDetailClient({
     } else if (prev.sides.length !== game.sides.length) {
       const prevIds = new Set(prev.sides.map(({ id }) => id));
       const newSide = game.sides.find(({ id }) => !prevIds.has(id));
-      message = newSide
-        ? t("game.live.participantAdded", { name: sideName(newSide, game.participationType, t) })
-        : t("game.live.participantRemoved");
+      if (!newSide) {
+        message = t("game.live.participantRemoved");
+      } else if (hasNames || newSide.name) {
+        message = t("game.live.participantAdded", {
+          name: sideName(newSide, game.participationType, t),
+        });
+      }
     } else if (game.participationType === ParticipationType.INDIVIDUAL) {
       const takenSideIds = new Set(
         prev.sides.filter(({ athletes }) => athletes.length > 0).map(({ id }) => id),
@@ -110,14 +119,9 @@ export function GameDetailClient({
         if (announcerRef.current) announcerRef.current.textContent = "";
       }, 5000);
     }
-  }, [game, t]);
+  }, [game, hasNames, t]);
 
   const isComing = useIsComing(game);
-
-  const hasNames =
-    currentUserId !== null ||
-    game.visibility !== GameVisibility.LINK ||
-    game.recording !== null;
 
   const isAthlete =
     game.viewerAthlete !== null || ownAthlete(game.sides, currentUserId) !== undefined;
