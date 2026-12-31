@@ -9,7 +9,7 @@ import {
 import {
   BasketballFormat,
   FootballFormat,
-  GameBelongsTo,
+  GameVisibility,
   PickleballFormat,
   SoccerFormat,
   SportType,
@@ -25,12 +25,14 @@ import { useRouter } from "@/i18n/navigation";
 import { getFormats, getPlacesAtFirst, type SportFormat } from "@/lib/constants";
 import { localDateTimeIn } from "@/lib/game-date";
 import { type PickedPlace, placeInputOf } from "@/lib/place";
+import { GameAudience } from "@/features/game/game-audience";
 import { type GameRules, getRules } from "@/features/game/game-rules";
+import type { GroupToAddToFragment } from "@/features/game-page/reads/groups-to-add-to.generated";
 import { useForm, useSelector } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { z } from "zod";
-import { audienceChoices } from "./audience-choices";
+import { homeIn, plannedAudience } from "./audience-choices";
 import {
   createGameFormSchema,
   InputRefused,
@@ -38,17 +40,18 @@ import {
   showFirstComplaint,
 } from "./game-form-fields";
 import { GameRuleField, GameRulesSection } from "./game-rule-fields";
+import { GroupField } from "./group-field";
 import { PlaceFields } from "./place-fields";
 import { StatEntryModeRadioGroup } from "./stat-entry-mode-radio-group";
 import { VisibilityRadioGroup } from "./visibility-radio-group";
 
 const sportTypeOptions = Object.values(SportType);
-const BELONGS_TO_NOTHING = { belongsTo: GameBelongsTo.NOTHING, group: null, league: null };
-const visibilityChoices = audienceChoices(GameBelongsTo.NOTHING, false);
 
 interface CreateGameFormProps {
   startDate: Date;
   venue?: VenueDetailsFragment | null;
+  groups: GroupToAddToFragment[];
+  openedFrom?: GroupToAddToFragment | null;
 }
 
 function sportInput(
@@ -74,7 +77,12 @@ function sportInput(
   }
 }
 
-export function CreateGameForm({ startDate, venue = null }: CreateGameFormProps) {
+export function CreateGameForm({
+  startDate,
+  venue = null,
+  groups,
+  openedFrom = null,
+}: CreateGameFormProps) {
   const t = useTranslations();
   const router = useRouter();
   const [isPending, send] = useChange();
@@ -92,16 +100,20 @@ export function CreateGameForm({ startDate, venue = null }: CreateGameFormProps)
       rules: {} as Partial<GameRules>,
       place: (venue && { ...venue, venue }) as PickedPlace | null,
       court: "",
-      visibility: visibilityChoices[0],
+      group: openedFrom,
+      visibility: undefined as GameVisibility | undefined,
       statEntryMode: StatEntryMode.OPEN as StatEntryMode,
     },
     validators: { onSubmit: createGameFormSchema(t) },
     onSubmit: ({ value }) => {
+      const { visibility } = plannedAudience(value.group, value.visibility);
+      const isOnlyForGroup = value.group && visibility === GameVisibility.PRIVATE;
       const input: CreateGameInput = {
         requestId,
         localStart: value.localStart,
         timeZone: deviceTimeZone(),
-        visibility: value.visibility,
+        groupId: value.group?.id,
+        visibility: isOnlyForGroup ? undefined : visibility,
         statEntryMode: value.statEntryMode,
         place: value.place ? placeInputOf(value.place) : undefined,
         court: value.court || undefined,
@@ -120,6 +132,7 @@ export function CreateGameForm({ startDate, venue = null }: CreateGameFormProps)
   });
 
   const selectedSportType = useSelector(form.store, (s) => s.values.sportType);
+  const selectedGroup = useSelector(form.store, (s) => s.values.group);
 
   const availableFormats =
     selectedSportType && selectedSportType in SportType
@@ -207,11 +220,11 @@ export function CreateGameForm({ startDate, venue = null }: CreateGameFormProps)
       </form.Field>
 
       <form.Subscribe selector={({ values }) => values}>
-        {({ place, court, visibility }) => (
+        {({ place, court, group, visibility }) => (
           <PlaceFields
             place={place}
             court={court}
-            visibility={visibility}
+            visibility={plannedAudience(group, visibility).visibility}
             onPlaceChange={(changed) => form.setFieldValue("place", changed)}
             onCourtChange={(changed) => form.setFieldValue("court", changed)}
             readOnly={isPending}
@@ -219,16 +232,33 @@ export function CreateGameForm({ startDate, venue = null }: CreateGameFormProps)
         )}
       </form.Subscribe>
 
-      <form.Field name="visibility">
+      <form.Field name="group">
         {(field) => (
-          <VisibilityRadioGroup
-            home={BELONGS_TO_NOTHING}
-            choices={visibilityChoices}
+          <GroupField
+            groups={groups}
             value={field.state.value}
             onChange={field.handleChange}
-            disabled={isPending}
+            readOnly={isPending}
           />
         )}
+      </form.Field>
+
+      <form.Field name="visibility">
+        {(field) => {
+          const { choices, visibility } = plannedAudience(selectedGroup, field.state.value);
+          const home = homeIn(selectedGroup);
+          return choices.length > 1 ? (
+            <VisibilityRadioGroup
+              home={home}
+              choices={choices}
+              value={visibility}
+              onChange={field.handleChange}
+              disabled={isPending}
+            />
+          ) : (
+            <GameAudience game={{ ...home, visibility }} />
+          );
+        }}
       </form.Field>
 
       <form.Field name="statEntryMode">

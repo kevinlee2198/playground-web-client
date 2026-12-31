@@ -69,6 +69,7 @@ it.each([
   ["follow-requests", () => import("@/app/api/read/follow-requests/route")],
   ["game-invitations", () => import("@/app/api/read/game-invitations/route")],
   ["game-members", () => import("@/app/api/read/game-members/route")],
+  ["groups-to-add-to", () => import("@/app/api/read/groups-to-add-to/route")],
   ["guests", () => import("@/app/api/read/guests/route")],
   ["mutual-follows", () => import("@/app/api/read/mutual-follows/route")],
   ["my-games", () => import("@/app/api/read/my-games/route")],

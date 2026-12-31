@@ -1,0 +1,20 @@
+query GroupsToAddTo($after: String) {
+  myGroups(first: 100, after: $after) {
+    edges {
+      node {
+        ...GroupToAddTo
+        canAddGame: can(action: ADD_GAME)
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}
+
+fragment GroupToAddTo on Group {
+  id
+  name
+  canUpdate: can(action: UPDATE)
+}

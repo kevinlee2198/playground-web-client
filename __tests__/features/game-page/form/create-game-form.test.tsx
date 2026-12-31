@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { SportType } from "@/graphql/enums.generated";
 import type { GameSportInput } from "@/graphql/inputs.generated";
 import { getRules } from "@/features/game/game-rules";
+import { sundayTennis, tuesdayHoops } from "../../../../tests/fixtures/mock-data/groups";
 import { mockVenue } from "../../../../tests/fixtures/mock-data/venue";
 import {
   BOSTON_COMMON_LINE,
@@ -33,8 +34,8 @@ vi.mock(
 import { CreateGameForm } from "@/features/game-page/form/create-game-form";
 import { toast } from "@/components/ui/toast";
 
-function renderForm() {
-  return renderWithMessages(<CreateGameForm startDate={new Date()} />);
+function renderForm(props: Partial<Parameters<typeof CreateGameForm>[0]> = {}) {
+  return renderWithMessages(<CreateGameForm startDate={new Date()} groups={[]} {...props} />);
 }
 
 async function choose(placeholder: string, option: string) {
@@ -296,7 +297,7 @@ describe("CreateGameForm", () => {
   });
 
   it("opens with the venue the game was asked for at, and sends it", async () => {
-    renderWithMessages(<CreateGameForm startDate={new Date()} venue={mockVenue()} />);
+    renderForm({ venue: mockVenue() });
     expect(screen.getByLabelText(/Where/)).toHaveValue(
       "Riverside Park, 1 River Road, Springfield, IL, 62701, US",
     );
@@ -349,7 +350,7 @@ describe("CreateGameForm", () => {
   });
 
   it("sends the start as it was typed, with the device's zone", async () => {
-    renderWithMessages(<CreateGameForm startDate={new Date("2026-07-04T16:20:00Z")} />);
+    renderForm({ startDate: new Date("2026-07-04T16:20:00Z") });
     await choose("Select a sport", "Baseball");
     fireEvent.click(screen.getByRole("button", { name: /July 4, 2026 at 12:20 PM/ }));
     type(/Start Time/, "19:00");
@@ -367,7 +368,7 @@ describe("CreateGameForm", () => {
     onTestFinished(() => {
       vi.restoreAllMocks();
     });
-    renderWithMessages(<CreateGameForm startDate={new Date("2026-07-04T16:20:00Z")} />);
+    renderForm({ startDate: new Date("2026-07-04T16:20:00Z") });
     await choose("Select a sport", "Baseball");
 
     expect(await createdInput()).toMatchObject({
@@ -672,11 +673,106 @@ describe("CreateGameForm after the sport was changed", () => {
   });
 });
 
+describe("CreateGameForm's group", () => {
+  const groups = [tuesdayHoops, sundayTennis];
+  const group = () => screen.queryByRole("combobox", { name: "Group" });
+  const audience = () => screen.queryByRole("radiogroup", { name: "Who can see this" });
+  const chosen = (name: string) => screen.getByRole("radio", { name });
+
+  it("is not asked of somebody who has none to add a game to", () => {
+    renderForm();
+
+    expect(group()).toBeNull();
+  });
+
+  it("is None at first, and offers None and each group", async () => {
+    renderForm({ groups });
+    expect(group()).toHaveTextContent("None");
+    expect(chosen("Everyone")).toBeChecked();
+
+    fireEvent.click(group()!);
+    const options = await screen.findAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual([
+      "None",
+      "Tuesday Hoops",
+      "Sunday Tennis",
+    ]);
+  });
+
+  it("leaves a member no choice of who can see the game, and sends none", async () => {
+    renderForm({ groups });
+    fireEvent.click(chosen("Everyone"));
+    await pickOption("Group", "Tuesday Hoops");
+    expect(audience()).toBeNull();
+    expect(screen.getByText("Who can see this: Only Tuesday Hoops")).toBeInTheDocument();
+    await choose("Select a sport", "Baseball");
+
+    const input = await createdInput();
+    expect(input.groupId).toBe("group-1");
+    expect(input.visibility).toBeUndefined();
+  });
+
+  it("offers its admin to open the game to others, and starts with only the group", async () => {
+    renderForm({ groups });
+    await pickOption("Group", "Sunday Tennis");
+    const choices = within(audience()!).getAllByRole("radio");
+    expect(choices).toEqual(
+      ["Only Sunday Tennis", "Anyone with the link", "Everyone"].map(chosen),
+    );
+    expect(chosen("Only Sunday Tennis")).toBeChecked();
+    fireEvent.click(chosen("Anyone with the link"));
+    await choose("Select a sport", "Baseball");
+
+    expect(await createdInput()).toMatchObject({ groupId: "group-2", visibility: "LINK" });
+  });
+
+  it("taken back gives the choices of a game of no group again, and sends no group", async () => {
+    renderForm({ groups });
+    fireEvent.click(chosen("Everyone, joining by invitation"));
+    await pickOption("Group", "Sunday Tennis");
+    expect(chosen("Only Sunday Tennis")).toBeChecked();
+    await pickOption("Group", "None");
+    expect(chosen("Everyone, joining by invitation")).toBeChecked();
+    await choose("Select a sport", "Baseball");
+
+    const input = await createdInput();
+    expect(input.groupId).toBeUndefined();
+    expect(input.visibility).toBe("PROTECTED");
+  });
+
+  it("is chosen already when the form was opened from it", async () => {
+    renderForm({ groups, openedFrom: tuesdayHoops });
+    expect(group()).toHaveTextContent("Tuesday Hoops");
+    await choose("Select a sport", "Baseball");
+
+    expect(await createdInput()).toMatchObject({ groupId: "group-1" });
+  });
+
+  it("stays chosen after a refusal, also when it is no longer among the person's groups", async () => {
+    mockCreateGame.mockResolvedValueOnce({
+      kind: "refused",
+      error: { __typename: "RefusedError", reference: "reference-1" },
+    });
+    const startDate = new Date();
+    const { rerender } = renderForm({ startDate, groups });
+    await pickOption("Group", "Tuesday Hoops");
+    await choose("Select a sport", "Baseball");
+    const first = await createdInput();
+    await waitFor(() => expect(toast.add).toHaveBeenCalledOnce());
+
+    rerender(<CreateGameForm startDate={startDate} groups={[]} />);
+    expect(group()).toHaveTextContent("Tuesday Hoops");
+    fireEvent.click(await screen.findByRole("button", { name: "Create Game" }));
+    await waitFor(() => expect(mockCreateGame).toHaveBeenCalledTimes(2));
+    expect(mockCreateGame.mock.calls[1][1]).toEqual(first);
+  });
+});
+
 it("is drawn once and keeps the keyboard's place when the minute changes before the browser is ready", async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-03-10T19:21:59.900Z") });
   const page = (
     <WithMessages>
-      <CreateGameForm startDate={new Date()} />
+      <CreateGameForm startDate={new Date()} groups={[]} />
     </WithMessages>
   );
   const container = document.createElement("div");

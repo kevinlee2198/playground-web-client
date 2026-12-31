@@ -1,6 +1,7 @@
 import { BackButton } from "@/features/game-page/back-button";
 import { ChosenVenueDocument } from "@/features/game-page/form/chosen-venue.generated";
 import { CreateGameForm } from "@/features/game-page/form/create-game-form";
+import { loadGroupsToAddTo } from "@/features/game-page/reads/load-groups-to-add-to";
 import { pageFor } from "@/components/playground/page-for";
 import { PageNotLoaded } from "@/components/playground/page-not-loaded";
 import { SignInState } from "@/components/playground/sign-in-state";
@@ -11,7 +12,7 @@ import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 
 interface PageProps {
-  searchParams: Promise<{ venue?: string | string[] }>;
+  searchParams: Promise<{ venue?: string | string[]; group?: string | string[] }>;
 }
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -24,14 +25,16 @@ export default function CreateGamePage({ searchParams }: PageProps) {
 }
 
 async function renderCreateGame(searchParams: PageProps["searchParams"]) {
-  const { venue: venueId } = await searchParams;
-  const read =
+  const { venue: venueId, group: groupId } = await searchParams;
+  const [read, groups] = await Promise.all([
     typeof venueId === "string" && venueId
-      ? await readFor("person", ChosenVenueDocument, { id: venueId }, ({ venue }) => venue)
-      : null;
+      ? readFor("person", ChosenVenueDocument, { id: venueId }, ({ venue }) => venue)
+      : null,
+    loadGroupsToAddTo(),
+  ]);
   if (read?.kind === "notFound") notFound();
-  if (read?.kind === "signIn") return <SignInState />;
-  if (read?.kind === "failed") return <PageNotLoaded />;
+  if (read?.kind === "signIn" || groups.kind === "signIn") return <SignInState />;
+  if (read?.kind === "failed" || groups.kind !== "loaded") return <PageNotLoaded />;
 
   const t = await getTranslations();
   return (
@@ -40,7 +43,12 @@ async function renderCreateGame(searchParams: PageProps["searchParams"]) {
         <BackButton label={t("game.detail.backToGames")} />
       </div>
       <TypographyH1 className="mb-8">{t("game.actions.create")}</TypographyH1>
-      <CreateGameForm startDate={new Date()} venue={read && read.data} />
+      <CreateGameForm
+        startDate={new Date()}
+        venue={read && read.data}
+        groups={groups.data}
+        openedFrom={groups.data.find(({ id }) => id === groupId)}
+      />
     </div>
   );
 }

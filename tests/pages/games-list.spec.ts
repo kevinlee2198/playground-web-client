@@ -6,6 +6,7 @@ import { test, expect } from "../fixtures/test-fixtures";
 import { GamesDocument } from "@/features/find-games/reads/games.generated";
 import { answerGames } from "../fixtures/game-list-answers";
 import { answer } from "../fixtures/graphql-mock";
+import { answerGroupsToAddTo } from "../fixtures/group-answers";
 import { waitUntilLive } from "../fixtures/live-control";
 import { MyLeaguesDocument } from "@/features/league/reads/my-leagues.generated";
 import { mockLeagueRow, mockMyLeagues } from "../fixtures/mock-data/league";
@@ -27,7 +28,9 @@ test.describe("Games List Page", () => {
   test("coming here after the session has ended asks to sign in, with the focus on the title", async ({
     authenticatedPage,
     context,
+    next,
   }) => {
+    answerGroupsToAddTo(next);
     await authenticatedPage.goto("/en/game");
     const back = authenticatedPage.getByRole("button", { name: "Back to games" });
     await expect(back).toBeVisible();

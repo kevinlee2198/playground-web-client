@@ -38,6 +38,7 @@
       "athlete": "Athlete",
       "yes": "Yes",
       "notSet": "Not set",
+      "none": "None",
       "new": "New",
       "required": "(required)",
       "noResults": "No results found"
@@ -153,6 +154,9 @@
       "noLimit": "No limit",
       "anotherDay": "Another day: everybody is asked again, and guests that players brought are taken off.",
       "everyoneWillSee": "Everyone will see the place and {count, plural, =0 {who is in} one {the # who is in} other {the # who are in}}.",
+      "group": "Group",
+      "groupWillSee": "Everyone in {name} will see this game.",
+      "takeOutOfGroup": "Take out of the group",
       "peopleOutsideCanOpen": "People outside the group will be able to open this game.",
       "pointsPerSet": "Points Per Set",
       "pointsPerFinalSet": "Points Per Final Set"
