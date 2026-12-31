@@ -9,7 +9,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 
 const readRight = cache(async () => {
-  const read = await loadDecidesReports();
+  const read = await loadDecidesReports({});
   return read.kind === "loaded" && !read.data ? ({ kind: "notFound" } as const) : read;
 });
 

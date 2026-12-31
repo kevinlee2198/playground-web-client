@@ -15,9 +15,7 @@ export function ReportedCopy({ caseId, copy: { number, createdDate, lines, file 
 
   return (
     <div className="flex flex-col gap-4 rounded-xl border bg-card p-4">
-      <TypographyMuted>
-        <StaffDate date={createdDate} sentence="copies.asOf" />
-      </TypographyMuted>
+      <StaffDate date={createdDate} sentence="copies.asOf" />
       {lines.length > 0 ? (
         <ul className="flex flex-col gap-3">
           {lines.map(({ part, text, author, writtenAt }, index) => (
@@ -25,11 +23,7 @@ export function ReportedCopy({ caseId, copy: { number, createdDate, lines, file 
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <TypographyMuted as="span">{t(`part.${part}`)}</TypographyMuted>
                 {author ? <ReportedPerson person={author} /> : null}
-                {writtenAt ? (
-                  <TypographyMuted as="span">
-                    <StaffDate date={writtenAt} />
-                  </TypographyMuted>
-                ) : null}
+                {writtenAt ? <StaffDate date={writtenAt} /> : null}
               </div>
               <TypographyP className={text === null ? "italic" : "whitespace-pre-wrap wrap-anywhere"}>
                 {text ?? t("copies.picture")}

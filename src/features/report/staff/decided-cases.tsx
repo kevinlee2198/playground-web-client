@@ -5,7 +5,7 @@ import { TypographyMuted } from "@/components/ui/typography";
 import { useNextPages, type Page } from "@/hooks/use-next-pages";
 import { useTranslations } from "next-intl";
 import { readReportDecisions } from "../reads/read-report-decisions";
-import { CASE_LIST_CLASS, CaseRow } from "./case-row";
+import { CaseRow, LIST_CLASS } from "./case-row";
 import type { DecisionRowFragment } from "./decided-cases.generated";
 import { namesOf } from "./reported-person";
 import { NothingHere } from "./nothing-here";
@@ -25,16 +25,14 @@ export function DecidedCases({ firstPage }: { firstPage: Page<{ node: DecisionRo
 
   return (
     <>
-      <ul className={CASE_LIST_CLASS}>
+      <ul className={LIST_CLASS}>
         {edges.map(({ node: { id, decision, decidedBy, createdDate, reportCase } }) => (
           <li key={id} id={decisionRowId(id)}>
             <CaseRow reportCase={reportCase}>
               <TypographyMuted as="span" className="wrap-anywhere">
                 {t(`report.staff.decision.${decision}`, { name: namesOf(decidedBy, t)[0] })}
               </TypographyMuted>
-              <TypographyMuted as="span">
-                <StaffDate date={createdDate} />
-              </TypographyMuted>
+              <StaffDate date={createdDate} />
             </CaseRow>
           </li>
         ))}

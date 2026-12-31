@@ -33,16 +33,12 @@ export function ReportedFile({ caseId, copyNumber, isVideo }: ReportedFileProps)
     setFailure("failed");
   }
 
+  const kind = isVideo ? "video" : "picture";
   const media = {
     src: url ?? undefined,
     onError: handleBrokenFile,
     className: "h-64 w-full max-w-sm rounded-lg border bg-muted object-contain",
   };
-
-  function buttonText() {
-    if (url) return t(isVideo ? "report.staff.file.hideVideo" : "report.staff.file.hidePicture");
-    return t(isVideo ? "report.staff.file.showVideo" : "report.staff.file.showPicture");
-  }
 
   return (
     <div className="flex flex-col items-start gap-3">
@@ -54,19 +50,19 @@ export function ReportedFile({ caseId, copyNumber, isVideo }: ReportedFileProps)
         aria-busy={isReading}
       >
         {isReading ? <Spinner data-icon="inline-start" /> : null}
-        {buttonText()}
+        {t(`report.staff.file.${kind}.${url ? "hide" : "show"}`)}
       </Button>
       <div role="alert">
         {failure ? <TypographyMuted>{t(`common.outcomes.${failure}`)}</TypographyMuted> : null}
       </div>
       {url && isVideo ? (
-        <video {...media} controls muted playsInline aria-label={t("report.staff.file.video")}>
+        <video {...media} controls muted playsInline aria-label={t("report.staff.file.video.label")}>
           {t("common.errors.videoNotSupported")}
         </video>
       ) : null}
       {url && !isVideo ? (
         // eslint-disable-next-line @next/next/no-img-element -- a signed address that works for a short time only; next/image would keep a copy on the app's server
-        <img {...media} alt={t("report.staff.file.picture")} />
+        <img {...media} alt={t("report.staff.file.picture.label")} />
       ) : null}
     </div>
   );

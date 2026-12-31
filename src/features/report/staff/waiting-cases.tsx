@@ -1,6 +1,6 @@
 import { TypographyMuted } from "@/components/ui/typography";
 import { useTranslations } from "next-intl";
-import { CASE_LIST_CLASS, CaseRow } from "./case-row";
+import { CaseRow, LIST_CLASS } from "./case-row";
 import { NothingHere } from "./nothing-here";
 import type { WaitingCaseFragment } from "./waiting-cases.generated";
 import { WaitingFacts } from "./waiting-facts";
@@ -13,7 +13,7 @@ export function WaitingCases({ cases }: { cases: WaitingCaseFragment[] }) {
 
   return (
     <>
-      <ul className={CASE_LIST_CLASS}>
+      <ul className={LIST_CLASS}>
         {cases.map((reportCase) => (
           <li key={reportCase.id}>
             <CaseRow reportCase={reportCase}>

@@ -1,6 +1,9 @@
 import { readFor } from "@/lib/graphql/read-for";
-import { DecidesReportsDocument } from "./decides-reports.generated";
+import {
+  DecidesReportsDocument,
+  type DecidesReportsQueryVariables,
+} from "./decides-reports.generated";
 
-export function loadDecidesReports() {
-  return readFor("person", DecidesReportsDocument, {}, ({ me }) => me.decidesReports);
+export function loadDecidesReports(variables: DecidesReportsQueryVariables) {
+  return readFor("person", DecidesReportsDocument, variables, ({ me }) => me.decidesReports);
 }

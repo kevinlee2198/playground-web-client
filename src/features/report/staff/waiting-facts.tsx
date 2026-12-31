@@ -11,9 +11,7 @@ export function WaitingFacts({ waiting }: { waiting: WaitingFactsFragment }) {
     <>
       {waiting.urgent ? <Badge variant="destructive">{t("urgent")}</Badge> : null}
       <TypographyMuted as="span">{t("reports", { count: waiting.count })}</TypographyMuted>
-      <TypographyMuted as="span">
-        <StaffDate date={waiting.since} sentence="since" />
-      </TypographyMuted>
+      <StaffDate date={waiting.since} sentence="since" />
     </>
   );
 }

@@ -1204,12 +1204,16 @@
         "ADDRESS": "Address of the link"
       },
       "file": {
-        "showPicture": "Show the picture",
-        "showVideo": "Show the video",
-        "hidePicture": "Hide the picture",
-        "hideVideo": "Hide the video",
-        "picture": "The reported picture",
-        "video": "The reported video"
+        "picture": {
+          "label": "The reported picture",
+          "show": "Show the picture",
+          "hide": "Hide the picture"
+        },
+        "video": {
+          "label": "The reported video",
+          "show": "Show the video",
+          "hide": "Hide the video"
+        }
       },
       "responsible": {
         "title": "The person behind it",

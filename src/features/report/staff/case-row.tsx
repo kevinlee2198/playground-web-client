@@ -4,7 +4,7 @@ import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 
-export const CASE_LIST_CLASS = "divide-y overflow-hidden rounded-xl border bg-card";
+export const LIST_CLASS = "divide-y overflow-hidden rounded-xl border bg-card";
 
 interface CaseRowProps {
   reportCase: { id: string; kind: ReportKind };

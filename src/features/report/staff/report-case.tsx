@@ -1,7 +1,8 @@
-import { TypographyH1, TypographyH2, TypographyMuted, TypographyP } from "@/components/ui/typography";
+import { TypographyH1, TypographyH2, TypographyP } from "@/components/ui/typography";
 import { Link } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
+import { LIST_CLASS } from "./case-row";
 import { DismissReports } from "./dismiss-reports";
 import type { StaffReportCaseFragment } from "./report-case.generated";
 import { ReportedCopy } from "./reported-copy";
@@ -10,7 +11,6 @@ import { StaffDate } from "./staff-date";
 import { WaitingFacts } from "./waiting-facts";
 
 const HEADING_ID = "report-case";
-const LIST_CLASS = "divide-y rounded-xl border bg-card";
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -65,9 +65,7 @@ export function ReportCase({ reportCase }: { reportCase: StaffReportCaseFragment
             <li key={number} className="px-4 py-3">
               <div className="flex flex-wrap items-baseline gap-x-2">
                 <ReportedPerson person={reporter} />
-                <TypographyMuted as="span">
-                  <StaffDate date={createdDate} />
-                </TypographyMuted>
+                <StaffDate date={createdDate} />
               </div>
               <TypographyP>{t(`report.reason.${reason}`)}</TypographyP>
               {note ? (
@@ -86,9 +84,7 @@ export function ReportCase({ reportCase }: { reportCase: StaffReportCaseFragment
                 <TypographyP as="span" className="wrap-anywhere">
                   {t(`report.staff.decision.${decision}`, { name: namesOf(decidedBy, t)[0] })}
                 </TypographyP>
-                <TypographyMuted as="span">
-                  <StaffDate date={createdDate} />
-                </TypographyMuted>
+                <StaffDate date={createdDate} />
               </li>
             ))}
           </ul>
