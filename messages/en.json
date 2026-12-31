@@ -148,6 +148,8 @@
       "innings": "Number of Innings",
       "places": "Places",
       "noLimit": "No limit",
+      "anotherDay": "Another day: everybody is asked again, and guests that players brought are taken off.",
+      "everyoneWillSee": "Everyone will see the place and {count, plural, =0 {who is in} one {the # who is in} other {the # who are in}}.",
       "pointsPerSet": "Points Per Set",
       "pointsPerFinalSet": "Points Per Final Set"
     },

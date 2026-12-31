@@ -117,6 +117,7 @@ function form(overrides: Partial<FormProps> = {}) {
       metadata={basketball}
       sportType={SportType.BASKETBALL}
       currentPlaces={null}
+      inCount={0}
       currentPlace={null}
       currentCourt={null}
       currentVisibility={GameVisibility.PUBLIC}
@@ -412,6 +413,51 @@ describe("UpdateGameForm's start date", () => {
     expect(await savedInput()).toEqual({ id: "1", localStart });
   });
 
+  describe("before a move", () => {
+    const ASKED_AGAIN =
+      "Another day: everybody is asked again, and guests that players brought are taken off.";
+
+    async function pickDay(day: RegExp) {
+      fireEvent.click(screen.getByRole("button", { name: /Start Date/ }));
+      fireEvent.click(await screen.findByRole("button", { name: day }));
+    }
+
+    it.each(["Asia/Tokyo", "America/Los_Angeles"])(
+      "says that everybody is asked again only while the day at the place is another one, read in %s",
+      async (timeZone) => {
+        vi.stubEnv("TZ", timeZone);
+        onTestFinished(() => void vi.unstubAllEnvs());
+        renderForm({ currentLocalStart: "2026-07-04T23:00" });
+        expect(screen.queryByText(ASKED_AGAIN)).toBeNull();
+
+        await changeStartTime();
+        expect(screen.queryByText(ASKED_AGAIN)).toBeNull();
+
+        fireEvent.click(await screen.findByRole("button", { name: /July 5th, 2026/ }));
+        expect(screen.getByText(ASKED_AGAIN)).toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole("button", { name: /July 4th, 2026/ }));
+        expect(screen.queryByText(ASKED_AGAIN)).toBeNull();
+      },
+    );
+
+    it("goes by the day the game has now, when somebody else moved it meanwhile", async () => {
+      const { rerender } = renderForm();
+      rerender(form({ currentLocalStart: "2026-07-05T19:00" }));
+      expect(screen.queryByText(ASKED_AGAIN)).toBeNull();
+
+      await changeStartTime();
+      expect(screen.getByText(ASKED_AGAIN)).toBeInTheDocument();
+    });
+
+    it("does not stop the save", async () => {
+      renderForm();
+      await pickDay(/July 5th, 2026/);
+
+      expect(await savedInput()).toEqual({ id: "1", localStart: "2026-07-05T19:00" });
+    });
+  });
+
   it("is not offered when it is fixed", async () => {
     renderForm({ isStartFixed: true });
     expect(screen.queryByRole("button", { name: /Start Date/ })).toBeNull();
@@ -559,6 +605,35 @@ describe("UpdateGameForm's choices of who can see the game", () => {
     renderForm(game);
 
     expect(shown()).toEqual(offered);
+  });
+
+  it.each([
+    [8, "Everyone will see the place and the 8 who are in."],
+    [1, "Everyone will see the place and the 1 who is in."],
+    [0, "Everyone will see the place and who is in."],
+  ])("say before a group's game with %d in is opened what everyone will see", (inCount, line) => {
+    renderForm({
+      home: belongsToGroup,
+      currentVisibility: GameVisibility.PRIVATE,
+      inCount,
+    });
+    expect(screen.queryByText(line)).toBeNull();
+
+    choose("Everyone");
+    expect(screen.getByText(line)).toBeInTheDocument();
+
+    choose("Only Tuesday Hoops");
+    expect(screen.queryByText(line)).toBeNull();
+  });
+
+  it.each([
+    ["a group's game that everyone sees already", { home: belongsToGroup }],
+    ["a game of no group", { currentVisibility: GameVisibility.PRIVATE }],
+  ])("say nothing of the kind for %s", (_what, game) => {
+    renderForm({ ...game, inCount: 8 });
+    choose("Everyone");
+
+    expect(screen.queryByText(/^Everyone will see/)).toBeNull();
   });
 
   it("are not there for somebody who may not set it, only a line that says who can see the game", async () => {

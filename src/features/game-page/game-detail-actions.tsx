@@ -302,6 +302,7 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
             metadata={game.metadata}
             sportType={game.sportType}
             currentPlaces={game.places}
+            inCount={game.answers.count.in}
             currentPlace={game.place}
             currentCourt={game.court}
             currentVisibility={game.visibility}
