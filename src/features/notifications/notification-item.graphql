@@ -20,6 +20,10 @@ fragment NotificationEntry on Notification {
       id
       sportType
       ...GamePlan
+      gameStatus
+      viewerAthlete {
+        answer
+      }
     }
     previousStartDate
   }
@@ -28,6 +32,21 @@ fragment NotificationEntry on Notification {
       id
       sportType
       ...GamePlan
+    }
+  }
+  ... on GameResumedNotification {
+    game {
+      id
+      sportType
+      ...GamePlan
+    }
+  }
+  ... on GamesChangedNotification {
+    group {
+      name
+    }
+    games {
+      ...ChangedGame
     }
   }
   ... on AddedToGameNotification {

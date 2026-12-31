@@ -1,0 +1,5 @@
+fragment ChangedGame on Game {
+  id
+  gameStatus
+  ...GamePlan
+}

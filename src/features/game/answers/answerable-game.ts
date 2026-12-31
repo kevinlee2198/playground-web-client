@@ -2,12 +2,14 @@ import { GameStatus } from "@/graphql/enums.generated";
 import { useNowByMinute } from "@/hooks/use-now-by-minute";
 import type { AnswerableGameFragment } from "./answerable-game.generated";
 
-export function useIsComing({
-  gameStatus,
-  startDate,
-}: Pick<AnswerableGameFragment, "gameStatus" | "startDate">): boolean {
-  const now = useNowByMinute();
+type PlannedGame = Pick<AnswerableGameFragment, "gameStatus" | "startDate">;
+
+export function isComing({ gameStatus, startDate }: PlannedGame, now: Date): boolean {
   return gameStatus === GameStatus.SCHEDULED && Date.parse(startDate) > now.getTime();
+}
+
+export function useIsComing(game: PlannedGame): boolean {
+  return isComing(game, useNowByMinute());
 }
 
 export function isFull({ places, answers }: AnswerableGameFragment): boolean {
