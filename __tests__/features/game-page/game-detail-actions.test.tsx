@@ -438,6 +438,8 @@ describe("GameDetailActions", () => {
 
     it.each([
       ["is in", { viewerAthlete: viewer(GameAnswer.IN) }],
+      ["waits for a place", { viewerAthlete: viewer(GameAnswer.WAITING, 1) }],
+      ["has not answered", { viewerAthlete: viewer(null) }],
       ["is not in the game", { viewerAthlete: null }],
       ["may do neither", { canCancel: false, canManageEditors: false }],
       ["looks at a cancelled game", { gameStatus: GameStatus.CANCELLED, canCancel: false }],
