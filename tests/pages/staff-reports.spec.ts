@@ -176,7 +176,6 @@ test("a list that couldn't load says so, and Try again reads it", async ({
   next,
 }) => {
   let isDown = true;
-  answerRole(next, true);
   next.onFetch(
     answer(ReportDecisionsDocument, () => ({ data: { reportDecisions: buildConnection([]) } })),
   );
