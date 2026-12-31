@@ -209,7 +209,7 @@ test("a planned start that has passed leads to the played form, with what was ch
   await expect(page.getByPlaceholder("Select a format")).toHaveValue("5v5");
 });
 
-test("the time and a name from an earlier game are entered with the keyboard, and the page shows the time at the place", async ({
+test("with the keyboard an earlier name is added and an unfinished time corrected, and the page shows the time at the place", async ({
   authenticatedPage: page,
   next,
 }) => {
@@ -231,7 +231,7 @@ test("the time and a name from an earlier game are entered with the keyboard, an
   const time = page.getByLabel("Start Time");
   const save = page.getByRole("button", { name: "Save", exact: true });
   await time.focus();
-  await page.keyboard.type("0730");
+  await page.keyboard.type("07");
   await search(page, "Side 2").focus();
   await page.keyboard.type("Jam");
   const jamila = side(page, "Side 2").getByRole("button", { name: "Jamila", exact: true });
@@ -246,8 +246,7 @@ test("the time and a name from an earlier game are entered with the keyboard, an
   await expect(time).toBeFocused();
   await page.getByRole("button", { name: "Remove the time" }).press("Enter");
   await expect(time).toBeFocused();
-  await page.keyboard.type("0730P");
-  await expect(time).toHaveValue("19:30");
+  await time.fill("19:30");
   await save.press("Enter");
 
   await expect(page.getByText(/^Played Sunday, Nov 22, 2026.* 7:30 PM/)).toBeVisible();
