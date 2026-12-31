@@ -22,7 +22,12 @@ async function entries(answer: Awaited<ReturnType<typeof ReadDecidesReports>>) {
   readDecidesReports.mockResolvedValue(answer);
   await act(async () => {
     renderWithMessages(
-      <UserAvatarMenu buttonRef={createRef()} onSignOut={vi.fn()} user={{ username: "sam" }} />,
+      <UserAvatarMenu
+        buttonRef={createRef()}
+        onSignOut={vi.fn()}
+        onlySignsOut={false}
+        user={{ username: "sam" }}
+      />,
     );
   });
   fireEvent.click(screen.getByRole("button", { name: "Account menu" }));

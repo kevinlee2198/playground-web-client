@@ -12,7 +12,10 @@ vi.mock("@/i18n/navigation", () => ({
 vi.mock("@/lib/auth-client", () => ({
   useSession: () => ({ data: { user: { name: "Me" } }, isPending: false }),
 }));
-vi.mock("@/components/auth/current-user", () => ({ useCurrentUser: () => null }));
+vi.mock("@/components/auth/current-user", () => ({
+  useCurrentUser: () => null,
+  useHasNoAccount: () => false,
+}));
 vi.mock("@/features/chat/use-unread-chats", () => ({ useUnreadChats: () => 0 }));
 vi.mock("@/features/people/actions", () => ({
   approveFollowRequest: vi.fn(),

@@ -1,6 +1,8 @@
 import { screen, waitFor } from "@testing-library/react";
 import { isValidElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { loadAccountState as LoadAccountState } from "@/components/auth/load-account-state";
+import { AccountState } from "@/graphql/enums.generated";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { RENDER_STOPS } from "../../helpers/render-stops";
 import {
@@ -11,9 +13,16 @@ import {
   WITHOUT_TOKEN,
 } from "../../helpers/token-results";
 
-const { readToken } = vi.hoisted(() => ({ readToken: vi.fn() }));
+type State = Awaited<ReturnType<typeof LoadAccountState>>;
+
+const { readToken, loadAccountState } = vi.hoisted(() => ({
+  readToken: vi.fn(),
+  loadAccountState: vi.fn<typeof LoadAccountState>(),
+}));
 
 vi.mock("@/lib/graphql/access-token", () => ({ readToken }));
+vi.mock("@/components/auth/load-account-state", () => ({ loadAccountState }));
+vi.mock("@/components/auth/open-account", () => ({ openAccount: vi.fn() }));
 vi.mock("@/lib/auth-client", () => ({
   signInWithKeycloak: vi.fn(),
   useSession: () => ({ data: null, isPending: true }),
@@ -36,6 +45,8 @@ async function open(needs: "person" | "anyone") {
 
 beforeEach(() => {
   page.mockClear();
+  loadAccountState.mockReset();
+  loadAccountState.mockResolvedValue({ kind: "loaded", data: AccountState.ACTIVE });
 });
 
 describe("pageFor", () => {
@@ -114,6 +125,46 @@ describe("pageFor", () => {
       expect(page).not.toHaveBeenCalled();
     },
   );
+
+  describe.each(["person", "anyone"] as const)("%s, with somebody signed in", (needs) => {
+    beforeEach(() => {
+      readToken.mockResolvedValue(SIGNED_IN);
+    });
+
+    it.each([
+      [AccountState.NEEDS_BIRTH_DATE, "When were you born?"],
+      [AccountState.SIGN_IN_ENDED, "This sign-in is being deleted."],
+    ])("shows the page of the state %s and does not run the page", async (state, title) => {
+      loadAccountState.mockResolvedValue({ kind: "loaded", data: state });
+
+      await open(needs);
+
+      expect(await screen.findByRole("heading", { level: 1, name: title })).toBeInTheDocument();
+      expect(page).not.toHaveBeenCalled();
+    });
+
+    it.each<State>([{ kind: "failed" }, { kind: "notFound" }, { kind: "signIn" }])(
+      "says that the page couldn't load when the state could not be read: $kind",
+      async (state) => {
+        loadAccountState.mockResolvedValue(state);
+
+        await open(needs);
+
+        expect(
+          screen.getByRole("heading", { level: 1, name: "This page couldn't load." }),
+        ).toBeInTheDocument();
+        expect(page).not.toHaveBeenCalled();
+      },
+    );
+  });
+
+  it.each(["person", "anyone"] as const)("%s, does not ask about a visitor's account", async (needs) => {
+    readToken.mockResolvedValue(NOBODY);
+
+    await open(needs);
+
+    expect(loadAccountState).not.toHaveBeenCalled();
+  });
 
   it.each([
     ["its title", <h1 key="title">The page</h1>, () => screen.getByRole("heading", { level: 1 })],

@@ -127,7 +127,7 @@ export default function AuthButton() {
 
     if (!currentUserRead) return <Skeleton className="h-9 w-9 rounded-full" />;
 
-    const { user: currentUser } = currentUserRead;
+    const { user: currentUser, hasNoAccount } = currentUserRead;
     const shown = session.data;
     const { name, email } = shown.user;
 
@@ -135,6 +135,7 @@ export default function AuthButton() {
       <UserAvatarMenu
         buttonRef={barButton}
         onSignOut={() => signOut(shown)}
+        onlySignsOut={hasNoAccount}
         user={
           currentUser
             ? {

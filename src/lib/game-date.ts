@@ -149,6 +149,22 @@ export function formatLocalDateTime(format: GameDateFormatter, local: string): s
   });
 }
 
+export function formatCalendarDay(format: GameDateFormatter, day: string): string {
+  return formatAsWritten(format, `${day}T00:00`, {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+}
+
+export function monthNames(format: GameDateFormatter): string[] {
+  return Array.from({ length: 12 }, (_, index) =>
+    formatAsWritten(format, `2000-${String(index + 1).padStart(2, "0")}-01T00:00`, {
+      month: "long",
+    }),
+  );
+}
+
 export function gameDateTimeAttr(game: GameDateSource): string {
   return isDateOnly(game) ? game.startDay : startOf(game).moment;
 }

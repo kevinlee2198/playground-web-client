@@ -17,7 +17,9 @@
       "transferOwnership": "Transfer Ownership",
       "returnHome": "Return Home",
       "send": "Send",
-      "share": "Share"
+      "share": "Share",
+      "continue": "Continue",
+      "ok": "OK"
     },
     "pending": {
       "loading": "Loading…",
@@ -96,6 +98,17 @@
     "signingOut": "Signing you out…",
     "pageOutOfDate": "This page is out of date.",
     "accountMenu": "Account menu"
+  },
+  "account": {
+    "birthDateQuestion": "When were you born?",
+    "birthDateReason": "We ask everybody. Nobody else sees the date.",
+    "month": "Month",
+    "day": "Day",
+    "year": "Year",
+    "enteredBirthDate": "{date}. You are {age, number}.",
+    "checkBirthDate": "Check your date of birth.",
+    "tooYoung": "You need to be 18 to have an account. We are deleting what you entered.",
+    "signInEnded": "This sign-in is being deleted."
   },
   "sports": {
     "BASKETBALL": "Basketball",

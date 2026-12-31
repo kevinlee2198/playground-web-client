@@ -1,4 +1,4 @@
-# From the backend at a9a014e6a41479329a7d53f528d3c00c75a18b1e
+# From the backend at 8f682b2f48e1208b958216f384033b53afb2e087
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -5725,6 +5725,12 @@ type Query {
   """
   me: CurrentUser!
   """
+  Where the person who is signed in stands with their account. Ask this first after a sign-in: until the state is ACTIVE,
+  every other operation answers them as somebody who is not signed in. Null for somebody who is not signed in.
+  Ask over HTTP: a socket opened before there was an account answers null, also afterwards. Open a new one.
+  """
+  myAccount: MyAccount
+  """
   Search for users by name.
   """
   searchUsers(
@@ -5980,6 +5986,13 @@ When performing an update, only fields specified in the input will be updated
 """
 type Mutation {
   """
+  Open an account for the person who is signed in, who says when they were born. Over HTTP only.
+  Read the state in the response: somebody too young for an account gets SIGN_IN_ENDED. The first answer counts, and a
+  later one changes nothing and gets the state of the first.
+  A date in the future, or more than 120 years ago, is not accepted and can be corrected.
+  """
+  openAccount(input: OpenAccountInput!): OpenAccountResult!
+  """
   Update your display name or biography. Refused when the display name is null.
   """
   updateUser(input: UpdateUserInput!): UpdateUserResult!
@@ -6114,7 +6127,7 @@ type Mutation {
   """
   removeSide(input: RemoveSideInput!): RemoveSideResult!
   """
-  Update your athletic profile (birth date, height, weight, visibility). Refused when the visibility is null.
+  Update your athletic profile (height, weight, visibility). Refused when the visibility is null.
   """
   updateAthleticProfile(input: UpdateAthleticProfileInput!): UpdateAthleticProfileResult!
   """
@@ -7840,20 +7853,16 @@ type User implements Node {
     """Null when the profile is private and viewer is not a follower. Always visible to yourself."""
     biography: String
     """
-    Birth date. Always visible to yourself. Others see it when the user's athleticProfileVisibility is PUBLIC and their
-    profile is visible to them, or FOLLOWERS_ONLY and they follow the user; otherwise null.
-    """
-    birthDate: Date
-    """
-    Age derived from birthDate. Null when birthDate is null.
+    Age in years. Always visible to yourself. Others see it when the user's athleticProfileVisibility is PUBLIC and
+    their profile is visible to them, or FOLLOWERS_ONLY and they follow the user; otherwise null.
     """
     age: Int
     """
-    Height in cm. Visible under the same rule as birthDate; otherwise null.
+    Height in cm. Visible under the same rule as age; otherwise null.
     """
     height: Float
     """
-    Weight in kg. Visible under the same rule as birthDate; otherwise null.
+    Weight in kg. Visible under the same rule as age; otherwise null.
     """
     weight: Float
     """
@@ -7920,6 +7929,28 @@ type Person {
     user: User
 }
 
+type MyAccount {
+    state: AccountState!
+}
+
+enum AccountState {
+    """There is no account yet: ask for the birth date and call openAccount."""
+    NEEDS_BIRTH_DATE
+    ACTIVE
+    """This sign-in has no account and can't open one. Sign the person out."""
+    SIGN_IN_ENDED
+}
+
+input OpenAccountInput {
+    birthDate: Date!
+}
+
+type OpenAccountResponse {
+    account: MyAccount!
+}
+
+union OpenAccountResult = OpenAccountResponse | InputError | RefusedError
+
 """
 The current authenticated user with private fields
 """
@@ -7931,9 +7962,7 @@ type CurrentUser implements Node {
     displayName: String!
     biography: String
     email: String!
-    """Birth date (owner always sees own data)."""
-    birthDate: Date
-    """Age derived from birthDate."""
+    """Age in years (owner always sees own data)."""
     age: Int
     """Height in cm (owner always sees own data)."""
     height: Float
@@ -8174,7 +8203,7 @@ union UnblockUserResult = UnblockUserResponse | RefusedError
 union ReadNotificationsResult = ReadNotificationsResponse | RefusedError
 
 """
-Controls who can see a user's athletic profile fields (birthDate, age, height, weight).
+Controls who can see a user's athletic profile fields (age, height, weight).
 """
 enum AthleticProfileVisibility {
   PUBLIC
@@ -8187,7 +8216,6 @@ Update the current user's athletic profile.
 Fields not specified will not be updated.
 """
 input UpdateAthleticProfileInput {
-  birthDate: Date
   height: Float
   weight: Float
   """Omit to leave unchanged. Cannot be set to null."""

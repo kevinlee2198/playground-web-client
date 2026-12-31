@@ -1,5 +1,6 @@
 "use client";
 
+import { useHasNoAccount } from "@/components/auth/current-user";
 import { useSession } from "@/lib/auth-client";
 import { stayLive } from "@/lib/graphql/stay-live";
 import { getGraphQLWsClient } from "@/lib/graphql/ws-client";
@@ -18,12 +19,13 @@ function isInChatOnScreen(event: UnreadChatsSubscription["chatEvents"]): boolean
 
 export function useUnreadChats(): number {
   const { data: session } = useSession();
+  const hasNoAccount = useHasNoAccount();
   const person = session?.subject ?? null;
   const sessionId = session?.session.id;
   const [unread, setUnread] = useState({ sessionId, count: 0 });
 
   useEffect(() => {
-    if (!sessionId) return;
+    if (!sessionId || hasNoAccount) return;
     let showTimer: ReturnType<typeof setTimeout> | undefined;
     const leave = stayLive(getGraphQLWsClient(person), UnreadChatsDocument, {
       next: ({ chatEvents }) => {
@@ -37,7 +39,7 @@ export function useUnreadChats(): number {
       clearTimeout(showTimer);
       leave();
     };
-  }, [person, sessionId]);
+  }, [person, sessionId, hasNoAccount]);
 
   return unread.sessionId === sessionId ? unread.count : 0;
 }

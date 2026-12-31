@@ -83,12 +83,12 @@ export default async function RootLayout({
                 <CurrentUserProvider>
                   <Navbar />
                   <TabBar signedInOnServer={!!session?.user} />
+                  <main id="main-content" className="flex-1">
+                    <ServerNowProvider now={new Date()}>{children}</ServerNowProvider>
+                  </main>
+                  <Footer />
+                  <NewGameFab />
                 </CurrentUserProvider>
-                <main id="main-content" className="flex-1">
-                  <ServerNowProvider now={new Date()}>{children}</ServerNowProvider>
-                </main>
-                <Footer />
-                <NewGameFab />
                 <Toaster />
                 <StatusLine />
               </ScrollDirectionProvider>

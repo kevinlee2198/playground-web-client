@@ -9,6 +9,7 @@ const { authExchange, discoverFeed, gameInfiniteList } = vi.hoisted(() => ({
 
 vi.mock("@/lib/graphql/request", () => ({ authExchange }));
 vi.mock("@/lib/graphql/access-token", () => import("../../helpers/accepted-token"));
+vi.mock("@/components/auth/load-account-state", () => import("../../helpers/active-account"));
 vi.mock("@/lib/auth-client", () => ({
   useSession: () => ({ data: null, isPending: true }),
 }));

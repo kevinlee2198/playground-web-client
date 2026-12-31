@@ -1,5 +1,6 @@
 "use client";
 
+import { useHasNoAccount } from "@/components/auth/current-user";
 import { Link } from "@/i18n/navigation";
 import { useSession } from "@/lib/auth-client";
 import Image from "next/image";
@@ -18,6 +19,7 @@ import { Search } from "lucide-react";
 export function Navbar() {
   const t = useTranslations();
   const { data: session } = useSession();
+  const hasNoAccount = useHasNoAccount();
   const [searchOpen, setSearchOpen] = useState(false);
 
   return (
@@ -38,7 +40,7 @@ export function Navbar() {
         </div>
 
         <div className="ml-auto flex items-center gap-2">
-          {session?.user && (
+          {session?.user && !hasNoAccount && (
             <Link
               href="/game"
               className={cn(buttonVariants({ variant: "default" }), "hidden lg:inline-flex")}

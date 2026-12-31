@@ -2,8 +2,10 @@
 import { test as base, expect } from "next/experimental/testmode/playwright";
 import type { Page } from "@playwright/test";
 import { CurrentUserDocument } from "@/components/auth/reads/current-user.generated";
+import { answerAccountState } from "./account-answers";
 import { setAuthCookies } from "./auth.fixture";
 import { DecidesReportsDocument } from "@/features/report/reads/decides-reports.generated";
+import { AccountState } from "@/graphql/enums.generated";
 import { answer, trackAnswers } from "./graphql-mock";
 import { mockCurrentUser } from "./mock-data/me";
 
@@ -21,6 +23,7 @@ export const test = base.extend<TestFixtures>({
       new URL(url).hostname === "ipinfo.io" ? new Response(null, { status: 404 }) : undefined,
     );
     next.onFetch(answers.refuseUnanswered);
+    answerAccountState(next, () => AccountState.ACTIVE);
     next.onFetch(answer(CurrentUserDocument, () => ({ data: { me: mockCurrentUser() } })));
     next.onFetch(answer(DecidesReportsDocument, () => ({ data: { me: { decidesReports: false } } })));
 
