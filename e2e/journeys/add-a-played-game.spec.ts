@@ -35,5 +35,7 @@ test("somebody added to a played game finds the message, and the game behind it"
     .getByRole("link", { name: /added you to a Baseball game/ })
     .click();
   await expect(bensPage).toHaveURL(({ pathname }) => pathname === gamePath);
-  await expect(bensPage.locator("#main-content").getByText(/ vs Reds$/)).toBeVisible();
+  await expect(
+    bensPage.locator("#main-content").getByText("Reds", { exact: true }).first(),
+  ).toBeVisible();
 });
