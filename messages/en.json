@@ -204,7 +204,7 @@
     },
     "cancelQuestion": {
       "title": "Cancel this game?",
-      "description": "Everybody who is in, waiting or asked is told.",
+      "description": "Everybody who is in, waits or has not answered is told.",
       "note": "Why? (optional)",
       "noteExample": "The field is under water",
       "keep": "Keep the game"

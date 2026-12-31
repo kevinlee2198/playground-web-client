@@ -36,7 +36,7 @@ describe("CancelGameDialog", () => {
   ])("sends %s, and closes without a message", async (_what, typed, sent) => {
     openWith(typed);
     expect(screen.getByRole("alertdialog", { name: "Cancel this game?" })).toHaveTextContent(
-      "Everybody who is in, waiting or asked is told.",
+      "Everybody who is in, waits or has not answered is told.",
     );
     expect(cancelGame).not.toHaveBeenCalled();
 
