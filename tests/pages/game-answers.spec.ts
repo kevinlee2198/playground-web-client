@@ -73,7 +73,7 @@ const waiting = () =>
 function answerWith(next: NextFixture, said: "IN" | "OUT", after: Partial<MockGame>) {
   next.onFetch(
     answer(AnswerGameDocument, ({ input }) => {
-      expect(input).toEqual({ gameId: "game-1", answer: said });
+      expect(input).toEqual({ gameId: "game-1", answer: said, token: null });
       answerGamePage(next, after);
       const card = mockGameCard({ id: "game-1" });
       return {

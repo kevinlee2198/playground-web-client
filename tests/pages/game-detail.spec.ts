@@ -28,7 +28,7 @@ import { SearchUsersDocument } from "@/features/search/reads/search-users.genera
 import type { GameMetadataFragment, SideScoreFragment } from "@/graphql/game.generated";
 import type { SaveGameScoreInput, UpdateGameInput } from "@/graphql/inputs.generated";
 import { test, expect } from "../fixtures/test-fixtures";
-import { openWithoutSession } from "../fixtures/sign-in-state";
+import { NOT_AVAILABLE, openWithoutSession } from "../fixtures/sign-in-state";
 import { expectToKeepFocus } from "../fixtures/focus";
 import { waitUntilLive } from "../fixtures/live-control";
 import {
@@ -147,8 +147,8 @@ test.describe("Game Detail Page", () => {
     next,
   }) => {
     answerVisitedGamePage(next, { visibility: "PRIVATE" });
-    await openWithoutSession(unauthenticatedPage, "/en/game/game-1");
-    await expect(unauthenticatedPage).toHaveTitle("Game Details");
+    await openWithoutSession(unauthenticatedPage, "/en/game/game-1", NOT_AVAILABLE);
+    await expect(unauthenticatedPage).toHaveTitle("Playground");
   });
 
   test("[CRITICAL] unauthenticated: asks to sign in for a missing game in the same way", async ({
@@ -156,8 +156,8 @@ test.describe("Game Detail Page", () => {
     next,
   }) => {
     answerVisitedMissingGamePage(next);
-    await openWithoutSession(unauthenticatedPage, "/en/game/nonexistent");
-    await expect(unauthenticatedPage).toHaveTitle("Game Details");
+    await openWithoutSession(unauthenticatedPage, "/en/game/nonexistent", NOT_AVAILABLE);
+    await expect(unauthenticatedPage).toHaveTitle("Playground");
   });
 
   test("[CRITICAL] authenticated: renders game hero", async ({
@@ -177,9 +177,7 @@ test.describe("Game Detail Page", () => {
   }) => {
     answerMissingGamePage(next);
     await authenticatedPage.goto("/en/game/nonexistent");
-    await expect(
-      authenticatedPage.getByText(/page not found/i),
-    ).toBeVisible();
+    await expect(authenticatedPage.getByRole("heading", { name: NOT_AVAILABLE })).toBeVisible();
   });
 
   test("a game that could not be loaded offers to try again, and loads", async ({
@@ -209,7 +207,7 @@ test.describe("Game Detail Page", () => {
     await authenticatedPage.goto("/en/game/game-1");
     const failure = authenticatedPage.getByRole("heading", { name: "This page couldn't load." });
     await expect(failure).toBeVisible();
-    await expect(authenticatedPage.getByText(/page not found/i)).toHaveCount(0);
+    await expect(authenticatedPage.getByText(NOT_AVAILABLE)).toHaveCount(0);
 
     backendDown = false;
     await authenticatedPage.getByRole("button", { name: "Try again" }).click();
@@ -1131,6 +1129,7 @@ test.describe("Game Detail Page", () => {
           gameId: "game-1",
           sideId: "team-a",
           athlete: { userId: TEST_BACKEND_USER_ID },
+          token: null,
         });
         answerGamePage(next, {
           visibility: "PUBLIC",
@@ -1396,7 +1395,7 @@ test.describe("Game Detail Page", () => {
     answerGamePage(next, gameWithMeOn("Hawks", 1));
     next.onFetch(
       answer(MoveAthleteDocument, ({ input }) => {
-        expect(input).toEqual({ athleteId: me.id, sideId: "team-Owls" });
+        expect(input).toEqual({ athleteId: me.id, sideId: "team-Owls", token: null });
         answerGamePage(next, gameWithMeOn("Owls", 2));
         return { data: { moveAthlete: { __typename: "MoveAthleteResponse" as const } } };
       }),

@@ -26,6 +26,7 @@ import { GameStatus, ParticipationType } from "@/graphql/enums.generated";
 import { ServerNowProvider } from "@/hooks/use-now-by-minute";
 import {
   belongsToSeason,
+  MADE_UP_TOKEN,
   mockSingles,
   mockTeam,
   mockUserRef,
@@ -364,6 +365,13 @@ describe("GameCard", () => {
     renderWithMessages(<GameCard game={basketballGameCard()} />);
     const link = screen.getByRole("link");
     expect(link).toHaveAttribute("href", "/game/1");
+  });
+
+  it("links to a game for anyone with the link by that link", () => {
+    renderWithMessages(
+      <GameCard game={basketballGameCard({ visibility: "LINK", shareToken: MADE_UP_TOKEN })} />,
+    );
+    expect(screen.getByRole("link")).toHaveAttribute("href", `/game/1?token=${MADE_UP_TOKEN}`);
   });
 
   it.each<[string, GameCardFragment["place"], number | null, string | undefined]>([

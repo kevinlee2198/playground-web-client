@@ -71,6 +71,18 @@ describe("reading from a route", () => {
   });
 
   it.each([
+    ["a broken address", `${PATH}?variables={"token":"made-up`, undefined],
+    ["no variables", PATH, undefined],
+    ["a broken body", PATH, { method: "POST", body: '{"token":"made-up' }],
+  ])("refuses %s without repeating what was sent", async (_what, address, init) => {
+    const response = await GET(requestTo(address, init));
+
+    expect(response.status).toBe(400);
+    expect(await response.text()).toBe("");
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it.each([
     {
       reason: "the route answers HTTP 500",
       answer: async () => Response.json({ kind: "loaded", data: {} }, { status: 500 }),

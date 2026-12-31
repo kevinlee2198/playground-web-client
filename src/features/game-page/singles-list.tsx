@@ -3,6 +3,7 @@
 import { distinctNames } from "@/features/game/distinct-names";
 import { removeAthletes, removeSide } from "@/features/game-page/participant-actions";
 import { useAddAthlete } from "@/features/game-page/use-add-athlete";
+import type { GameLink } from "@/features/game/game-link";
 import { ownAthlete } from "@/features/game/own-athlete";
 import { sideName } from "@/features/game/score/side-name";
 import type { HasNumbers } from "@/features/stats/stats-grid/use-stats-store";
@@ -21,8 +22,8 @@ import { participantsTitle } from "./participants-title";
 const NOBODY = { name: null, user: null };
 
 interface SinglesListProps {
+  game: GameLink;
   sides: GameSideFragment[];
-  gameId: string;
   currentUserId: string | null;
   isComing: boolean;
   canJoin: boolean;
@@ -33,8 +34,8 @@ interface SinglesListProps {
 }
 
 export function SinglesList({
+  game: { id: gameId, shareToken: token },
   sides,
-  gameId,
   currentUserId,
   isComing,
   canJoin,
@@ -73,7 +74,7 @@ export function SinglesList({
 
   function handleJoinGame(): void {
     if (currentUserId === null) return;
-    addAthlete({ gameId, athlete: { userId: currentUserId } });
+    addAthlete({ gameId, athlete: { userId: currentUserId }, token });
   }
 
   function handleLeaveGame(): void {

@@ -25,6 +25,7 @@ import { addAthlete, removeAthletes, removeSide } from "@/features/game-page/par
 import { SinglesList } from "@/features/game-page/singles-list";
 import { toast } from "@/components/ui/toast";
 import {
+  MADE_UP_TOKEN,
   mockGuest,
   mockSingles,
   mockUserRef,
@@ -42,8 +43,8 @@ type Props = Parameters<typeof SinglesList>[0];
 
 function renderList(overrides: Partial<Props> = {}) {
   const props: Props = {
+    game: { id: "1", shareToken: MADE_UP_TOKEN },
     sides: [bobsSide],
-    gameId: "1",
     currentUserId: "1",
     isComing: false,
     canJoin: false,
@@ -69,8 +70,8 @@ describe("SinglesList", () => {
     expect(screen.getByText("Join Game")).toBeTruthy();
     rerender(
       <SinglesList
+        game={{ id: "1", shareToken: null }}
         sides={[mine]}
-        gameId="1"
         currentUserId="1"
         isComing={false}
         canJoin={false}
@@ -205,8 +206,8 @@ describe("SinglesList", () => {
       ["leaving is not offered any more", "Leave Game", { canLeave: false }],
     ])("no longer asks when %s, also when it is offered again", async (_when, name, change) => {
       const props: Props = {
+        game: { id: "1", shareToken: null },
         sides: [bobsSide, mine],
-        gameId: "1",
         currentUserId: "1",
         isComing: false,
         canJoin: false,
@@ -227,7 +228,12 @@ describe("SinglesList", () => {
     });
   });
 
-  const joining = { requestId: expect.any(String), gameId: "1", athlete: { userId: "1" } };
+  const joining = {
+    requestId: expect.any(String),
+    gameId: "1",
+    athlete: { userId: "1" },
+    token: MADE_UP_TOKEN,
+  };
 
   it.each([
     ["Join Game", addAthlete, joining, { canJoin: true }],

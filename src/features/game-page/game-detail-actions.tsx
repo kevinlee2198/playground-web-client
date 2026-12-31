@@ -56,6 +56,7 @@ import { CancelGameDialog } from "./cancel-game-dialog";
 import { DeleteGameDialog } from "./delete-game-dialog";
 import { InviteUsersDialog } from "./invite-users-dialog";
 import { ManageEditorsDialog } from "./manage-editors-dialog";
+import { ShareGame } from "./share-game";
 import { StillRunsGame } from "./still-runs-game";
 import { UpdateGameForm } from "./form/update-game-form";
 
@@ -132,7 +133,7 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
           }}
         />
       )}
-      {isSignedIn && (
+      {isSignedIn ? (
         <div className="mt-4 flex items-center gap-2">
           {game.canStart && (
             <Button
@@ -165,6 +166,8 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
               {t("game.actions.resume")}
             </Button>
           )}
+
+          <ShareGame game={game} />
 
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -238,6 +241,8 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+      ) : (
+        <ShareGame game={game} className="mt-4" />
       )}
 
       <AlertDialog open={showEndDialog || isEnding} onOpenChange={setShowEndDialog}>
@@ -283,14 +288,14 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
       />
 
       <ManageEditorsDialog
-        gameId={game.id}
+        game={game}
         open={showEditorsDialog}
         onOpenChange={setShowEditorsDialog}
         finalFocus={menuIfOpenerIsGone}
       />
 
       <InviteUsersDialog
-        gameId={game.id}
+        game={game}
         open={showInviteDialog}
         onOpenChange={setShowInviteDialog}
       />
@@ -298,7 +303,11 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
       <ReportDialog
         open={showReportDialog}
         onOpenChange={setShowReportDialog}
-        reported={{ thing: "game", subject: { gameId: game.id } }}
+        reported={{
+          thing: "game",
+          subject: { gameId: game.id },
+          shareToken: game.shareToken,
+        }}
       />
 
       <Dialog

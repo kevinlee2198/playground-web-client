@@ -41,10 +41,15 @@ export function readRoute<TVariables, TAnswer>(
   read: (variables: TVariables) => Promise<ReadResult<TAnswer>>,
 ): ReadRoute<TVariables, TAnswer> {
   const route = async (request: NextRequest) => {
-    const variables: TVariables =
-      request.method === "POST"
-        ? await request.json()
-        : JSON.parse(request.nextUrl.searchParams.get("variables") ?? "");
+    let variables: TVariables;
+    try {
+      variables =
+        request.method === "POST"
+          ? await request.json()
+          : JSON.parse(request.nextUrl.searchParams.get("variables") ?? "");
+    } catch {
+      return new Response(null, { status: 400 });
+    }
     return Response.json(await read(variables), { headers: { "Cache-Control": "no-store" } });
   };
   return route as ReadRoute<TVariables, TAnswer>;

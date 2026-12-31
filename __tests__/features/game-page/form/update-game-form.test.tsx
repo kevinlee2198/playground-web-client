@@ -564,18 +564,20 @@ describe("UpdateGameForm's place and court", () => {
     }
   });
 
-  it("ask for a place on the map while there are only typed words, unless the game is private", () => {
+  it("ask for a place on the map while there are only typed words, if people nearby can find the game", () => {
     renderForm();
     expect(where()).not.toHaveAccessibleDescription();
     typePlace("The usual spot");
     expect(where()).toHaveAccessibleDescription(PICK);
 
-    choose("Only the people in this game");
-    expect(where()).not.toHaveAccessibleDescription();
+    for (const name of ["Anyone with the link", "Only the people in this game"]) {
+      choose(name);
+      expect(where()).not.toHaveAccessibleDescription();
+    }
   });
 
   it("ask for no place on the map in a game recorded after it was played, which nobody nearby can find", () => {
-    renderForm({ isRecorded: true });
+    renderForm({ isRecorded: true, currentVisibility: GameVisibility.LINK });
     typePlace("The usual spot");
 
     expect(where()).not.toHaveAccessibleDescription();
@@ -590,21 +592,38 @@ describe("UpdateGameForm's choices of who can see the game", () => {
 
   it.each([
     [
-      "all three for a planned game that belongs to nothing",
-      {},
-      ["Everyone", "Everyone, joining by invitation", "Only the people in this game"],
+      "a game recorded after it was played",
+      { isRecorded: true, currentVisibility: GameVisibility.LINK },
+      ["Anyone with the link", "Only the people in this game"],
+      "Anyone with the link",
     ],
     [
-      "everyone or its people for a game recorded after it was played",
-      { isRecorded: true },
-      ["Everyone", "Only the people in this game"],
+      "a group's planned game",
+      { home: belongsToGroup, currentVisibility: GameVisibility.PRIVATE },
+      ["Only Tuesday Hoops", "Anyone with the link", "Everyone"],
+      "Only Tuesday Hoops",
     ],
-    ["everyone or the group for a group's game", { home: belongsToGroup }, ["Everyone", "Only Tuesday Hoops"]],
-    ["everyone or the league for a league's game", { home: belongsToSeason }, ["Everyone", "Only City League"]],
-  ])("offer %s", (_what, game, offered) => {
+  ])("are those of %s, and what it has is chosen", (_what, game, offered, chosen) => {
     renderForm(game);
 
     expect(shown()).toEqual(offered);
+    expect(screen.getByRole("radio", { name: chosen })).toBeChecked();
+  });
+
+  it("send the link of a game recorded after it was played", async () => {
+    renderForm({ isRecorded: true, currentVisibility: GameVisibility.PRIVATE });
+    choose("Anyone with the link");
+
+    expect(await savedInput()).toEqual({ id: "1", visibility: "LINK" });
+  });
+
+  it("say before a group's game gets a link that people outside can open it", () => {
+    const line = "People outside the group will be able to open this game.";
+    renderForm({ home: belongsToGroup, currentVisibility: GameVisibility.PRIVATE });
+    expect(screen.queryByText(line)).toBeNull();
+
+    choose("Anyone with the link");
+    expect(screen.getByText(line)).toBeInTheDocument();
   });
 
   it.each([
@@ -654,14 +673,6 @@ describe("UpdateGameForm's choices of who can see the game", () => {
     choose("Only the people in this game");
     const localStart = await changeStartTime();
     rerender(form({ canSetVisibility: false }));
-
-    expect(await savedInput()).toEqual({ id: "1", localStart });
-  });
-
-  it("keep an invitation-only setting that the game already has, and send nothing about it", async () => {
-    renderForm({ home: belongsToGroup, currentVisibility: GameVisibility.PROTECTED });
-    expect(screen.getByRole("radio", { name: "Everyone, joining by invitation" })).toBeChecked();
-    const localStart = await changeStartTime();
 
     expect(await savedInput()).toEqual({ id: "1", localStart });
   });

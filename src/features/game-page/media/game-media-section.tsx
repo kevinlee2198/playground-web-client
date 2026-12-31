@@ -5,6 +5,7 @@ import { TypographyH3 } from "@/components/ui/typography";
 import type { Edge, ForwardPageInfo } from "@/lib/graphql-connection";
 import type { GameVisibility } from "@/graphql/enums.generated";
 import type { GameMediaFragment } from "@/features/game-page/media/game-media.generated";
+import type { GameLink } from "@/features/game/game-link";
 import { Link as LinkIcon, Upload } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useId, useRef, useState } from "react";
@@ -13,7 +14,7 @@ import { GameMediaGallery } from "./game-media-gallery";
 import { followPage, type MediaPages } from "./game-media-pages";
 
 interface GameMediaSectionProps {
-  gameId: string;
+  game: GameLink;
   initialMedia: Edge<GameMediaFragment>[];
   initialPageInfo: ForwardPageInfo;
   canContribute: boolean;
@@ -23,7 +24,7 @@ interface GameMediaSectionProps {
 }
 
 export function GameMediaSection({
-  gameId,
+  game,
   initialMedia,
   initialPageInfo,
   canContribute,
@@ -113,7 +114,7 @@ export function GameMediaSection({
       )}
 
       <GameMediaGallery
-        gameId={gameId}
+        game={game}
         headingId={headingId}
         media={media}
         pageInfo={pageInfo}
@@ -130,7 +131,7 @@ export function GameMediaSection({
       />
 
       <AddLinkDialog
-        gameId={gameId}
+        gameId={game.id}
         open={addLinkOpen}
         onOpenChange={setAddLinkOpen}
         finalFocus={() => addLinkButtonRef.current ?? document.getElementById(headingId)}

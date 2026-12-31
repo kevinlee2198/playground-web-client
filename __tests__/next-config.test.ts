@@ -22,6 +22,15 @@ it.each([
   expect(await answeredBy(path)).toBe(path);
 });
 
+it("no other site learns the whole address of a page", async () => {
+  const response = await unstable_getResponseFromNextConfig({
+    url: `${APP_URL}/en/game/1`,
+    nextConfig,
+  });
+
+  expect(response.headers.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
+});
+
 it.each([
   ["/foo.bar", "/en/not-found"],
   ["/foo.bar/game/1", "/en/not-found"],
