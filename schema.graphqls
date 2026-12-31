@@ -1,4 +1,4 @@
-# From the backend at da93bca35d2745617647a95878fc8ffeffb8be62
+# From the backend at 9f58bfbb5ad593edee0a3ba7c43695ffdcd2a972
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -1109,6 +1109,7 @@ enum GameStatus {
   IN_PROGRESS
   COMPLETE
   FINALIZED
+  """Called off. Until its start it can be on after all, with resumeGame."""
   CANCELLED
   FORFEITED
 }
@@ -1531,6 +1532,11 @@ type Game implements Node {
   endedAt: DateTime
   sportType: SportType!
   gameStatus: GameStatus!
+  """
+  What whoever cancelled the game wrote for the others, such as "The field is under water". Null when nothing was
+  written, and on a game that is not CANCELLED.
+  """
+  cancelNote: String
   metadata: GameMetadata!
   """
   Where the game is played. Once the game is over, and at the latest a day after its planned end or its real start,
@@ -1665,6 +1671,10 @@ enum GameAction {
   DELETE
   START
   END
+  """Call off a game that is planned, with cancelGame. For whoever may move it."""
+  CANCEL
+  """Put a cancelled game on after all, with resumeGame, while its start is ahead. For whoever may cancel it."""
+  RESUME
   FINALIZE_RESULTS
   UNFINALIZE_RESULTS
   """
@@ -2084,8 +2094,10 @@ input UpdateGameInput {
   """
   The day and clock time at the place. Omit to leave it unchanged. Null is refused.
   Refused on a game whose result was entered after it was played.
-  A game that has not started keeps its length: its planned end moves with its start. On any other game, a start after
-  the planned end is not accepted.
+  A game that has not started keeps its length: its planned end moves with its start. Its new start must be ahead. On any
+  other game, a start after the planned end is not accepted.
+  On another day at the place, a game that has not started asks everybody again: only whoever moves it stays in, and
+  guests whom players brought are not in it any more. At another time of the same day everybody keeps their answer.
   When the place of a game that has not started changes to another time zone, the clock time stays.
   """
   localStart: LocalDateTime
@@ -2242,11 +2254,19 @@ type UnfinalizeGameResultsResponse {
 
 input CancelGameInput {
   gameId: ID!
-  """Optional, at most 1000 characters."""
-  reason: String
+  """Shown on the cancelled game to everybody who can view it. Optional, at most 1,000 characters."""
+  note: String
 }
 
 type CancelGameResponse {
+  game: Game!
+}
+
+input ResumeGameInput {
+  gameId: ID!
+}
+
+type ResumeGameResponse {
   game: Game!
 }
 
@@ -2260,6 +2280,7 @@ union EndGameResult = EndGameResponse | RefusedError
 union FinalizeGameResultsResult = FinalizeGameResultsResponse | RefusedError
 union UnfinalizeGameResultsResult = UnfinalizeGameResultsResponse | RefusedError
 union CancelGameResult = CancelGameResponse | RefusedError
+union ResumeGameResult = ResumeGameResponse | RefusedError
 union AddSideResult = AddSideResponse | RefusedError | InputError
 union AnswerGameResult = AnswerGameResponse | RefusedError
 union AddAthleteResult = AddAthleteResponse | RefusedError | InputError
@@ -2671,6 +2692,9 @@ extend type Mutation {
   that value in the game itself, see `Game.changedByHand`. Who is in a game stays in it. A game that has teams keeps its
   format, and a game whose new start has passed already keeps its start. When two people save at once, the last save
   wins.
+  When games get another start, place or court, everybody who is in one, waits or is asked and has not answered, except
+  who changed the series, is told of all of them with one GamesChangedNotification; of another start also who said that
+  they cannot come.
   """
   updateGameSeries(input: UpdateGameSeriesInput!): UpdateGameSeriesResult!
   """
@@ -2678,6 +2702,8 @@ extend type Mutation {
   InputError. A day before firstDay means the series never gets a game. Its coming games after that day are cancelled
   when somebody is in, waits or is invited; the others are gone. The same day again changes nothing. Until the last day
   has passed, another one can be set; a cancelled game stays cancelled.
+  Everybody who is in a cancelled game, waits or is asked and has not answered, except who set the day, is told of all of
+  them with one GamesChangedNotification.
   """
   endGameSeries(seriesId: ID!, lastDay: Date!): EndGameSeriesResult!
   """
@@ -2863,7 +2889,9 @@ extend type Mutation {
   Soft-archive a Group. Terminal write-freeze — status becomes `ARCHIVED`
   and its game series get no more games.
   Cancels the Group's upcoming games (every SCHEDULED game starting after
-  the archive) in the same transaction, without notifying anyone.
+  the archive) in the same transaction. Everybody who is in one, waits or
+  is asked and has not answered, except who archived it, is told of all
+  of them with one GamesChangedNotification.
   Revokes every pending invitation and active invite link in the same
   transaction; inviters are not notified. Afterwards nobody can be added
   or invited, and no invitation or invite link can be used.
@@ -3396,7 +3424,7 @@ enum GameOutcome {
   CONFIRMED
   """Game.gameStatus = FORFEITED — the winner is GameResult.winnerSide."""
   FORFEITED
-  """Game.gameStatus = CANCELLED — terminal; the game cannot be reported, confirmed, or won."""
+  """Game.gameStatus = CANCELLED — while it is, the game cannot be reported, confirmed, or won."""
   CANCELLED
 }
 
@@ -4255,7 +4283,10 @@ type GameScheduledNotification implements Notification & Node {
   game: Game
 }
 
-"""#9 — A planned game you play in was moved: to another start, to another place or court, or both."""
+"""
+#9 — A game you are in, wait for or are asked about was moved: to another start, to another place or court, or both. For
+another start also when you said that you cannot come.
+"""
 type GameRescheduledNotification implements Notification & Node {
   id: ID!
   isRead: Boolean!
@@ -4266,13 +4297,39 @@ type GameRescheduledNotification implements Notification & Node {
   previousStartDate: DateTime
 }
 
-"""#10 — A planned game you play in was cancelled."""
+"""#10 — A game you are in, wait for or are asked about was cancelled. Game.cancelNote says why, if anybody did."""
 type GameCancelledNotification implements Notification & Node {
   id: ID!
   isRead: Boolean!
   createdDate: DateTime!
   """The game. Null if deleted or no longer visible to you."""
   game: Game
+}
+
+"""A cancelled game you are in, wait for or are asked about is on after all, at the time it had."""
+type GameResumedNotification implements Notification & Node {
+  id: ID!
+  isRead: Boolean!
+  createdDate: DateTime!
+  """The game. Null if deleted or no longer visible to you."""
+  game: Game
+}
+
+"""
+Several games of a group changed at once, and you hear of it once: its weekly game moved to another time or place or got
+a last day, or the group was archived. What is planned now is in the games themselves.
+"""
+type GamesChangedNotification implements Notification & Node {
+  id: ID!
+  isRead: Boolean!
+  createdDate: DateTime!
+  """The group. Null if no longer visible to you."""
+  group: Group
+  """
+  The games that changed and that you are in, wait for or are asked about, the first made first. Without those that were
+  deleted or are no longer visible to you.
+  """
+  games: [Game!]!
 }
 
 """#11 — A league game you play in, or captain for, was forfeited."""
@@ -5770,8 +5827,9 @@ type Mutation {
   """
   logGame(input: LogGameInput!): LogGameResult!
   """
-  Update a game. When a game that has not started gets another start, place or court, each account that plays in it,
-  except the one that changed it, is told with a GameRescheduledNotification.
+  Update a game. When a game that has not started gets another start, place or court, everybody who is in, waits or is
+  asked and has not answered, except who changed it, is told with a GameRescheduledNotification; of another start also who
+  said that they cannot come.
   Refused when the game is gone, cancelled or forfeited, the caller may not edit it, its League or Group is archived,
   or the game does not take the setting.
   """
@@ -5916,11 +5974,21 @@ type Mutation {
   """
   unfinalizeGameResults(input: UnfinalizeGameResultsInput!): UnfinalizeGameResultsResult!
   """
-  Cancel a SCHEDULED game. Only for the people who run it (see GameAction).
-  Each account that plays in it, except the one that cancelled it, is told with a GameCancelledNotification.
+  Cancel a SCHEDULED game (GameAction.CANCEL). Only for the people who run it (see GameAction). Everybody keeps the
+  answer they gave.
+  Everybody who is in, waits or is asked and has not answered, except who cancelled it, is told with a
+  GameCancelledNotification.
   Refused when the game is not SCHEDULED, the caller does not run it, or its League or Group is archived.
   """
   cancelGame(input: CancelGameInput!): CancelGameResult!
+  """
+  Put a cancelled game on after all, at the time it had (GameAction.RESUME). Everybody has the answer they gave, its note
+  is gone, and who waits gets a place that came free meanwhile.
+  Those who hear of a cancelled game are told with a GameResumedNotification.
+  Refused when the game is not CANCELLED, its start has passed, the caller may not cancel it, or its League or Group is
+  archived.
+  """
+  resumeGame(input: ResumeGameInput!): ResumeGameResult!
   """
   Add a user as an editor to a game. Someone who is one already stays one.
   Refused when the caller may not (GameAction.MANAGE_EDITORS), or the user does not exist or cannot be added by them.
