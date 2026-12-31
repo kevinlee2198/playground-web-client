@@ -17,7 +17,7 @@ export function StaffPage({ isList = false, children }: { isList?: boolean; chil
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-6 sm:px-6">
       {isList ? null : (
-        <Link href="/reports" className="self-start text-sm underline hover:text-primary">
+        <Link href="/reports" className="-my-2 self-start py-2 text-sm underline hover:text-primary">
           {t("title")}
         </Link>
       )}
