@@ -34,9 +34,9 @@ import {
   localDateTimeIn,
 } from "@/lib/game-date";
 import type { AnyFieldApi } from "@tanstack/react-form";
-import { CalendarIcon } from "lucide-react";
+import { CalendarIcon, X } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 export function toFieldErrors(errors: ReadonlyArray<unknown>) {
   return errors.map((e) => {
@@ -415,6 +415,67 @@ export function FormDateTimeField({ timeLabel, ...props }: FormDateTimeFieldProp
         />
       </div>
     </CalendarField>
+  );
+}
+
+interface FormOptionalTimeFieldProps {
+  field: AnyFieldApi;
+  label: string;
+  removeLabel: string;
+  readOnly?: boolean;
+}
+
+export function FormOptionalTimeField({
+  field,
+  label,
+  removeLabel,
+  readOnly,
+}: FormOptionalTimeFieldProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const time: string | null = field.state.value;
+  const error = errorOf(field);
+
+  function remove() {
+    const input = inputRef.current!;
+    input.value = "";
+    field.handleChange("");
+    input.focus();
+  }
+
+  return (
+    <Field data-invalid={error.isInvalid}>
+      <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
+      <div className="flex gap-2">
+        <Input
+          ref={inputRef}
+          id={field.name}
+          name={field.name}
+          type="time"
+          className="h-11"
+          readOnly={readOnly}
+          value={time ?? ""}
+          onChange={({ target }) => field.handleChange(target.value)}
+          onBlur={({ target }) => {
+            field.handleChange(target.validity.badInput ? null : target.value);
+          }}
+          {...error.controlProps}
+        />
+        {time !== "" ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="min-h-11 min-w-11"
+            aria-label={removeLabel}
+            disabled={readOnly}
+            onClick={remove}
+          >
+            <X aria-hidden="true" />
+          </Button>
+        ) : null}
+      </div>
+      {error.sentence}
+    </Field>
   );
 }
 

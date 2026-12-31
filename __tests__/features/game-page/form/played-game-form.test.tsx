@@ -1,12 +1,17 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { SportType } from "@/graphql/enums.generated";
+import { SportFormat } from "@/lib/constants";
 import { foundPeople } from "../../../helpers/found-users";
+import { BOSTON_COMMON_LINE, bostonCommon } from "../../../helpers/location-search";
 import { renderWithMessages } from "../../../helpers/render-with-messages";
 import { mockFoundUser } from "../../../../tests/fixtures/mock-data/search";
+import { mockVenue } from "../../../../tests/fixtures/mock-data/venue";
 
-const { logGame, push, readSearchUsers } = vi.hoisted(() => ({
+const { logGame, push, readGuests, readSearchUsers } = vi.hoisted(() => ({
   logGame: vi.fn(),
   push: vi.fn(),
+  readGuests: vi.fn(),
   readSearchUsers: vi.fn(),
 }));
 
@@ -15,6 +20,11 @@ vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" 
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("@/features/search/reads/read-search-users", () => ({ readSearchUsers }));
+vi.mock("@/features/game-page/reads/read-guests", () => ({ readGuests }));
+vi.mock(
+  "@/components/location/use-location-search",
+  () => import("../../../helpers/location-search"),
+);
 
 import { PlayedGameForm } from "@/features/game-page/form/played-game-form";
 import { toast } from "@/components/ui/toast";
@@ -63,6 +73,23 @@ function score(label: string, value: string) {
   fireEvent.change(screen.getByRole("spinbutton", { name: label }), { target: { value } });
 }
 
+function enter(label: string, value: string) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+function pickBostonCommon() {
+  enter("Where?", "Boston");
+  fireEvent.mouseDown(screen.getByRole("option", { name: BOSTON_COMMON_LINE }));
+}
+
+const earlierNames = (...names: string[]) => ({
+  kind: "loaded",
+  data: {
+    edges: names.map((displayName, index) => ({ node: { id: `${index + 1}`, displayName } })),
+    pageInfo: { hasNextPage: false, endCursor: null },
+  },
+});
+
 function save() {
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
 }
@@ -89,6 +116,7 @@ beforeEach(() => {
     data: { __typename: "LogGameResponse", game: { id: "7", shareToken: "a token" } },
   });
   readSearchUsers.mockReset().mockResolvedValue(foundPeople(priya));
+  readGuests.mockReset().mockResolvedValue(earlierNames());
   push.mockReset();
   vi.mocked(toast.add).mockReset();
 });
@@ -184,6 +212,110 @@ describe("the game that is sent", () => {
 
     expect((await savedInput()).visibility).toBe("PRIVATE");
   });
+
+  it("begins with the sport, the format and the day it was opened with", async () => {
+    renderWithMessages(
+      <PlayedGameForm
+        viewerId="me"
+        sportType={SportType.BASKETBALL}
+        format={SportFormat.THREE_ON_THREE}
+        day="2026-11-22"
+      />,
+    );
+    score("You", "21");
+    score("Team 2", "15");
+
+    const { sport, start, sides } = await savedInput();
+    expect(sport).toEqual({ basketball: { format: "THREE_ON_THREE" } });
+    expect(start.date).toBe("2026-11-22");
+    expect(sides[1].score).toEqual({ points: 15 });
+  });
+});
+
+describe("the time", () => {
+  it("is sent on the chosen day", async () => {
+    renderWithMessages(<PlayedGameForm viewerId="me" day="2026-11-22" />);
+    await choose("Select a sport", "Baseball");
+    enter("Start Time", "19:30");
+
+    expect((await savedInput()).start).toEqual({
+      date: "2026-11-22",
+      at: "2026-11-22T19:30",
+      timeZone: "America/New_York",
+    });
+  });
+
+  it("is not sent once it was taken away with one press", async () => {
+    await open("Baseball");
+    expect(screen.queryByRole("button", { name: "Remove the time" })).not.toBeInTheDocument();
+    enter("Start Time", "19:30");
+    fireEvent.click(screen.getByRole("button", { name: "Remove the time" }));
+
+    expect(screen.getByLabelText("Start Time")).toHaveValue("");
+    expect(screen.getByLabelText("Start Time")).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Remove the time" })).not.toBeInTheDocument();
+    expect((await savedInput()).start.at).toBeUndefined();
+  });
+
+  it("stops the save while only a part of it was entered", async () => {
+    await open("Baseball");
+    const time = screen.getByLabelText<HTMLInputElement>("Start Time");
+    const unfinished = vi.spyOn(time.validity, "badInput", "get").mockReturnValue(true);
+    fireEvent.blur(time);
+    await expectComplaints("Finish the time or remove it.");
+    expect(time).toHaveFocus();
+
+    unfinished.mockReturnValue(false);
+    fireEvent.click(screen.getByRole("button", { name: "Remove the time" }));
+    expect((await savedInput()).start.at).toBeUndefined();
+  });
+});
+
+describe("the place", () => {
+  it("is sent with its court, and no hint calls its address public", async () => {
+    await open("Baseball");
+    pickBostonCommon();
+    enter("Court or field", "Court 3");
+    expect(screen.getByLabelText("Where?")).not.toHaveAccessibleDescription();
+
+    expect(await savedInput()).toMatchObject({ place: { own: bostonCommon }, court: "Court 3" });
+  });
+
+  it("takes its court along when it is taken away", async () => {
+    await open("Baseball");
+    pickBostonCommon();
+    enter("Court or field", "Court 3");
+    fireEvent.click(screen.getByRole("button", { name: "Clear location" }));
+
+    const { place, court } = await savedInput();
+    expect([place, court]).toEqual([undefined, undefined]);
+  });
+
+  it("is the venue the form was opened for", async () => {
+    renderWithMessages(<PlayedGameForm viewerId="me" venue={mockVenue()} />);
+    await choose("Select a sport", "Baseball");
+
+    expect((await savedInput()).place).toEqual({ venueId: "9" });
+  });
+});
+
+describe("the note", () => {
+  it("is sent without the spaces around it", async () => {
+    await open("Baseball");
+    enter("Note", " Rain in the third.\n");
+
+    expect((await savedInput()).description).toBe("Rain in the third.");
+  });
+
+  it("is not sent when it is empty, and stops the save when it is too long", async () => {
+    await open("Baseball");
+    enter("Note", "x".repeat(1001));
+    await expectComplaints("Must be 1,000 characters or less");
+    expect(screen.getByLabelText("Note")).toHaveFocus();
+
+    enter("Note", " ");
+    expect((await savedInput()).description).toBeUndefined();
+  });
 });
 
 describe("the people of a side", () => {
@@ -195,6 +327,41 @@ describe("the people of a side", () => {
 
     expect(await side("Team 2").findByText("Chosen")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: PRIYA })).not.toBeInTheDocument();
+  });
+
+  it("come from earlier games first, and are sent as the same person and not as a new name", async () => {
+    readGuests.mockResolvedValue(earlierNames("Jamie", "Jamila"));
+    await open("Basketball", "5v5");
+    search("Team 2", " Jam ");
+    const found = within(await side("Team 2").findByRole("list", { name: "Results" }));
+    expect(found.getAllByRole("button").map(({ textContent }) => textContent)).toEqual([
+      "Jamie",
+      "Jamila",
+      "Priya Shah@priya",
+    ]);
+    expect(readGuests).toHaveBeenCalledExactlyOnceWith({ search: "Jam" }, expect.any(AbortSignal));
+    fireEvent.click(found.getByRole("button", { name: "Jamie" }));
+    expect(side("Team 2").getByLabelText("Add Players")).toHaveValue("");
+
+    search("Team 1", "Jam");
+    expect(await side("Team 1").findByText("Chosen")).toBeInTheDocument();
+    search("Team 1", "");
+    expect((await savedInput()).sides[1].athletes).toEqual([{ guestId: "1" }]);
+  });
+
+  it("are read out when they were added, also a second time", async () => {
+    await open("Basketball", "5v5");
+    const announced = () =>
+      side("Team 2")
+        .getAllByRole("status")
+        .map(({ textContent }) => textContent)
+        .join("");
+    await addTyped("Team 2", "Jamie");
+    expect(announced()).toBe("Jamie added");
+    remove("Jamie");
+    expect(announced()).toBe("");
+    await addTyped("Team 2", "Jamie");
+    expect(announced()).toBe("Jamie added");
   });
 
   it("offer Add me on each team with room while the person is on none", async () => {
@@ -251,7 +418,10 @@ describe("what must be fixed first", () => {
     await choose("Select a format", "Singles");
     const sentence = "Choose one person for each side.";
     await expectComplaints(sentence, sentence);
-    expect(screen.getByRole("button", { name: "Remove You" })).toHaveFocus();
+    const removeYou = screen.getByRole("button", { name: "Remove You" });
+    expect(removeYou).toHaveFocus();
+    expect(removeYou).toHaveAccessibleDescription(sentence);
+    expect(removeYou).not.toHaveAttribute("aria-invalid");
 
     remove("Priya Shah");
     await addTyped("Side 2", "Kim");
@@ -346,7 +516,9 @@ describe("after a save that did not work", () => {
     await open("Baseball");
     await savedInput();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Check the date and the people.");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Check the date, the time and the people.",
+    );
     expect(toast.add).not.toHaveBeenCalled();
   });
 });

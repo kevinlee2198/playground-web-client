@@ -140,7 +140,7 @@ export function showFirstComplaint(
   openRules?: () => void,
 ) {
   if (openRules && form?.querySelector("[hidden] [aria-invalid=true]")) flushSync(openRules);
-  const control = form?.querySelector<HTMLElement>("[aria-invalid=true]");
+  const control = form?.querySelector<HTMLElement>("[aria-invalid=true], button[data-invalid]");
   if (!control) return;
   control.focus({ preventScroll: true });
   scrollToComplaint(control.closest("[data-slot=field]"));

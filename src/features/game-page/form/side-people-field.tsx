@@ -6,15 +6,15 @@ import { Input } from "@/components/ui/input";
 import { TypographySmall } from "@/components/ui/typography";
 import { FoundPerson } from "@/features/search/found-person";
 import { PeopleSearch } from "@/features/search/people-search";
-import { useSearchResults } from "@/features/search/use-search-results";
+import { useSearch } from "@/features/search/use-search-results";
 import { useFocusAfterRow } from "@/hooks/use-focus-after-row";
 import { TYPED_NAME_MAX_LENGTH } from "@/lib/constants";
-import { getFullName } from "@/lib/utils";
 import { UserPlus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useId, useRef } from "react";
+import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { ChosenPerson } from "./played-game";
+import { searchPlayers } from "./search-players";
 
 interface SidePeopleFieldProps {
   headingId: string;
@@ -44,26 +44,36 @@ export function SidePeopleField({
   const errorId = `${id}-error`;
   const boxRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
-  const search = useSearchResults(text, 10);
+  const search = useSearch(text, 10, searchPlayers);
+  const [justAdded, setJustAdded] = useState<string | null>(null);
 
   const hasRoom = people.length < places;
   const typedName = text.trim();
   const isNameTooLong = typedName.length > TYPED_NAME_MAX_LENGTH;
   const isSearchOver = search.debouncedValue === typedName && !search.isPending;
   const isInvalid = complaint !== null || undefined;
-  const invalid = { "aria-invalid": isInvalid, "aria-describedby": isInvalid && errorId };
+  const describedBy = isInvalid && errorId;
 
   function choose(person: ChosenPerson) {
     flushSync(() => {
       onChange([...people, person]);
       onTextChange("");
+      setJustAdded(person.name);
     });
     const added = listRef.current?.querySelector<HTMLElement>("li:last-child button");
     (boxRef.current ?? added)?.focus();
   }
 
+  function remove(person: ChosenPerson) {
+    onChange(people.filter(({ id }) => id !== person.id));
+    setJustAdded(null);
+  }
+
   return (
     <Field data-invalid={isInvalid}>
+      <div role="status" className="sr-only">
+        {justAdded ? t("game.played.personAdded", { name: justAdded }) : null}
+      </div>
       {people.length > 0 ? (
         <ul ref={listRef} aria-labelledby={headingId}>
           {people.map((person) => (
@@ -71,8 +81,8 @@ export function SidePeopleField({
               key={person.id}
               person={person}
               headingId={headingId}
-              onRemove={() => onChange(people.filter(({ id }) => id !== person.id))}
-              {...(hasRoom ? {} : invalid)}
+              onRemove={() => remove(person)}
+              complaintId={hasRoom ? undefined : describedBy}
             />
           ))}
         </ul>
@@ -84,13 +94,12 @@ export function SidePeopleField({
           <PeopleSearch
             text={text}
             search={search}
-            renderPerson={(user) => (
+            renderPerson={({ username, ...person }) => (
               <FoundPerson
-                user={user}
-                takenAs={chosenIds.has(user.id) ? t("search.chosen") : null}
-                onChoose={() =>
-                  choose({ id: user.id, name: getFullName(user), athlete: { userId: user.id } })
-                }
+                name={person.name}
+                username={username}
+                takenAs={chosenIds.has(person.id) ? t("search.chosen") : null}
+                onChoose={() => choose(person)}
               />
             )}
           >
@@ -103,7 +112,8 @@ export function SidePeopleField({
               placeholder={t("game.played.searchOrType")}
               value={text}
               onChange={({ target }) => onTextChange(target.value)}
-              {...invalid}
+              aria-invalid={isInvalid}
+              aria-describedby={describedBy}
             />
           </PeopleSearch>
           {isNameTooLong ? (
@@ -150,11 +160,10 @@ interface ChosenRowProps {
   person: ChosenPerson;
   headingId: string;
   onRemove: () => void;
-  "aria-invalid"?: true;
-  "aria-describedby"?: string;
+  complaintId: string | undefined;
 }
 
-function ChosenRow({ person: { name }, headingId, onRemove, ...invalid }: ChosenRowProps) {
+function ChosenRow({ person: { name }, headingId, onRemove, complaintId }: ChosenRowProps) {
   const t = useTranslations("common.actions");
   const rowRef = useFocusAfterRow(headingId);
 
@@ -170,7 +179,8 @@ function ChosenRow({ person: { name }, headingId, onRemove, ...invalid }: Chosen
         className="min-h-11 min-w-11"
         aria-label={t("removePerson", { name })}
         onClick={onRemove}
-        {...invalid}
+        data-invalid={complaintId ? "" : undefined}
+        aria-describedby={complaintId}
       >
         <X aria-hidden="true" />
       </Button>

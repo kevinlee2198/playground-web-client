@@ -169,9 +169,10 @@ function InviteUsersPanel({
     const isStaged = stagedUsers.some(({ id }) => id === user.id);
     return (
       <FoundPerson
-        user={user}
+        name={getFullName(user)}
+        username={user.username}
         takenAs={answerLabels.get(user.id) ?? (isStaged ? t("search.chosen") : null)}
-        onChoose={handleStageUser}
+        onChoose={() => handleStageUser(user)}
       />
     );
   }
