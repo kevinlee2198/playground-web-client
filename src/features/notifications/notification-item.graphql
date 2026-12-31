@@ -50,6 +50,70 @@ fragment NotificationEntry on Notification {
       ...ChangedGame
     }
   }
+  ... on GameQuestionNotification {
+    game {
+      id
+      sportType
+      ...GamePlan
+      gameStatus
+      viewerAthlete {
+        answer
+      }
+    }
+  }
+  ... on GameReminderNotification {
+    game {
+      id
+      sportType
+      ...GamePlan
+      gameStatus
+      viewerAthlete {
+        answer
+      }
+      answers {
+        count {
+          in
+        }
+      }
+    }
+  }
+  ... on YourAnswerChangedNotification {
+    games {
+      sportType
+      ...ChangedGame
+      viewerAthlete {
+        answer
+      }
+    }
+    answer
+    changedBy {
+      displayName
+    }
+  }
+  ... on PlaceFreeNotification {
+    game {
+      id
+      sportType
+      ...GamePlan
+    }
+  }
+  ... on AthleteCannotComeNotification {
+    game {
+      id
+      sportType
+      ...GamePlan
+      gameStatus
+      places
+      answers {
+        count {
+          in
+        }
+      }
+    }
+    user {
+      displayName
+    }
+  }
   ... on AddedToGameNotification {
     game {
       id

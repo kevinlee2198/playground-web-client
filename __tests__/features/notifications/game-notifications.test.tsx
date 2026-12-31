@@ -336,7 +336,7 @@ describe("GamesChangedNotification", () => {
 
 it("says only that there is a new notification for a kind it has no sentence for", () => {
   renderItem({
-    __typename: "GameReminderNotification",
+    __typename: "GameForfeitedNotification",
     id: "notif-3",
     isRead: false,
     createdDate: new Date().toISOString(),

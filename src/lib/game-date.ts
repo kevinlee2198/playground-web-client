@@ -96,6 +96,12 @@ export function formatGameDate(
   }
 }
 
+export function isTomorrow(game: PlannedStart, now: Date): boolean {
+  const tomorrow = new Date(`${localTimeAt(now, game)}Z`);
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+  return tomorrow.toISOString().slice(0, 10) === game.localStart.slice(0, 10);
+}
+
 export function formatLastDayStart(format: GameDateFormatter, game: PlannedStart): string {
   const local = localTimeAt(lastDayStart(game.startDate), game);
   const print = (options: DateTimeFormatOptions) => formatAsWritten(format, local, options);
