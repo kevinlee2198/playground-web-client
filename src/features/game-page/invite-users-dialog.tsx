@@ -102,19 +102,16 @@ function InviteUsersPanel({
   const searchBoxRef = useRef<HTMLInputElement>(null);
 
   const asked = answers.asked ?? [];
-  const inTheGame = [
-    {
-      place: t("game.answers.lists.in"),
-      athletes: [...sides.flatMap(({ athletes }) => athletes), ...answers.withoutSide],
-    },
-    { place: t("game.answers.lists.waiting"), athletes: answers.waiting ?? [] },
-    { place: t("game.answers.cannot"), athletes: answers.cannot ?? [] },
-    { place: t("game.answers.lists.notAnswered"), athletes: asked },
-  ];
-  const placeByUserId = new Map(
-    inTheGame.flatMap(({ place, athletes }) =>
-      athletes.map(({ person }) => [person.user?.id, place]),
-    ),
+  const answerLabels = new Map(
+    [
+      {
+        label: t("game.answers.lists.in"),
+        athletes: [...sides.flatMap(({ athletes }) => athletes), ...answers.withoutSide],
+      },
+      { label: t("game.answers.lists.waiting"), athletes: answers.waiting ?? [] },
+      { label: t("game.answers.cannot"), athletes: answers.cannot ?? [] },
+      { label: t("game.answers.lists.notAnswered"), athletes: asked },
+    ].flatMap(({ label, athletes }) => athletes.map(({ person }) => [person.user?.id, label])),
   );
 
   function focusTitleUnlessSearching(): void {
@@ -156,7 +153,7 @@ function InviteUsersPanel({
   }
 
   function renderFoundPerson(user: UserSearchResultFragment): React.ReactNode {
-    const place = placeByUserId.get(user.id);
+    const answerLabel = answerLabels.get(user.id);
     const isStaged = stagedUsers.some(({ id }) => id === user.id);
     const name = (
       <div>
@@ -164,10 +161,10 @@ function InviteUsersPanel({
         <span className="ml-2 text-xs text-muted-foreground">@{user.username}</span>
       </div>
     );
-    return place || isStaged ? (
+    return answerLabel || isStaged ? (
       <div className="flex min-h-11 items-center justify-between p-2">
         {name}
-        <Badge variant="secondary">{place ?? t("invitations.chosen")}</Badge>
+        <Badge variant="secondary">{answerLabel ?? t("invitations.chosen")}</Badge>
       </div>
     ) : (
       <button

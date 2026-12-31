@@ -24,6 +24,6 @@ export function isAsked({ viewerAthlete, group }: AnswerableGameFragment): boole
   return viewerAthlete !== null || group !== null;
 }
 
-export function openInvitationOf({ viewerAthlete }: Pick<AnswerableGameFragment, "viewerAthlete">) {
+export function unansweredInviter({ viewerAthlete }: Pick<AnswerableGameFragment, "viewerAthlete">) {
   return viewerAthlete?.answer === null ? viewerAthlete.invitedBy : null;
 }

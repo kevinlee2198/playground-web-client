@@ -1,7 +1,7 @@
 "use client";
 
 import { BreathingDot } from "@/features/game/breathing-dot";
-import { openInvitationOf } from "@/features/game/answers/answerable-game";
+import { unansweredInviter } from "@/features/game/answers/answerable-game";
 import { CardAnswer } from "@/features/game/answers/card-answer";
 import { FollowingAvatars } from "@/features/game/following-avatars";
 import { GameAudience } from "@/features/game/game-audience";
@@ -185,7 +185,7 @@ export function GameCard({
                   {chipText ? <span className="truncate">{chipText}</span> : null}
                 </span>
               ) : null}
-              {openInvitationOf(game) ? (
+              {unansweredInviter(game) ? (
                 <Badge variant="secondary" className="text-xs shrink-0">
                   {t("invitations.invited")}
                 </Badge>
