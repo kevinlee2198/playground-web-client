@@ -2,7 +2,7 @@
 
 import { updateGame } from "@/features/game-page/actions";
 import { Button } from "@/components/ui/button";
-import { FormDateTimeField } from "@/components/ui/form-field";
+import { FormDateTimeField, FormSwitchField } from "@/components/ui/form-field";
 import { TypographyMuted } from "@/components/ui/typography";
 import type { useChange } from "@/hooks/use-change";
 import { GameAudience } from "@/features/game/game-audience";
@@ -16,11 +16,12 @@ import {
 } from "@/graphql/enums.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
 import type { GameUpdate } from "@/features/game-page/form/update-schemas";
+import type { GroupToAddToFragment } from "@/features/game-page/reads/groups-to-add-to.generated";
 import { type PickedPlace, placeInputOf } from "@/lib/place";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useRef, useState } from "react";
-import { audienceChoices } from "./audience-choices";
+import { audienceChoices, homeIn } from "./audience-choices";
 import {
   InputRefused,
   PlacesField,
@@ -28,6 +29,7 @@ import {
   updateGameFormSchema,
 } from "./game-form-fields";
 import { GameRuleField, GameRulesSection } from "./game-rule-fields";
+import { GroupFieldReadHere } from "./group-field";
 import { PlaceFields } from "./place-fields";
 import { StatEntryModeRadioGroup } from "./stat-entry-mode-radio-group";
 import { VisibilityRadioGroup } from "./visibility-radio-group";
@@ -38,6 +40,7 @@ interface UpdateGameFormProps {
   isRecorded: boolean;
   home: GameHomeFragment;
   canSetVisibility: boolean;
+  canChangeGroup: boolean;
   canLimitPlaces: boolean;
   isStartFixed: boolean;
   currentLocalStart: string;
@@ -75,6 +78,8 @@ function buildDefaultValues(
 
 type GameValues = ReturnType<typeof buildDefaultValues>;
 
+const NOT_MOVED = { group: null as GroupToAddToFragment | null, isTakenOut: false };
+
 function changedValues<Values extends object>(opened: Values, value: Values): Partial<Values> {
   const names = Object.keys(value) as (keyof Values)[];
   return Object.fromEntries(
@@ -94,13 +99,15 @@ function changedInput(
   sportType: SportType,
   opened: GameValues,
   value: GameValues,
+  groupId: GameUpdate["groupId"],
 ): GameUpdate | null {
   const { rules: openedRules, ...openedGame } = opened;
   const { rules, ...game } = value;
   const changedGame = changedValues(openedGame, game);
   const changedRules = changedValues(openedRules, rules);
   const areRulesChanged = Object.keys(changedRules).length > 0;
-  if (!areRulesChanged && Object.keys(changedGame).length === 0) return null;
+  const isMoved = groupId !== undefined;
+  if (!areRulesChanged && !isMoved && Object.keys(changedGame).length === 0) return null;
 
   const { localStart, places, place, visibility, statEntryMode } = changedGame;
   return {
@@ -109,6 +116,7 @@ function changedInput(
     places,
     place: place && placeInputOf(place),
     court: changedCourt(changedGame, value.court),
+    groupId,
     visibility,
     statEntryMode,
     metadata: areRulesChanged ? metadataInput(sportType, changedRules) : undefined,
@@ -153,6 +161,7 @@ export function UpdateGameForm({
   isRecorded,
   home,
   canSetVisibility,
+  canChangeGroup,
   canLimitPlaces,
   isStartFixed,
   currentLocalStart,
@@ -169,6 +178,7 @@ export function UpdateGameForm({
 }: UpdateGameFormProps) {
   const t = useTranslations();
   const [isInputRefused, setIsInputRefused] = useState(false);
+  const [refusals, setRefusals] = useState(0);
   const [areRulesOpen, setAreRulesOpen] = useState(false);
   const [opened] = useState(() =>
     buildDefaultValues(
@@ -191,6 +201,25 @@ export function UpdateGameForm({
     );
   }
 
+  const canMoveIn = canChangeGroup && home.belongsTo === GameBelongsTo.NOTHING;
+  const canTakeOut = canChangeGroup && home.belongsTo === GameBelongsTo.GROUP;
+
+  function afterSave({ group, isTakenOut, visibility }: GameValues & typeof NOT_MOVED) {
+    if (canMoveIn && group) {
+      const isByInvitation = visibility === GameVisibility.PROTECTED;
+      return {
+        groupId: group.id,
+        home: homeIn(group),
+        visibility: isByInvitation ? GameVisibility.PRIVATE : visibility,
+        canChoose: canSetVisibility && group.canUpdate,
+      };
+    }
+    if (canTakeOut && isTakenOut) {
+      return { groupId: null, home: homeIn(null), visibility, canChoose: false };
+    }
+    return { home, visibility, canChoose: canSetVisibility };
+  }
+
   function whoWillSeeGroupGame(visibility: GameVisibility) {
     if (home.belongsTo !== GameBelongsTo.GROUP || visibility === opened.visibility) return null;
     if (visibility === GameVisibility.PUBLIC) {
@@ -202,13 +231,15 @@ export function UpdateGameForm({
 
   const formRef = useRef<HTMLFormElement>(null);
   const form = useForm({
-    defaultValues: opened,
+    defaultValues: { ...opened, ...NOT_MOVED },
     validators: { onSubmit: updateGameFormSchema(t, sportType, opened.rules) },
     onSubmit: ({ value }) => {
       setIsInputRefused(false);
 
-      const visibility = canSetVisibility ? value.visibility : opened.visibility;
-      const input = changedInput(gameId, sportType, opened, { ...value, visibility });
+      const { group: _group, isTakenOut: _isTakenOut, ...game } = value;
+      const { groupId, visibility: chosen } = afterSave(value);
+      const visibility = canSetVisibility ? chosen : opened.visibility;
+      const input = changedInput(gameId, sportType, opened, { ...game, visibility }, groupId);
       if (!input) {
         onSuccess?.();
         return;
@@ -217,6 +248,7 @@ export function UpdateGameForm({
       send((owner) => updateGame(owner, input), {
         worked: onSuccess,
         input: () => setIsInputRefused(true),
+        readAgain: () => setRefusals((count) => count + 1),
       });
     },
     onSubmitInvalid: () =>
@@ -259,12 +291,12 @@ export function UpdateGameForm({
       )}
 
       <form.Subscribe selector={({ values }) => values}>
-        {({ place, court, visibility }) => (
+        {(values) => (
           <PlaceFields
-            place={place}
-            court={court}
+            place={values.place}
+            court={values.court}
             isRecorded={isRecorded}
-            visibility={visibility}
+            visibility={afterSave(values).visibility}
             onPlaceChange={(changed) => form.setFieldValue("place", changed)}
             onCourtChange={(changed) => form.setFieldValue("court", changed)}
             readOnly={isPending}
@@ -272,24 +304,57 @@ export function UpdateGameForm({
         )}
       </form.Subscribe>
 
-      {canSetVisibility ? (
-        <form.Field name="visibility">
+      {canMoveIn && (
+        <form.Field name="group">
           {(field) => (
             <div>
-              <VisibilityRadioGroup
-                home={home}
-                choices={audienceChoices(home.belongsTo, isRecorded)}
+              <GroupFieldReadHere
+                readAgainWhen={refusals}
                 value={field.state.value}
                 onChange={field.handleChange}
-                disabled={isPending}
+                readOnly={isPending}
               />
-              <Consequence>{whoWillSeeGroupGame(field.state.value)}</Consequence>
+              <Consequence>
+                {field.state.value && t("game.form.groupWillSee", { name: field.state.value.name })}
+              </Consequence>
             </div>
           )}
         </form.Field>
-      ) : (
-        <GameAudience game={{ ...home, visibility: currentVisibility }} />
       )}
+
+      {canTakeOut && (
+        <form.Field name="isTakenOut">
+          {(field) => (
+            <FormSwitchField
+              field={field}
+              label={t("game.form.takeOutOfGroup")}
+              readOnly={isPending}
+            />
+          )}
+        </form.Field>
+      )}
+
+      <form.Subscribe selector={({ values }) => values}>
+        {(values) => {
+          const { home: homeAfter, visibility, canChoose } = afterSave(values);
+          return canChoose ? (
+            <div>
+              <VisibilityRadioGroup
+                home={homeAfter}
+                choices={audienceChoices(homeAfter.belongsTo, isRecorded)}
+                value={visibility}
+                onChange={(chosen) => form.setFieldValue("visibility", chosen)}
+                disabled={isPending}
+              />
+              <Consequence>{whoWillSeeGroupGame(visibility)}</Consequence>
+            </div>
+          ) : (
+            <GameAudience
+              game={{ ...homeAfter, visibility: canSetVisibility ? visibility : currentVisibility }}
+            />
+          );
+        }}
+      </form.Subscribe>
 
       {!isRecorded && home.belongsTo !== GameBelongsTo.SEASON && (
         <form.Field name="statEntryMode">

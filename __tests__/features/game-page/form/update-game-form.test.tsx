@@ -15,6 +15,7 @@ import {
   belongsToNothing,
   belongsToSeason,
 } from "../../../../tests/fixtures/mock-data/games";
+import { sundayTennis, tuesdayHoops } from "../../../../tests/fixtures/mock-data/groups";
 import {
   BOSTON_COMMON_LINE,
   bostonCommon,
@@ -26,7 +27,12 @@ import { renderWithMessages } from "../../../helpers/render-with-messages";
 import { unknownSport } from "../../../helpers/unknown-sport";
 import { withoutRules } from "../../../helpers/without-rules";
 
-const { mockUpdateGame } = vi.hoisted(() => ({ mockUpdateGame: vi.fn() }));
+const { mockUpdateGame, readGroupsToAddTo } = vi.hoisted(() => ({
+  mockUpdateGame: vi.fn(),
+  readGroupsToAddTo: vi.fn(),
+}));
+
+vi.mock("@/features/game-page/reads/read-groups-to-add-to", () => ({ readGroupsToAddTo }));
 
 vi.mock("@/features/game-page/actions", () => ({ updateGame: mockUpdateGame }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
@@ -111,6 +117,7 @@ function form(overrides: Partial<FormProps> = {}) {
       isRecorded={false}
       home={belongsToNothing}
       canSetVisibility
+      canChangeGroup={false}
       canLimitPlaces
       isStartFixed={false}
       currentLocalStart="2026-07-04T19:00"
@@ -168,6 +175,9 @@ async function changeStartTime() {
 
 beforeEach(() => {
   mockUpdateGame.mockReset().mockResolvedValue(worked);
+  readGroupsToAddTo
+    .mockReset()
+    .mockResolvedValue({ kind: "loaded", data: [tuesdayHoops, sundayTennis] });
   vi.mocked(toast.add).mockReset();
 });
 
@@ -673,6 +683,135 @@ describe("UpdateGameForm's choices of who can see the game", () => {
     choose("Only the people in this game");
     const localStart = await changeStartTime();
     rerender(form({ canSetVisibility: false }));
+
+    expect(await savedInput()).toEqual({ id: "1", localStart });
+  });
+});
+
+describe("UpdateGameForm's group", () => {
+  const group = () => screen.queryByRole("combobox", { name: "Group" });
+  const takeOut = () => screen.queryByRole("switch", { name: "Take out of the group" });
+  const audience = () => screen.queryByRole("radiogroup", { name: "Who can see this" });
+  const ofGroup = {
+    canChangeGroup: true,
+    home: belongsToGroup,
+    currentVisibility: GameVisibility.PRIVATE,
+  };
+
+  it.each([
+    ["a game of no group", belongsToNothing],
+    ["a group's game", belongsToGroup],
+    ["a league's game", belongsToSeason],
+  ])("is not offered for %s to somebody who may not change it, and no groups are read", (_what, home) => {
+    renderForm({ home });
+
+    expect(group()).toBeNull();
+    expect(takeOut()).toBeNull();
+    expect(readGroupsToAddTo).not.toHaveBeenCalled();
+  });
+
+  it("is not there for somebody without a group to add a game to", async () => {
+    readGroupsToAddTo.mockResolvedValue({ kind: "loaded", data: [] });
+    renderForm({ canChangeGroup: true });
+
+    await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
+    expect(screen.queryByText("Group")).toBeNull();
+  });
+
+  it("can be read again when it could not be read, and what was entered stays", async () => {
+    readGroupsToAddTo.mockResolvedValueOnce({ kind: "failed" });
+    renderForm({ canChangeGroup: true });
+    choose("Anyone with the link");
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+
+    await waitFor(() => expect(group()).toHaveTextContent("None"));
+    expect(screen.getByRole("radio", { name: "Anyone with the link" })).toBeChecked();
+  });
+
+  it.each([
+    [GameVisibility.PUBLIC, "Everyone", undefined],
+    [GameVisibility.PROTECTED, "Only Tuesday Hoops", "PRIVATE"],
+    [GameVisibility.LINK, "Anyone with the link", undefined],
+    [GameVisibility.PRIVATE, "Only Tuesday Hoops", undefined],
+  ])("takes a %s game in, and says before saving who will see it", async (before, after, sent) => {
+    renderForm({ canChangeGroup: true, currentVisibility: before });
+    await screen.findByRole("combobox", { name: "Group" });
+    await pickOption("Group", "Tuesday Hoops");
+
+    expect(screen.getByText("Everyone in Tuesday Hoops will see this game.")).toBeInTheDocument();
+    expect(audience()).toBeNull();
+    expect(screen.getByText(`Who can see this: ${after}`)).toBeInTheDocument();
+    expect(await savedInput()).toEqual({ id: "1", groupId: "group-1", visibility: sent });
+  });
+
+  it("leaves its admin the choices of a group's game", async () => {
+    renderForm({ canChangeGroup: true, currentVisibility: GameVisibility.PRIVATE });
+    await screen.findByRole("combobox", { name: "Group" });
+    await pickOption("Group", "Sunday Tennis");
+    expect(within(audience()!).getAllByRole("radio")).toHaveLength(3);
+    expect(screen.getByRole("radio", { name: "Only Sunday Tennis" })).toBeChecked();
+    choose("Anyone with the link");
+
+    expect(await savedInput()).toEqual({ id: "1", groupId: "group-2", visibility: "LINK" });
+  });
+
+  it("taken back changes nothing", async () => {
+    const onSuccess = vi.fn();
+    renderForm({ canChangeGroup: true, currentVisibility: GameVisibility.PROTECTED, onSuccess });
+    await screen.findByRole("combobox", { name: "Group" });
+    await pickOption("Group", "Tuesday Hoops");
+    await pickOption("Group", "None");
+    expect(screen.getByRole("radio", { name: "Everyone, joining by invitation" })).toBeChecked();
+    press("Save");
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
+    expect(mockUpdateGame).not.toHaveBeenCalled();
+  });
+
+  it("reads the groups again after a refusal, and keeps the chosen one", async () => {
+    mockUpdateGame.mockResolvedValueOnce({
+      kind: "refused",
+      error: { __typename: "RefusedError", reference: "reference-1" },
+    });
+    renderForm({ canChangeGroup: true });
+    await screen.findByRole("combobox", { name: "Group" });
+    await pickOption("Group", "Tuesday Hoops");
+    readGroupsToAddTo.mockResolvedValue({ kind: "loaded", data: [sundayTennis] });
+    const first = await savedInput();
+
+    await waitFor(() => expect(readGroupsToAddTo).toHaveBeenCalledTimes(2));
+    expect(group()).toHaveTextContent("Tuesday Hoops");
+    expect(await savedInput(2)).toEqual(first);
+  });
+
+  it("is left with one switch that says who can see the game then, and sends null", async () => {
+    renderForm(ofGroup);
+    expect(group()).toBeNull();
+    fireEvent.click(takeOut()!);
+
+    expect(audience()).toBeNull();
+    expect(
+      screen.getByText("Who can see this: Only the people in this game"),
+    ).toBeInTheDocument();
+    expect(await savedInput()).toEqual({ id: "1", groupId: null });
+    expect(readGroupsToAddTo).not.toHaveBeenCalled();
+  });
+
+  it("is not left when the switch was turned back", async () => {
+    renderForm(ofGroup);
+    fireEvent.click(takeOut()!);
+    fireEvent.click(takeOut()!);
+    choose("Anyone with the link");
+
+    expect(await savedInput()).toEqual({ id: "1", visibility: "LINK" });
+  });
+
+  it("is not changed once somebody else has changed it", async () => {
+    const { rerender } = renderForm({ canChangeGroup: true });
+    await screen.findByRole("combobox", { name: "Group" });
+    await pickOption("Group", "Tuesday Hoops");
+    const localStart = await changeStartTime();
+    rerender(form({ canSetVisibility: false, home: belongsToGroup }));
 
     expect(await savedInput()).toEqual({ id: "1", localStart });
   });

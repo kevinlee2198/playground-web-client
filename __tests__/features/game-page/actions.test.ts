@@ -141,6 +141,7 @@ describe("updateGame's input", () => {
       description: null,
       place: null,
       court: null,
+      groupId: null,
     };
 
     expect(await sentInput(cleared)).toStrictEqual(cleared);
