@@ -316,4 +316,5 @@ test("somebody answers on a card without leaving the list, and the card still op
 
   await main.locator('a[href="/en/game/game-1"]').click();
   await expect(page).toHaveURL(/\/en\/game\/game-1$/);
+  await expect(panel(page)).toBeVisible();
 });
