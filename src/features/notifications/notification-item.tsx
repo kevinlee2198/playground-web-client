@@ -137,6 +137,14 @@ function getNotificationContent(
         }),
         href: `/user/${notification.approver.username}`,
       };
+    case "ReportDecidedNotification":
+      return {
+        title: null,
+        body: tNotif("body.ReportDecidedNotification", {
+          actionTaken: notification.actionTaken ? "yes" : "no",
+        }),
+        href: null,
+      };
     default:
       return { title: null, body: tNotif("unknown"), href: null };
   }

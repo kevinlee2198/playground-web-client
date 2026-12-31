@@ -1215,7 +1215,8 @@
         "AddedToGameNotification": "{hasAddedBy, select, yes {<link>{displayName}</link>} other {Someone}} added you to {hasGame, select, yes {a {sportType} game on {date}} other {a game}}",
         "GameInvitationReceivedNotification": "<link>{inviterName}</link> invited you to {hasGame, select, yes {a {sportType} game} other {a game that's no longer available}}",
         "FollowRequestReceivedNotification": "<link>{displayName}</link> requested to follow you",
-        "FollowRequestApprovedNotification": "<link>{displayName}</link> approved your follow request"
+        "FollowRequestApprovedNotification": "<link>{displayName}</link> approved your follow request",
+        "ReportDecidedNotification": "{actionTaken, select, yes {We looked at your report and took action.} other {We looked at your report and took no action.}}"
       },
       "unknown": "You have a new notification"
     }

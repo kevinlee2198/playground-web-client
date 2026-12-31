@@ -64,4 +64,7 @@ fragment NotificationEntry on Notification {
       displayName
     }
   }
+  ... on ReportDecidedNotification {
+    actionTaken
+  }
 }
