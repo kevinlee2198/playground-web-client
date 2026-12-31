@@ -13,10 +13,7 @@ import { emptyConnection } from "./connection";
 
 export type MockGame = Omit<NonNullable<GamePageQuery["game"]>, "stats">;
 
-type MockAnswers = Pick<
-  MockGame,
-  Exclude<Extract<keyof MockGame, `can${string}`>, "cancelNote">
->;
+type MockAnswers = Pick<MockGame, Extract<keyof MockGame, `can${Capitalize<string>}`>>;
 
 export type MockSide = MockGame["sides"][number];
 

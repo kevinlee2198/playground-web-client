@@ -42,6 +42,15 @@ import type {
 
 type PlannedGame = NonNullable<GameResumedNotification["game"]>;
 
+const sunday: PlannedGame = {
+  id: "42",
+  sportType: SportType.SOCCER,
+  startDate: "2026-11-23T03:00:00Z",
+  localStart: "2026-11-22T22:00",
+  startDay: null,
+  timeZone: "America/New_York",
+};
+
 function renderItem(notification: NotificationEntryFragment) {
   return renderWithMessages(<NotificationItem notification={notification} isNew readAgain={vi.fn()} />);
 }
@@ -83,27 +92,13 @@ function gameRescheduled(
     createdDate: new Date().toISOString(),
     previousStartDate: "2026-11-20T18:00:00Z",
     game: {
-      id: "42",
-      sportType: SportType.SOCCER,
-      startDate: "2026-11-23T03:00:00Z",
-      localStart: "2026-11-22T22:00",
-      startDay: null,
-      timeZone: "America/New_York",
+      ...sunday,
       gameStatus: GameStatus.SCHEDULED,
       viewerAthlete: { answer: GameAnswer.IN },
     },
     ...overrides,
   };
 }
-
-const sunday: PlannedGame = {
-  id: "42",
-  sportType: SportType.SOCCER,
-  startDate: "2026-11-23T03:00:00Z",
-  localStart: "2026-11-22T22:00",
-  startDay: null,
-  timeZone: "America/New_York",
-};
 
 function gameResumed(game: PlannedGame | null): GameResumedNotification {
   return {
@@ -146,14 +141,7 @@ function gameCancelled(
     id: "notif-5",
     isRead: false,
     createdDate: new Date().toISOString(),
-    game: {
-      id: "42",
-      sportType: SportType.VOLLEYBALL,
-      startDate: "2026-11-23T03:00:00Z",
-      localStart: "2026-11-22T22:00",
-      startDay: null,
-      timeZone: "America/New_York",
-    },
+    game: { ...sunday, sportType: SportType.VOLLEYBALL },
     ...overrides,
   };
 }
