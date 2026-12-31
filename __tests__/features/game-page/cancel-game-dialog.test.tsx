@@ -58,6 +58,8 @@ describe("CancelGameDialog", () => {
 
   it("asks for a shorter note, and sends nothing", async () => {
     openWith("a".repeat(1001));
+    await waitFor(() => expect(note()).toHaveFocus());
+    screen.getByRole("button", { name: "Cancel the game" }).focus();
 
     press("Cancel the game");
 

@@ -66,14 +66,15 @@ vi.mock("@/features/game-page/form/update-game-form", () => ({
     isStartFixed,
     canSetVisibility,
     currentLocalStart,
+    inCount,
     change: [, send],
   }: Pick<
     Parameters<typeof UpdateGameForm>[0],
-    "isStartFixed" | "canSetVisibility" | "currentLocalStart" | "change"
+    "isStartFixed" | "canSetVisibility" | "currentLocalStart" | "inCount" | "change"
   >) => (
     <div data-testid="update-form">
       {isStartFixed ? "Start fixed" : "Start editable"} {currentLocalStart}{" "}
-      {canSetVisibility ? "Audience chosen here" : "Audience fixed"}
+      {canSetVisibility ? "Audience chosen here" : "Audience fixed"} {inCount} in
       <button
         type="button"
         onClick={() => send((owner) => updateGame(owner, { id: "1" }), { input: vi.fn() })}
@@ -379,6 +380,15 @@ describe("GameDetailActions", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
 
     expect(screen.getByTestId("update-form")).toHaveTextContent("2026-07-04T19:00");
+  });
+
+  it("tells the form how many are in", () => {
+    const answers = { ...makeGame().answers, count: { in: 8, notAnswered: null, cannot: null } };
+    render(<GameDetailActions isSignedIn game={makeGame({ answers, canUpdate: true })} />);
+    openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+
+    expect(screen.getByTestId("update-form")).toHaveTextContent("8 in");
   });
 
   it("offers to cancel the game only when canCancel, and closes the question when it is no longer so", () => {
