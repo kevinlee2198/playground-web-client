@@ -4,6 +4,7 @@ import {
   sendGameInvitations,
   withdrawGameInvitations,
 } from "@/features/game-page/invitation-actions";
+import { useCurrentUser } from "@/components/auth/current-user";
 import { personName } from "@/components/playground/person";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { ChosenPeople } from "@/features/search/chosen-people";
@@ -28,7 +29,7 @@ import { focusHeading } from "@/lib/focus-heading";
 import { getFullName } from "@/lib/utils";
 import { UserPlus } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { useId, useRef, useState } from "react";
+import { Fragment, useId, useRef, useState } from "react";
 
 interface InviteUsersDialogProps {
   game: GameDetailFragment;
@@ -80,7 +81,7 @@ export function InviteUsersDialog({
 
 function InviteUsersPanel({
   open,
-  game: { id: gameId, sides, answers },
+  game: { id: gameId, group, sides, answers },
   titleId,
   sendChange: [isSending, send],
   takeBackChange: [isTakingBack, sendTakeBack],
@@ -101,7 +102,20 @@ function InviteUsersPanel({
   const search = useSearchResults(open ? searchQuery : "", 10);
   const searchBoxRef = useRef<HTMLInputElement>(null);
 
+  const ownUsername = useCurrentUser()?.user?.username;
   const asked = answers.asked ?? [];
+  const cannot = answers.cannot ?? [];
+  const listsToTakeBackFrom = [
+    { title: t("game.answers.lists.notAnswered"), athletes: asked },
+    { title: t("game.answers.cannot"), athletes: group === null ? cannot : [] },
+  ]
+    .map(({ title, athletes }) => ({
+      title,
+      athletes: athletes.filter(
+        ({ person }) => !person.user || person.user.username !== ownUsername,
+      ),
+    }))
+    .filter(({ athletes }) => athletes.length > 0);
   const answerLabels = new Map(
     [
       {
@@ -109,7 +123,7 @@ function InviteUsersPanel({
         athletes: [...sides.flatMap(({ athletes }) => athletes), ...answers.withoutSide],
       },
       { label: t("game.answers.lists.waiting"), athletes: answers.waiting ?? [] },
-      { label: t("game.answers.cannot"), athletes: answers.cannot ?? [] },
+      { label: t("game.answers.cannot"), athletes: cannot },
       { label: t("game.answers.lists.notAnswered"), athletes: asked },
     ].flatMap(({ label, athletes }) => athletes.map(({ person }) => [person.user?.id, label])),
   );
@@ -219,15 +233,15 @@ function InviteUsersPanel({
         </div>
       </div>
 
-      {asked.length > 0 ? (
-        <>
+      {listsToTakeBackFrom.map(({ title, athletes }) => (
+        <Fragment key={title}>
           <Separator />
 
           <div className="space-y-2">
-            <TypographySmall as="h3">{t("game.answers.lists.notAnswered")}</TypographySmall>
+            <TypographySmall as="h3">{title}</TypographySmall>
             <ScrollArea className="max-h-[200px]">
               <ul className="space-y-2">
-                {asked.map(({ id, person }) => {
+                {athletes.map(({ id, person }) => {
                   const name = personName(person, t);
                   return (
                     <li
@@ -260,8 +274,8 @@ function InviteUsersPanel({
               </ul>
             </ScrollArea>
           </div>
-        </>
-      ) : null}
+        </Fragment>
+      ))}
     </div>
   );
 }

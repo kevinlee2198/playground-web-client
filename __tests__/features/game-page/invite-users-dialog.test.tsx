@@ -6,6 +6,7 @@ import messages from "../../../messages/en.json";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import type { UserSearchResultFragment } from "@/features/search/user-search-result.generated";
 import {
+  belongsToGroup,
   mockAnswers,
   mockAskedAthletes,
   mockAthletes,
@@ -31,6 +32,9 @@ vi.mock("@/features/search/reads/read-search-users", () => ({
   readSearchUsers: mockSearchUsers,
 }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
+vi.mock("@/components/auth/current-user", () => ({
+  useCurrentUser: () => ({ user: { username: "olive" } }),
+}));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 
 import { InviteUsersDialog } from "@/features/game-page/invite-users-dialog";
@@ -52,6 +56,7 @@ function user(id: string, displayName: string): UserSearchResultFragment {
 const alice = user("10", "Alice Smith");
 const bob = user("11", "Bob Jones");
 const carol = user("12", "Carol King");
+const me = user("13", "Olive Park");
 
 const ref = ({ id, displayName }: UserSearchResultFragment) => mockUserRef(id, displayName);
 
@@ -322,6 +327,7 @@ describe("InviteUsersDialog", () => {
 describe("taking an invitation back", () => {
   it("is offered for those who were asked and have not answered, and for nobody else", () => {
     openDialog({
+      ...belongsToGroup,
       sides: [mockTeam({ athletes: mockAthletes(mockUserRef("20", "Ina")) })],
       answers: mockAnswers({
         withoutSide: mockAthletes(mockUserRef("21", "Finn")),
@@ -342,6 +348,34 @@ describe("taking an invitation back", () => {
       "Take back the invitation to Alice Smith",
       "Take back the invitation to Carol King",
     ]);
+  });
+
+  it("is offered for those who can't make it when the game is in no group", async () => {
+    mockTakeBack.mockResolvedValue({ kind: "worked", data: {} });
+    openDialog({ answers: mockAnswers({ cannot: mockAthletes(ref(bob)), asked: [] }) });
+
+    expect(screen.getByRole("heading", { name: "Can't make it" })).toBeInTheDocument();
+    pressButton("Take back the invitation to Bob Jones");
+    await waitFor(() =>
+      expect(mockTakeBack).toHaveBeenCalledExactlyOnceWith("alice", {
+        gameId: "7",
+        athleteIds: ["athlete-11"],
+      }),
+    );
+  });
+
+  it("is not offered for oneself", () => {
+    openDialog({
+      answers: mockAnswers({
+        cannot: mockAthletes(ref(me)),
+        asked: mockAskedAthletes(ref(me), ref(carol)),
+      }),
+    });
+
+    expect(
+      screen.getAllByRole("button", { name: /^Take back/ }).map(({ ariaLabel }) => ariaLabel),
+    ).toEqual(["Take back the invitation to Carol King"]);
+    expect(screen.queryByRole("heading", { name: "Can't make it" })).not.toBeInTheDocument();
   });
 
   it.each([
