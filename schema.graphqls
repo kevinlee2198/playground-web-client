@@ -1,4 +1,4 @@
-# From the backend at b5acce70c1b1dc7c8025a5031376b417db2b87b8
+# From the backend at 2b493f6c1325a48329e79075198e682ae203685d
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -671,7 +671,10 @@ enum MemberRole {
   Organization may do the same in each of its Leagues, whatever their role there is.
   """
   ADMIN
-  """In a League only. May do what a MEMBER may."""
+  """
+  In a League only. May do what a MEMBER may, and in every game of the League start and end it, enter anyone's statistics
+  and report its result; also confirm one, playing for neither team.
+  """
   SCOREKEEPER
   MEMBER
 }
@@ -1140,19 +1143,19 @@ enum GameVisibility {
   """
   LINK
   """
-  Only the people of the game can view it: who runs it, who has a place in it or an invitation to it, and the members of
-  its League or Group. It is not in a list of games for everybody.
+  Only the people of the game can view it: who runs it, who has a place in it, whatever they answered, and the members
+  of its League or Group. It is not in a list of games for everybody.
   """
   PRIVATE
 }
 
 """
-Which participants can enter a Game's statistics, next to the people who run it (see GameAction), who can enter anyone's
-in every mode.
+Which participants can enter a Game's statistics, next to the people who run it (see GameAction) and its League's
+scorekeepers, who can enter anyone's in every mode.
 
 Entry is open while the Game is IN_PROGRESS or COMPLETE, and while it is SCHEDULED once a result was reported, confirmed
-or not. While it is FINALIZED, only the people who run it can enter statistics. Nobody can while it is SCHEDULED without
-a result, CANCELLED or FORFEITED.
+or not. While it is FINALIZED, only the people who run it and the scorekeepers can enter statistics. Nobody can while it
+is SCHEDULED without a result, CANCELLED or FORFEITED.
 
 A save is checked in this order. It is refused at the first check that fails, with the same answer for each of them:
 1. The rules on the input alone.
@@ -1165,14 +1168,20 @@ A save is checked in this order. It is refused at the first check that fails, wi
    nobody who waits, can't come or is on no side yet.
 A refused save leaves every value as it was.
 
-Game.can says beforehand whether the viewer may save: ENTER_STATS for anyone in the Game, ENTER_OWN_STATS for themself.
+A save of several athletes needs the right for each of them.
+
+GameAthlete.can says beforehand whether the viewer may save for that person, and Game.can whether they may save for
+everybody in the Game (ENTER_STATS) and for themself (ENTER_OWN_STATS).
 """
 enum StatEntryMode {
   """A participant can enter the statistics of anyone in the Game."""
   OPEN
-  """A participant can enter only their own statistics."""
+  """
+  A participant can enter only their own statistics; the captain of a League team also those of its players who have no
+  account.
+  """
   SELF_REPORT
-  """No participant can enter statistics, unless they are one of the people who run the Game."""
+  """No participant can enter statistics, unless they run the Game or are a scorekeeper of its League."""
   MANAGER_ONLY
 }
 
@@ -1430,8 +1439,9 @@ type AnswerCount {
   """Said they come, guests included."""
   in: Int!
   """
-  Have not answered: who was put on a team by a League and, for a whole game, every member of its Group with an account
-  who has no place in the game. Null when it is not for the viewer, and when the game is no longer ahead.
+  Have not answered: who was put on a team by a League and, for a whole game, GameAnswers.asked and every member of its
+  Group with an account who has no place in the game. Null when it is not for the viewer, and when the game is no longer
+  ahead.
   """
   notAnswered: Int
   """Said they can't come. Null when it is not for the viewer."""
@@ -1453,6 +1463,11 @@ type GameAnswers {
   waiting: [GameAthlete!]
   """Null when it is not for the viewer."""
   cannot: [GameAthlete!]
+  """
+  Asked in person and has not answered: invited, or asked again after the game moved to another day. Members of its Group
+  who have no place in the game are in notAnswered. Null when it is not for the viewer.
+  """
+  asked: [GameAthlete!]
 }
 
 """What a person may do about a GameSide."""
@@ -1484,6 +1499,12 @@ type GameAthlete {
   """Without a name for a visitor to a planned game with the visibility LINK."""
   person: Person!
   """
+  The number on their shirt: the one they have on the League's team this side was made from, as it is now, or had when
+  they were on it last. Null when they have none or never were on that team. Beside a person without a name only members
+  of the League get it.
+  """
+  number: String
+  """
   Null when they have not answered, and when it is not for the viewer (see GameAnswers). The viewer always gets their own,
   and everybody gets IN outside a League's game.
   """
@@ -1495,6 +1516,23 @@ type GameAthlete {
   was brought by nobody.
   """
   broughtByViewer: Boolean!
+  """
+  Who invited the viewer. In a block, name and user are null. Null for a place that is not the viewer's, and when nobody
+  invited them.
+  """
+  invitedBy: Person
+  """Whether the viewer may do this for this person right now. False for a visitor."""
+  can(action: GameAthleteAction!): Boolean!
+}
+
+"""What a person may do about a GameAthlete."""
+enum GameAthleteAction {
+  """
+  Save this person's statistics. True for whoever may ENTER_STATS for the whole game; for the person themselves where
+  StatEntryMode is SELF_REPORT; and, in a League's game whose StatEntryMode is not MANAGER_ONLY, for the captain of the
+  team this side was made from while the person has no account. False for somebody who does not play, or is on no side.
+  """
+  ENTER_STATS
 }
 
 """
@@ -1634,23 +1672,6 @@ type Game implements Node {
     last: Int
     before: String
   ): GameMemberConnection!
-  """
-  Invitations to this game, for the people who run it (see GameAction), also when INVITE is false because the game is
-  over. An empty connection for everybody else.
-  """
-  invitations(
-    status: GameInvitationStatus
-    first: Int
-    after: String
-    last: Int
-    before: String
-  ): GameInvitationConnection!
-  """
-  The current viewer's invitation to this game, if any.
-  Null if the viewer has no invitation (or is unauthenticated).
-  Only returns PENDING or ACCEPTED invitations.
-  """
-  viewerInvitation: GameInvitation
 }
 
 type ViewerFollowingUsers {
@@ -1683,7 +1704,9 @@ enum GameAction {
   the result is final or the game was forfeited.
   """
   DELETE
+  """Before it began, with startGame. In a League also for its scorekeepers."""
   START
+  """While it is played, with endGame. For whoever may START it."""
   END
   """Call off a game that is planned, with cancelGame. For whoever may move it."""
   CANCEL
@@ -1692,10 +1715,30 @@ enum GameAction {
   FINALIZE_RESULTS
   UNFINALIZE_RESULTS
   """
+  Report the result of a league game that has none confirmed, with reportGameResult: again too, while one waits. For
+  whoever is on the roster of one of its teams, and for the League's admins and scorekeepers. The five actions on a result
+  are always false in a game of no League.
+  """
+  REPORT_RESULT
+  """
+  Confirm the result that waits, with confirmGameResult. For the captain of the team that did not report it, and for the
+  League's admins and scorekeepers who play for neither team.
+  """
+  CONFIRM_RESULT
+  """Take the waiting result away, with disputeGameResult. For both captains, and for the League's admins."""
+  DISPUTE_RESULT
+  """Take a confirmed result away, with voidGameResult. For the League's admins. False after a forfeit."""
+  REOPEN_RESULT
+  """End a league game without a result by naming the winner, with forfeitGame. For the League's admins."""
+  FORFEIT
+  """
   Name editors and pass the ownership on. For the owner, and for a Group's admins while the game has no owner. For nobody
   in a League's game.
   """
   MANAGE_EDITORS
+  """
+  Invite people and take invitations back. For who runs the game and for a Group's admins. For nobody in a League's game.
+  """
   INVITE
   """Add, move and remove other people, and remove teams. Stays true when the game is full."""
   ADD_PARTICIPANTS
@@ -1763,7 +1806,7 @@ input NearLocationInput {
 """
 Fields to filter games by.
 At least one filter must be provided — querying all games without any filter is not allowed.
-Games created with logGame are returned only to a signed-in viewer, and only when userId, myGames, organizedByMe or invitedToMe is applied.
+Games created with logGame are returned only to a signed-in viewer, and only when userId, myGames or organizedByMe is applied.
 """
 input GameFilterInput {
   """
@@ -1800,13 +1843,13 @@ input GameFilterInput {
   """
   organizedByMe: Boolean
   """
-  When true, only returns games where the current viewer has a PENDING invitation (i.e., "needs response" filter).
-  Does NOT include ACCEPTED invitations -- use myGames for the broader view.
+  When true, only games that are still ahead and wait for the current viewer's answer: they were invited or asked again
+  and have not answered, or they are a member of the game's Group and have said nothing yet.
   """
-  invitedToMe: Boolean
+  notAnsweredByMe: Boolean
   """
-  When true, returns games where the current viewer is a participant, organizer, or has a PENDING/ACCEPTED invitation.
-  Combines the effects of organizedByMe, userId (for own participation), and invitedToMe into a single unified filter.
+  When true, returns games the current viewer runs or has a place in: who plays, waits or was invited. Not a game they
+  said they can't come to.
   """
   myGames: Boolean
   """
@@ -1874,8 +1917,7 @@ input AddAthleteInput {
   athlete: NewAthleteInput!
   """
   Game.shareToken, for who adds themselves to a game with the visibility LINK, also when they can view it without its
-  link: as a member of its Group, or with an invitation they have not accepted yet. Not needed with an accepted
-  invitation, nor by the people who run the game.
+  link, as a member of its Group. Not needed by who has a place in the game, nor by the people who run it.
   """
   token: String
 }
@@ -1919,8 +1961,8 @@ input MoveAthleteInput {
   """The team they move to."""
   sideId: ID!
   """
-  Game.shareToken, for who changes teams themselves in a game with the visibility LINK. Not needed with an accepted
-  invitation, nor by the people who run the game.
+  Game.shareToken, for who changes teams themselves in a game with the visibility LINK. Not needed by who has a place in
+  the game, nor by the people who run it.
   """
   token: String
 }
@@ -2378,78 +2420,32 @@ type GameStatsChangedEvent {
   stats: GameStats!
 }
 
-enum GameInvitationStatus {
-  PENDING
-  ACCEPTED
-  CANCELLED
-}
-
-type GameInvitation implements Node {
-  id: ID!
-  """The game the invitation is for. Null if you can no longer view it, for example a private game whose invitation to you was cancelled."""
-  game: Game
-  """The user who sent the invitation."""
-  inviter: User!
-  """The user being invited."""
-  invitee: User!
-  status: GameInvitationStatus!
-  """When the invitation was accepted. Null if not yet accepted."""
-  acceptedDate: DateTime
-  createdDate: DateTime!
-}
-
-type GameInvitationEdge implements Edge {
-  cursor: String!
-  node: GameInvitation!
-}
-
-type GameInvitationConnection implements Connection {
-  edges: [GameInvitationEdge!]!
-  pageInfo: PageInfo!
-}
-
 input SendGameInvitationsInput {
   gameId: ID!
   """The people to invite, 1 to 100; any other number is rejected with a BAD_REQUEST error."""
   userIds: [ID!]!
 }
 
-input AcceptGameInvitationInput {
-  invitationId: ID!
-}
-
-input DeclineGameInvitationInput {
-  invitationId: ID!
-}
-
-input CancelGameInvitationInput {
-  invitationId: ID!
+input WithdrawGameInvitationsInput {
+  gameId: ID!
+  """GameAthlete.id of each, at most 100."""
+  athleteIds: [ID!]!
 }
 
 type SendGameInvitationsResponse {
-  """The open invitation of everyone asked who has one now, whether it was sent now or before."""
-  invitations: [GameInvitation!]!
-  """The people asked who have no open invitation now. Why is never said."""
+  """
+  The people asked who were not invited. Why is never said. Who was invited before and has not answered yet is not among
+  them.
+  """
   notInvited: [ID!]!
 }
 
-type AcceptGameInvitationResponse {
-  invitation: GameInvitation!
-}
-
-type DeclineGameInvitationResponse {
-  """The ID of the deleted invitation."""
-  id: ID!
-}
-
-type CancelGameInvitationResponse {
-  invitation: GameInvitation!
+type WithdrawGameInvitationsResponse {
+  gameId: ID!
 }
 
 union SendGameInvitationsResult = SendGameInvitationsResponse | RefusedError
-union AcceptGameInvitationResult = AcceptGameInvitationResponse | RefusedError
-union DeclineGameInvitationResult = DeclineGameInvitationResponse | RefusedError
-union CancelGameInvitationResult = CancelGameInvitationResponse | RefusedError
+union WithdrawGameInvitationsResult = WithdrawGameInvitationsResponse | RefusedError
 
 extend type Game {
   """The casual Group this Game belongs to. Null for non-group Games and for non-members."""
@@ -2975,8 +2971,9 @@ type InvitationConnection implements Connection {
 }
 
 """
-The one good link of a League or a Group. Everybody who opens it can join as a MEMBER, any number of people, until it
-expires or is revoked. What goes into the address is in ShareInviteLinkResponse only.
+The one good link of a League, a Group or a LeagueTeam. Everybody who opens it can join as a MEMBER, any number of
+people, until it expires or is revoked. A team's link puts them on the team too, and ends when its captain is captain no
+longer, or when the team or its Season ends. What goes into the address is in ShareInviteLinkResponse only.
 """
 type InviteLink {
   id: ID!
@@ -2990,6 +2987,28 @@ type InviteLinkPage {
   sport: SportType
   """Whether everybody can see who is in it, as in a PUBLIC League. Otherwise only those who are in it can."""
   namesArePublic: Boolean!
+  """The team that whoever joins is put on. Null for the link of a League or a Group."""
+  team: InviteLinkTeam
+  """
+  Another team of the same Season that the viewer is on. `joinByLink` is then refused: only the League's admins put
+  somebody on a second team.
+  """
+  viewerTeam: InviteLinkTeam
+  """Whether the team has no captain yet, so that who joins can be it. False for the link of a League or a Group."""
+  canBeCaptain: Boolean!
+}
+
+"""A LeagueTeam as somebody sees it who may not be in its League."""
+type InviteLinkTeam {
+  name: String!
+}
+
+"""Whose link is meant. An Organization has none."""
+input InviteLinkPlaceInput @oneOf {
+  leagueId: ID
+  groupId: ID
+  organizationId: ID
+  teamId: ID
 }
 
 type InviteMembersResponse {
@@ -3027,6 +3046,8 @@ type RevokeInviteLinkResponse {
 type JoinByLinkResponse {
   """What the viewer is in now."""
   community: Community!
+  """The team the viewer is on now. Null for the link of a League or a Group."""
+  team: LeagueTeam
 }
 
 union InviteMembersResult = InviteMembersResponse | InputError | RefusedError | RateLimitedError
@@ -3049,7 +3070,8 @@ extend type Query {
   """
   The page of an invite link, also for somebody who is not signed in. Null for every link that does not work for the
   viewer: a wrong one, one that expired or was revoked, one of an archived League or Group, and any link of one that
-  the viewer was removed from.
+  the viewer was removed from. So is a team's link once the team is archived or its Season is over, and for whoever
+  somebody else took off the team.
   """
   inviteLink(token: String!): InviteLinkPage
 }
@@ -3077,24 +3099,41 @@ extend type Mutation {
   """Take an open invitation back. Administrators only. Nobody is told. Revoking it again changes nothing."""
   revokeInvitation(invitationId: ID!): RevokeInvitationResult!
   """
-  Give the link of a League or a Group and make it good for 30 days from now. Administrators only. There is one link:
-  sharing again gives the same one, until it is revoked. Refused for an Organization, which people join by invitation
-  only, and once it is archived.
+  Give the link of a League, a Group or a LeagueTeam and make it good for 30 days from now. Administrators only, and for
+  a team its captain too. There is one link for each: sharing again gives the same one, until it is revoked. Refused for
+  an Organization, which people join by invitation only, once it is archived, and for a team once its Season is over.
   """
-  shareInviteLink(in: CommunityRefInput!): ShareInviteLinkResult!
+  shareInviteLink(in: InviteLinkPlaceInput!): ShareInviteLinkResult!
   """
-  End a link for good. Administrators only. The next one that is shared is another. Revoking it again changes nothing.
+  End a link for good, for whoever may share it. The next one that is shared is another. Revoking it again changes
+  nothing.
   """
   revokeInviteLink(linkId: ID!): RevokeInviteLinkResult!
   """
-  Join by a link, as a MEMBER. Joining where the viewer is already in changes nothing. Refused for every link that
-  `inviteLink` answers with null, without saying why.
+  Join by a link, as a MEMBER, and by a team's link also as a player of the team. Joining where the viewer is already in
+  changes nothing. Refused for every link that `inviteLink` answers with null, without saying why, and for a team's link
+  as a whole while the viewer is on another team of the Season.
   """
-  joinByLink(token: String!): JoinByLinkResult!
+  joinByLink(
+    token: String!
+    """
+    Be the captain of the team, if it has none at that moment; otherwise a player like any other. Means nothing for the
+    link of a League or a Group.
+    """
+    asCaptain: Boolean! = false
+  ): JoinByLinkResult!
 }
 
 extend type League {
   """The link that is good now. Administrators only; null for everyone else and when there is none."""
+  inviteLink: InviteLink
+}
+
+extend type LeagueTeam {
+  """
+  The link that is good now, which also puts people on the team. For whoever `can(action: INVITE)`; null for everyone
+  else and when there is none.
+  """
   inviteLink: InviteLink
 }
 
@@ -3426,7 +3465,7 @@ extend type Mutation {
   """
   Reports the result of a league game, a win or a tie, read from its score.
   With `totals` the score is saved first: sets already entered stay when the totals are the same, and are removed otherwise.
-  Any member of its League may report. Reporting again replaces a result that is not confirmed yet.
+  For whoever is on the roster of one of its two teams, and for the League's admins and scorekeepers. Reporting again replaces a result that is not confirmed yet.
   Refused when the game is gone, cancelled, forfeited or finalized, its result is confirmed, the caller may not report it,
   the totals are not of its two teams, no totals are given and a score is missing, or its League is archived.
   Not accepted when a total cannot be used.
@@ -3434,9 +3473,11 @@ extend type Mutation {
   reportGameResult(input: ReportGameResultInput!): ReportGameResultResult!
 
   """
-  Confirms a previously reported result, a win or a tie. Only the captain of the team that did not report it, or a league admin, may.
-  The reporter gets `SelfConfirmBlockedError`; anyone else who may not, the captain of the team that reported included,
-  gets `InsufficientLeagueRoleError`.
+  Confirms a previously reported result, a win or a tie. Only the captain of the team that did not report it, or a league
+  admin or scorekeeper who plays for neither team, may; such an admin or scorekeeper also confirms their own report,
+  unless they were on one of the teams, or stood in for it, when they sent it.
+  The reporter who may not gets `SelfConfirmBlockedError`; anyone else who may not, the captain of the team that reported
+  included, gets `InsufficientLeagueRoleError`.
   The result is read from the current scores, so a missing score returns `ScoreNotEnteredError`.
   Moves the game to FINALIZED.
   Returns LeagueArchivedError once the League is archived.
@@ -3537,8 +3578,8 @@ type GameResultAlreadyConfirmedError implements Error {
 }
 
 """
-The viewer reported the result and is not a league admin, so they cannot
-confirm it. The captain of the other team, or a league admin, must confirm.
+The viewer reported the result, so they cannot confirm it. The captain of the other team, or a league admin or
+scorekeeper who plays for neither team, must confirm.
 """
 type SelfConfirmBlockedError implements Error {
   message: String!
@@ -3600,6 +3641,11 @@ type LeagueTeamPlayer implements Node {
   member: Member
   """Whether they run the team."""
   captain: Boolean!
+  """
+  The number on their shirt: one to three digits, as they were entered, so "0" and "00" are two numbers. Null when they
+  have none. Two players may have the same. Beside a person without a name only members of the League get it.
+  """
+  number: String
   """Whether the viewer may do this right now. False for all of it once the Season is over."""
   can(action: LeagueTeamPlayerAction!): Boolean!
 }
@@ -3612,6 +3658,13 @@ enum LeagueTeamPlayerAction {
   MOVE
   """Make them captain, for the captain and the League's admins. False for who has no account or is captain already."""
   MAKE_CAPTAIN
+  """
+  End their captaincy without anybody in their place, for the captain themselves and the League's admins. False for who
+  is not captain.
+  """
+  END_CAPTAINCY
+  """Change the number on their shirt, for the captain and the League's admins."""
+  UPDATE
 }
 
 """Whom to put on a team."""
@@ -3640,6 +3693,18 @@ type SetLeagueTeamCaptainResponse {
   team: LeagueTeam!
 }
 
+type EndLeagueTeamCaptaincyResponse {
+  team: LeagueTeam!
+}
+
+union EndLeagueTeamCaptaincyResult = EndLeagueTeamCaptaincyResponse | RefusedError
+
+type ChangeTeamPlayerNumberResponse {
+  player: LeagueTeamPlayer!
+}
+
+union ChangeTeamPlayerNumberResult = ChangeTeamPlayerNumberResponse | InputError | RefusedError
+
 union AddTeamPlayerResult = AddTeamPlayerResponse | InputError | RefusedError
 
 union RemoveTeamPlayerResult = RemoveTeamPlayerResponse | RefusedError
@@ -3652,10 +3717,16 @@ extend type Mutation {
   """
   Puts somebody on a team. The team's captain and League admins. Who is on the team already stays on it. A captain adds
   nobody who is on another team of the Season; an admin does, and they are then on both.
-  Refused once the team or the League is archived or the Season is over. An empty name must be fixed.
+  Refused once the team or the League is archived or the Season is over. An empty name must be fixed, and a number that
+  is not one to three digits. Who is on the team already keeps the number they have.
   The requestId is made by the app when the form opens: a name sent again with it is the same person.
   """
-  addTeamPlayer(teamId: ID!, player: TeamPlayerRefInput!, requestId: ID!): AddTeamPlayerResult!
+  addTeamPlayer(teamId: ID!, player: TeamPlayerRefInput!, number: String, requestId: ID!): AddTeamPlayerResult!
+  """
+  Changes the number on a player's shirt. The team's captain and League admins. Null for no number.
+  Refused once the team or the League is archived or the Season is over. Anything but one to three digits must be fixed.
+  """
+  changeTeamPlayerNumber(teamPlayerId: ID!, number: String): ChangeTeamPlayerNumberResult!
   """
   Takes somebody off a team; they stay a Member of the League. The team's captain, League admins, and everybody for
   themselves. The captain's own going leaves the team without one.
@@ -3664,7 +3735,7 @@ extend type Mutation {
   removeTeamPlayer(teamPlayerId: ID!): RemoveTeamPlayerResult!
   """
   Takes somebody off their team and puts them on another of the same Season. League admins only. A captain is not one
-  on the other team.
+  on the other team, and the number on their shirt stays behind.
   Refused once a team or the League is archived or the Season is over.
   """
   moveTeamPlayer(teamPlayerId: ID!, teamId: ID!): MoveTeamPlayerResult!
@@ -3674,6 +3745,12 @@ extend type Mutation {
   Refused once the team or the League is archived or the Season is over.
   """
   setLeagueTeamCaptain(teamPlayerId: ID!): SetLeagueTeamCaptainResult!
+  """
+  Leaves the team without a captain; who was it stays on the team. The captain for themselves, and League admins. For a
+  player who is not captain it changes nothing.
+  Refused once the team or the League is archived or the Season is over.
+  """
+  endLeagueTeamCaptaincy(teamPlayerId: ID!): EndLeagueTeamCaptaincyResult!
 }
 
 """
@@ -3686,8 +3763,8 @@ type LeagueTeam implements Node {
   name: String!
   color: String
   """
-  Who runs the team: one of its players, with an account. Null when it has none. Leaving the team ends it, and coming
-  back does not bring it back.
+  Who runs the team: one of its players, with an account. Null when it has none; the League's admins then run it alone.
+  Leaving the team ends it, and coming back does not bring it back.
   """
   captain: LeagueTeamPlayer
   """Who is on the team now, in the order in which they came."""
@@ -3711,6 +3788,8 @@ enum LeagueTeamAction {
   MOVE
   """Put somebody on it, for the same admins and for its captain."""
   ADD_PLAYER
+  """Share its link and end it, for the same admins and for its captain."""
+  INVITE
 }
 
 type LeagueTeamEdge implements Edge {
@@ -3810,10 +3889,10 @@ extend type Mutation {
   """
   deleteLeagueTeam(teamId: ID!): DeleteLeagueTeamResult!
   """
-  Makes the teams of one Season anew in another Season of the same League, with everybody who is on them now and with
-  their captains. League admins only. A team whose name the other Season has already, in whatever case, is left out, so
-  sending it again makes nothing twice. Who left the League is not copied. Divisions that the other Season does not have
-  by their name are made too, in the same order.
+  Makes the teams of one Season anew in another Season of the same League, with everybody who is on them now, with
+  their captains and the numbers on their shirts. League admins only. A team whose name the other Season has already, in
+  whatever case, is left out, so sending it again makes nothing twice. Who left the League is not copied. Divisions that
+  the other Season does not have by their name are made too, in the same order.
   Refused once the Season to copy to is over or the League is archived, and as a whole when the Season would get more
   than 20 Divisions.
   """
@@ -3865,7 +3944,8 @@ type League implements Community & Node {
   description: String
   visibility: LeagueVisibility!
   """
-  Which players can enter statistics in every game of the League, next to its admins. SELF_REPORT in a new League.
+  Which players can enter statistics in every game of the League, next to its admins and scorekeepers. SELF_REPORT in a new
+  League.
   """
   statEntryMode: StatEntryMode!
   status: LeagueStatus!
@@ -4176,6 +4256,40 @@ type MemberRemovedNotification implements Notification & Node {
   communityName: String!
   """The admin who removed you. Null for a system-driven change."""
   removedBy: User
+}
+
+"""
+Somebody came onto a LeagueTeam. You are the player, and somebody else put you there; or you run the team, as its
+captain or as an admin of the League while it has none. Admins also hear who became its first captain by its link.
+Copying teams into another Season tells each account on them once.
+"""
+type TeamPlayerJoinedNotification implements Notification & Node {
+  id: ID!
+  isRead: Boolean!
+  createdDate: DateTime!
+  """Null if it was deleted or you can no longer read its League."""
+  team: LeagueTeam
+  """Who came, as they are now. Null when the team is."""
+  player: LeagueTeamPlayer
+  """Who put them there; the player themselves when they joined by the team's link. In a block, name and user are null."""
+  by: Person!
+}
+
+"""
+Somebody is off a LeagueTeam. You are the player, and somebody else took you off; or you run the team, as its captain or
+as an admin of the League while it has none. Who was removed from the whole League gets a MemberRemovedNotification
+instead.
+"""
+type TeamPlayerLeftNotification implements Notification & Node {
+  id: ID!
+  isRead: Boolean!
+  createdDate: DateTime!
+  """Null if it was deleted or you can no longer read its League."""
+  team: LeagueTeam
+  """Who went. Null when the team is."""
+  player: LeagueTeamPlayer
+  """Who took them off; the player themselves when they left. In a block, name and user are null."""
+  by: Person!
 }
 
 """A league you are a member of was archived (see archiveLeague for what that changes). cancelledGameCount says how many of its upcoming games the archive cancelled."""
@@ -5655,10 +5769,10 @@ type Query {
   Filters are AND-ed together
   Sort entries are sorted in-order of the list
   Leaves out games whose owner has blocked you or whom you have blocked, except games you play in.
-  Without userId, myGames, organizedByMe, invitedToMe or venueId this is the list for everybody, without a game whose
+  Without userId, myGames, organizedByMe, notAnsweredByMe or venueId this is the list for everybody, without a game whose
   visibility is LINK or PRIVATE, not even one of yours. Every other list has a PLANNED game with the visibility LINK only
   for its own people.
-  Games created with logGame are returned only to a signed-in viewer, and only when userId, myGames, organizedByMe or invitedToMe is applied.
+  Games created with logGame are returned only to a signed-in viewer, and only when userId, myGames or organizedByMe is applied.
   """
   games(
     input: GameFilterInput!
@@ -5892,10 +6006,10 @@ type Mutation {
   is put on the waiting list, which is a success. When a place comes free, the first in line is in, except on the last
   day before the start: then it goes to whoever says IN first. Before the start this is also how to join a team or to
   change it (GameSideAction.ANSWER).
-  An open invitation of yours to the game is answered with it.
+  This is also how to answer an invitation: who was invited has a place in the game.
   With OUT the guests you brought leave the game too.
-  OUT is kept only for who has a place in the game, for a member of its Group and in a League's game. From anybody else
-  it is a success that leaves no place, and gives no right to read the game.
+  OUT is kept only for who has a place in the game, for a member of its Group and in a League's game: they can still open
+  the game and say IN later. From anybody else it is a success that leaves no place, and gives no right to read the game.
   Refused when the Game is gone or has started, the caller may not answer it (GameAction.ANSWER), the team is gone or
   full, or the Game's League or Group is archived.
   The same answer again changes nothing.
@@ -6216,27 +6330,19 @@ type Mutation {
     input: SaveSoccerStatsInput!
   ): SaveSoccerStatsResult!
   """
-  Invite people to a game. The answer says who has an open invitation now and who was not invited. Somebody who has a
-  place in the game, also who waits or said they can't come, is not invited and hears nothing.
-  Refused, and nothing is sent, when the game is over, cancelled or forfeited, the caller does not manage it, or its
-  League or Group is archived.
+  Invite people to a game (GameAction.INVITE). Who is invited has a place in the game without an answer, and answers
+  with answerGame. Somebody who has a place already keeps it as it is and hears nothing.
+  Refused, and nobody is invited, when the caller may not invite, the game is over, cancelled or forfeited, it belongs to
+  a League, or its Group is archived.
   """
   sendGameInvitations(input: SendGameInvitationsInput!): SendGameInvitationsResult!
   """
-  Accept a game invitation. Accepting it again changes nothing.
-  Refused when the invitation is gone or cancelled, or is not the caller's.
+  Take invitations back: these people have no place in the game any more, and nobody is told. Works as well for who said
+  they can't come. An athlete who is no longer in the game counts as done.
+  Refused, and nobody loses their place, when one of them is in or waits, or said they can't come and is a member of the
+  game's Group, or for the reasons sendGameInvitations is refused.
   """
-  acceptGameInvitation(input: AcceptGameInvitationInput!): AcceptGameInvitationResult!
-  """
-  Decline a game invitation. Deletes the invitation.
-  Refused when the invitation is gone or no longer pending, or is not the caller's.
-  """
-  declineGameInvitation(input: DeclineGameInvitationInput!): DeclineGameInvitationResult!
-  """
-  Cancel a pending game invitation.
-  Refused when the invitation is gone or no longer pending, or the caller does not manage the game.
-  """
-  cancelGameInvitation(input: CancelGameInvitationInput!): CancelGameInvitationResult!
+  withdrawGameInvitations(input: WithdrawGameInvitationsInput!): WithdrawGameInvitationsResult!
   """
   Request a presigned upload URL. Phase 1 of the upload flow.
   Refused when the target is gone, archived, read-only or not taking media, or the caller may not upload to it. An empty
@@ -7951,8 +8057,6 @@ type GameInvitationReceivedNotification implements Notification & Node {
     inviter: User!
     """The game the invitation is for. Null if it was deleted or you can no longer view it."""
     game: Game
-    """The invitation itself. Null if it was declined or its game was deleted."""
-    invitation: GameInvitation
 }
 
 type FollowRequestReceivedNotification implements Notification & Node {
