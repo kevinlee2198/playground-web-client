@@ -1,12 +1,13 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { OpenAccountDocument } from "@/components/auth/open-account.generated";
 import { ViewerIdDocument } from "@/components/auth/viewer-id.generated";
 import {
   CreateGameDocument,
   StartGameDocument,
 } from "@/features/game-page/game-lifecycle.generated";
 import { SaveGameScoreDocument } from "@/features/game-page/game-score.generated";
-import { CurrentUserDocument } from "@/components/auth/reads/current-user.generated";
 import { CreateDirectMessageDocument } from "@/features/chat/actions.generated";
+import { AccountState } from "@/graphql/enums.generated";
 import type { CreateGameInput } from "@/graphql/inputs.generated";
 import { GRAPHQL_PATH } from "@/lib/graphql-config";
 import { operationNameOf, type TypedDocument } from "@/lib/graphql/typed-document";
@@ -16,6 +17,7 @@ import { askForToken } from "./token";
 
 const { API_SERVER_URL, KEYCLOAK_REALM } = process.env;
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+const ADULT_BIRTH_DATE = "1990-03-03";
 
 interface Game {
   gameId: string;
@@ -70,7 +72,12 @@ export function as(person: Person) {
 
   return {
     async openAccount() {
-      await send(person, CurrentUserDocument, {});
+      const { account } = await send(person, OpenAccountDocument, {
+        input: { birthDate: ADULT_BIRTH_DATE },
+      });
+      if (account.state !== AccountState.ACTIVE) {
+        throw new Error(`The account of ${person.username} is ${account.state}`);
+      }
     },
 
     async follow(other: Person) {
