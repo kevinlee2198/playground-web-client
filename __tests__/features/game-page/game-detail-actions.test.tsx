@@ -56,16 +56,16 @@ vi.mock("@/features/game-page/manage-editors-dialog", () => ({
 vi.mock("@/features/game-page/form/update-game-form", () => ({
   UpdateGameForm: ({
     isStartFixed,
-    isAudienceFixed,
+    canSetVisibility,
     currentLocalStart,
     change: [, send],
   }: Pick<
     Parameters<typeof UpdateGameForm>[0],
-    "isStartFixed" | "isAudienceFixed" | "currentLocalStart" | "change"
+    "isStartFixed" | "canSetVisibility" | "currentLocalStart" | "change"
   >) => (
     <div data-testid="update-form">
       {isStartFixed ? "Start fixed" : "Start editable"} {currentLocalStart}{" "}
-      {isAudienceFixed ? "Audience fixed" : "Audience chosen here"}
+      {canSetVisibility ? "Audience chosen here" : "Audience fixed"}
       <button
         type="button"
         onClick={() => send((owner) => updateGame(owner, { id: "1" }), { input: vi.fn() })}
@@ -90,19 +90,13 @@ import { toast } from "@/components/ui/toast";
 import {
   GameStatus,
   GameVisibility,
-  LeagueVisibility,
   SportType,
   ParticipationType,
   StatEntryMode,
 } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
-import {
-  belongsToGroup,
-  belongsToNothing,
-  belongsToSeason,
-  nothingAllowed,
-} from "../../../tests/fixtures/mock-data/games";
+import { nothingAllowed } from "../../../tests/fixtures/mock-data/games";
 import { plannedGameFields } from "../../helpers/planned-game-fields";
 
 function makeGame(overrides: Partial<GameDetailFragment> = {}): GameDetailFragment {
@@ -358,21 +352,10 @@ describe("GameDetailActions", () => {
   });
 
   it.each([
-    ["chosen here for a game that belongs to nothing", belongsToNothing, "Audience chosen here"],
-    ["chosen here for a group's game", belongsToGroup, "Audience chosen here"],
-    ["chosen here for a listed league's game", belongsToSeason, "Audience chosen here"],
-    [
-      "fixed for a game of a league that is not listed",
-      { ...belongsToSeason, league: { ...belongsToSeason.league, visibility: LeagueVisibility.UNLISTED } },
-      "Audience fixed",
-    ],
-    [
-      "fixed for a league's game when the editor may not open the league",
-      { ...belongsToSeason, league: null, season: null },
-      "Audience fixed",
-    ],
-  ])("who can see the game is %s", (_what, game, shown) => {
-    render(<GameDetailActions isSignedIn game={makeGame({ ...game, canUpdate: true })} />);
+    ["chosen here", true, "Audience chosen here"],
+    ["fixed", false, "Audience fixed"],
+  ])("who can see the game is %s when canSetVisibility is %s", (_what, canSetVisibility, shown) => {
+    render(<GameDetailActions isSignedIn game={makeGame({ canSetVisibility, canUpdate: true })} />);
     openMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
 

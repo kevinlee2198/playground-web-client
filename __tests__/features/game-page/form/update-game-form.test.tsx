@@ -110,7 +110,7 @@ function form(overrides: Partial<FormProps> = {}) {
       gameId="1"
       isRecorded={false}
       home={belongsToNothing}
-      isAudienceFixed={false}
+      canSetVisibility
       canLimitPlaces
       isStartFixed={false}
       currentLocalStart="2026-07-04T19:00"
@@ -562,15 +562,26 @@ describe("UpdateGameForm's choices of who can see the game", () => {
     expect(shown()).toEqual(offered);
   });
 
-  it("are not there when the league decides, only a line that says who can see the game", () => {
+  it("are not there for somebody who may not set it, only a line that says who can see the game", async () => {
     renderForm({
-      home: belongsToSeason,
-      isAudienceFixed: true,
+      home: belongsToGroup,
+      canSetVisibility: false,
       currentVisibility: GameVisibility.PRIVATE,
     });
 
     expect(screen.queryByRole("radiogroup", { name: "Who can see this" })).toBeNull();
-    expect(screen.getByText("Who can see this: Only City League")).toBeInTheDocument();
+    expect(screen.getByText("Who can see this: Only Tuesday Hoops")).toBeInTheDocument();
+    const localStart = await changeStartTime();
+    expect(await savedInput()).toEqual({ id: "1", localStart });
+  });
+
+  it("send nothing once the person may no longer set it, also after they chose", async () => {
+    const { rerender } = renderForm();
+    choose("Only the people in this game");
+    const localStart = await changeStartTime();
+    rerender(form({ canSetVisibility: false }));
+
+    expect(await savedInput()).toEqual({ id: "1", localStart });
   });
 
   it("keep an invitation-only setting that the game already has, and send nothing about it", async () => {
@@ -579,6 +590,29 @@ describe("UpdateGameForm's choices of who can see the game", () => {
     const localStart = await changeStartTime();
 
     expect(await savedInput()).toEqual({ id: "1", localStart });
+  });
+});
+
+describe("UpdateGameForm's choice of who enters stats", () => {
+  const choice = () => screen.queryByRole("radiogroup", { name: "Who can enter stats?" });
+
+  it.each([
+    ["belongs to nothing", belongsToNothing],
+    ["belongs to a group", belongsToGroup],
+  ])("is there for a game that %s", async (_what, home) => {
+    renderForm({ home });
+    expect(choice()).toBeInTheDocument();
+    choose("Manager only");
+
+    expect(await savedInput()).toEqual({ id: "1", statEntryMode: "MANAGER_ONLY" });
+  });
+
+  it("is not there for a season's game, and nothing is sent about it", async () => {
+    renderForm({ home: belongsToSeason });
+    expect(choice()).toBeNull();
+    choose("Only City League");
+
+    expect(await savedInput()).toEqual({ id: "1", visibility: "PRIVATE" });
   });
 });
 

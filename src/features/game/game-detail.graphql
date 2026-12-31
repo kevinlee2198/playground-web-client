@@ -4,6 +4,7 @@ fragment GameDetail on Game {
   gameStatus
   ...AnswerableGame
   canUpdate: can(action: UPDATE)
+  canSetVisibility: can(action: SET_VISIBILITY)
   canDelete: can(action: DELETE)
   canStart: can(action: START)
   canEnd: can(action: END)
@@ -23,9 +24,6 @@ fragment GameDetail on Game {
   canBringGuest: can(action: BRING_GUEST)
   ...GameBelongsTo
   ...GameAudience
-  league {
-    visibility
-  }
   kind
   group {
     id

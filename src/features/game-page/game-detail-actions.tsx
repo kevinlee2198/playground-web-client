@@ -28,7 +28,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { isLeagueGame } from "@/features/game/answers/answerable-game";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
-import { GameBelongsTo, LeagueVisibility } from "@/graphql/enums.generated";
 import { ReportDialog } from "@/features/report/report-dialog";
 import { useChange } from "@/hooks/use-change";
 import { Flag, Lock, LockOpen, MoreHorizontal, Pencil, Play, Square, Trash2, UserPlus, Users } from "lucide-react";
@@ -62,8 +61,6 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
   const [showReportDialog, setShowReportDialog] = useState(false);
 
   const isStartFixed = game.recording !== null || game.startedAt !== null;
-  const isAudienceFixed =
-    game.belongsTo === GameBelongsTo.SEASON && game.league?.visibility !== LeagueVisibility.PUBLIC;
 
   if (showDeleteDialog && !game.canDelete) setShowDeleteDialog(false);
 
@@ -246,7 +243,7 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
             gameId={game.id}
             isRecorded={game.recording !== null}
             home={game}
-            isAudienceFixed={isAudienceFixed}
+            canSetVisibility={game.canSetVisibility}
             canLimitPlaces={!isLeagueGame(game) && !isStartFixed}
             isStartFixed={isStartFixed}
             currentLocalStart={game.localStart}
