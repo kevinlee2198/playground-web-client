@@ -23,7 +23,7 @@ const NOBODY = { name: null, user: null };
 interface SinglesListProps {
   sides: GameSideFragment[];
   gameId: string;
-  currentUserId: string;
+  currentUserId: string | null;
   isComing: boolean;
   canJoin: boolean;
   canLeave: boolean;
@@ -72,6 +72,7 @@ export function SinglesList({
   }
 
   function handleJoinGame(): void {
+    if (currentUserId === null) return;
     addAthlete({ gameId, athlete: { userId: currentUserId } });
   }
 

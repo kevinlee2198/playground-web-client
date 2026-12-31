@@ -138,9 +138,7 @@ export function GameDetailClient({
       <GameDetailActions game={game} isSignedIn={currentUserId !== null} />
 
       <section className="mt-8">
-        {currentUserId != null && (
-          <GameParticipants game={game} currentUserId={currentUserId} isComing={isComing} />
-        )}
+        <GameParticipants game={game} currentUserId={currentUserId} isComing={isComing} />
       </section>
 
       <section className="mt-8">

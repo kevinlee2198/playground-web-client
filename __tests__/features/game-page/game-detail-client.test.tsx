@@ -63,7 +63,9 @@ vi.mock("@/features/game-page/media/game-media-section", () => ({
 }));
 vi.mock("@/features/game-page/answer-panel", () => ({ AnswerPanel: () => null }));
 vi.mock("@/features/game-page/game-participants", () => ({
-  GameParticipants: () => null,
+  GameParticipants: ({ currentUserId }: { currentUserId: string | null }) => (
+    <p>{`people, read by: ${currentUserId}`}</p>
+  ),
 }));
 vi.mock("@/features/game-page/invitation-action-card", () => ({
   InvitationActionCard: ({
@@ -154,6 +156,11 @@ beforeEach(() => {
 function announcement(container: HTMLElement): string | null {
   return container.querySelector('[aria-live="polite"]')?.textContent ?? null;
 }
+
+it.each([null, "7"])("shows the people in the game to a reader whose id is %s", (currentUserId) => {
+  render(client(singlesGame(alice), {}, currentUserId));
+  expect(screen.getByText(`people, read by: ${currentUserId}`)).toBeInTheDocument();
+});
 
 describe("GameDetailClient live announcements", () => {
   it("announces a removal when a singles side loses its athlete", () => {
