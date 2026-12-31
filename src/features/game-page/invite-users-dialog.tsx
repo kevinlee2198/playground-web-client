@@ -1,12 +1,12 @@
 "use client";
 
 import {
-  cancelGameInvitation,
   sendGameInvitations,
+  withdrawGameInvitations,
 } from "@/features/game-page/invitation-actions";
-import { readGameInvitations } from "@/features/game-page/reads/read-game-invitations";
-import type { GameLink } from "@/features/game/game-link";
-import { LoadError } from "@/components/playground/load-error";
+import { useCurrentUser } from "@/components/auth/current-user";
+import { personName } from "@/components/playground/person";
+import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { ChosenPeople } from "@/features/search/chosen-people";
 import { PeopleSearch } from "@/features/search/people-search";
 import type { UserSearchResultFragment } from "@/features/search/user-search-result.generated";
@@ -20,22 +20,19 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { LoadingStatus } from "@/components/ui/loading-status";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
-import { TypographyMuted } from "@/components/ui/typography";
-import { GameInvitationStatus } from "@/graphql/enums.generated";
+import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import { useChange } from "@/hooks/use-change";
 import { useSearchResults } from "@/features/search/use-search-results";
 import { focusHeading } from "@/lib/focus-heading";
 import { getFullName } from "@/lib/utils";
-import { UserPlus, X } from "lucide-react";
+import { UserPlus } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import { useEffect, useId, useRef, useState } from "react";
-import type { GameInvitationFragment } from "./invite-users-dialog.generated";
+import { Fragment, useId, useRef, useState } from "react";
 
 interface InviteUsersDialogProps {
-  game: GameLink;
+  game: GameDetailFragment;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
@@ -48,9 +45,9 @@ export function InviteUsersDialog({
   const t = useTranslations("invitations");
   const titleId = useId();
   const sendChange = useChange();
-  const cancelChange = useChange();
+  const takeBackChange = useChange();
   const [isSending] = sendChange;
-  const [isCancelling] = cancelChange;
+  const [isTakingBack] = takeBackChange;
 
   const [wasOpen, setWasOpen] = useState(open);
   const [opening, setOpening] = useState(0);
@@ -62,7 +59,7 @@ export function InviteUsersDialog({
   return (
     <Dialog
       open={open}
-      onOpenChange={isSending || isCancelling ? undefined : onOpenChange}
+      onOpenChange={isSending || isTakingBack ? undefined : onOpenChange}
       disablePointerDismissal
     >
       <DialogContent>
@@ -75,7 +72,7 @@ export function InviteUsersDialog({
           game={game}
           titleId={titleId}
           sendChange={sendChange}
-          cancelChange={cancelChange}
+          takeBackChange={takeBackChange}
         />
       </DialogContent>
     </Dialog>
@@ -84,25 +81,19 @@ export function InviteUsersDialog({
 
 function InviteUsersPanel({
   open,
-  game: { id: gameId, shareToken: token },
+  game: { id: gameId, group, sides, answers },
   titleId,
   sendChange: [isSending, send],
-  cancelChange: [isCancelling, sendCancel],
+  takeBackChange: [isTakingBack, sendTakeBack],
 }: {
   open: boolean;
-  game: GameLink;
+  game: GameDetailFragment;
   titleId: string;
   sendChange: ReturnType<typeof useChange>;
-  cancelChange: ReturnType<typeof useChange>;
+  takeBackChange: ReturnType<typeof useChange>;
 }) {
-  const t = useTranslations("invitations");
-  const tCommon = useTranslations("common");
+  const t = useTranslations();
   const format = useFormatter();
-
-  const [invitations, setInvitations] = useState<GameInvitationFragment[] | null>(null);
-  const [failure, setFailure] = useState<"signIn" | "failed" | null>(null);
-  const [isReadingAgain, setIsReadingAgain] = useState(false);
-  const [attempt, setAttempt] = useState(0);
 
   const [stagedUsers, setStagedUsers] = useState<UserSearchResultFragment[]>([]);
   const [notInvited, setNotInvited] = useState<string[]>([]);
@@ -111,39 +102,35 @@ function InviteUsersPanel({
   const search = useSearchResults(open ? searchQuery : "", 10);
   const searchBoxRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    const reading = new AbortController();
-    void readGameInvitations({ gameId, token }, reading.signal).then((result) => {
-      if (reading.signal.aborted) return;
-      setIsReadingAgain(false);
-      if (result.kind === "loaded") {
-        const { pending, accepted } = result.data;
-        setInvitations([...pending.edges, ...accepted.edges].map(({ node }) => node));
-        setFailure(null);
-      } else {
-        setFailure(result.kind === "signIn" ? "signIn" : "failed");
-      }
-    });
-    return () => reading.abort();
-  }, [gameId, token, attempt]);
-
-  function readAgain(): void {
-    setIsReadingAgain(true);
-    setAttempt((count) => count + 1);
-  }
+  const ownUsername = useCurrentUser()?.user?.username;
+  const asked = answers.asked ?? [];
+  const cannot = answers.cannot ?? [];
+  const listsToTakeBackFrom = [
+    { title: t("game.answers.lists.notAnswered"), athletes: asked },
+    { title: t("game.answers.cannot"), athletes: group === null ? cannot : [] },
+  ]
+    .map(({ title, athletes }) => ({
+      title,
+      athletes: athletes.filter(
+        ({ person }) => !person.user || person.user.username !== ownUsername,
+      ),
+    }))
+    .filter(({ athletes }) => athletes.length > 0);
+  const answerLabels = new Map(
+    [
+      {
+        label: t("game.answers.lists.in"),
+        athletes: [...sides.flatMap(({ athletes }) => athletes), ...answers.withoutSide],
+      },
+      { label: t("game.answers.lists.waiting"), athletes: answers.waiting ?? [] },
+      { label: t("game.answers.cannot"), athletes: cannot },
+      { label: t("game.answers.lists.notAnswered"), athletes: asked },
+    ].flatMap(({ label, athletes }) => athletes.map(({ person }) => [person.user?.id, label])),
+  );
 
   function focusTitleUnlessSearching(): void {
     if (document.activeElement !== searchBoxRef.current) focusHeading(titleId);
   }
-
-  function readAgainAfterRefusal(): void {
-    focusTitleUnlessSearching();
-    readAgain();
-  }
-
-  const invitationStatuses = new Map(
-    invitations?.map(({ invitee, status }) => [invitee.id, status]),
-  );
 
   function handleStageUser(user: UserSearchResultFragment): void {
     setStagedUsers((prev) => [...prev, user]);
@@ -158,51 +145,29 @@ function InviteUsersPanel({
 
   function handleSend(): void {
     send(
-      (owner) =>
-        sendGameInvitations(
-          owner,
-          gameId,
-          stagedUsers.map((u) => u.id),
-        ),
+      (owner) => sendGameInvitations(owner, { gameId, userIds: stagedUsers.map(({ id }) => id) }),
       {
         worked: (sent) => {
-          setInvitations((prev) => [
-            ...new Map([...(prev ?? []), ...sent.invitations].map((inv) => [inv.id, inv])).values(),
-          ]);
           setNotInvited(
-            stagedUsers.filter((u) => sent.notInvited.includes(u.id)).map(getFullName),
+            stagedUsers.filter(({ id }) => sent.notInvited.includes(id)).map(getFullName),
           );
-          setStagedUsers((prev) => prev.filter((u) => !stagedUsers.includes(u)));
+          setStagedUsers((prev) => prev.filter((user) => !stagedUsers.includes(user)));
           focusTitleUnlessSearching();
-          if (isReadingAgain) readAgain();
         },
-        readAgain: readAgainAfterRefusal,
+        readAgain: focusTitleUnlessSearching,
       },
     );
   }
 
-  function handleCancelInvitation(invitationId: string): void {
-    sendCancel((owner) => cancelGameInvitation(owner, invitationId), {
-      worked: () => {
-        setInvitations((prev) => prev?.filter((inv) => inv.id !== invitationId) ?? null);
-        focusTitleUnlessSearching();
-        if (isReadingAgain) readAgain();
-      },
-      readAgain: readAgainAfterRefusal,
+  function handleTakeBack(athleteId: string): void {
+    sendTakeBack((owner) => withdrawGameInvitations(owner, { gameId, athleteIds: [athleteId] }), {
+      worked: focusTitleUnlessSearching,
+      readAgain: focusTitleUnlessSearching,
     });
   }
 
-  function renderStatus(status: GameInvitationStatus): React.ReactNode {
-    const isAccepted = status === GameInvitationStatus.ACCEPTED;
-    return (
-      <Badge variant={isAccepted ? "default" : "secondary"}>
-        {isAccepted ? t("status.ACCEPTED") : t("status.PENDING")}
-      </Badge>
-    );
-  }
-
   function renderFoundPerson(user: UserSearchResultFragment): React.ReactNode {
-    const status = invitationStatuses.get(user.id);
+    const answerLabel = answerLabels.get(user.id);
     const isStaged = stagedUsers.some(({ id }) => id === user.id);
     const name = (
       <div>
@@ -210,10 +175,10 @@ function InviteUsersPanel({
         <span className="ml-2 text-xs text-muted-foreground">@{user.username}</span>
       </div>
     );
-    return status || isStaged ? (
+    return answerLabel || isStaged ? (
       <div className="flex min-h-11 items-center justify-between p-2">
         {name}
-        {status ? renderStatus(status) : <Badge variant="secondary">{t("chosen")}</Badge>}
+        <Badge variant="secondary">{answerLabel ?? t("invitations.chosen")}</Badge>
       </div>
     ) : (
       <button
@@ -227,125 +192,90 @@ function InviteUsersPanel({
     );
   }
 
-  function renderForm(sentInvitations: GameInvitationFragment[]): React.ReactNode {
-    return (
-      <div className="space-y-4">
-        <ChosenPeople
-          people={stagedUsers.map((user) => ({ id: user.id, name: getFullName(user) }))}
-          onRemove={handleRemoveStaged}
+  return (
+    <div className="space-y-4">
+      <ChosenPeople
+        people={stagedUsers.map((user) => ({ id: user.id, name: getFullName(user) }))}
+        onRemove={handleRemoveStaged}
+      />
+
+      <PeopleSearch text={searchQuery} search={search} renderPerson={renderFoundPerson}>
+        <Input
+          ref={searchBoxRef}
+          placeholder={t("invitations.searchPlaceholder")}
+          aria-label={t("invitations.searchPlaceholder")}
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
         />
+      </PeopleSearch>
 
-        <PeopleSearch text={searchQuery} search={search} renderPerson={renderFoundPerson}>
-          <Input
-            ref={searchBoxRef}
-            placeholder={t("searchPlaceholder")}
-            aria-label={t("searchPlaceholder")}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-        </PeopleSearch>
-
-        <div>
-          <Button
-            onClick={handleSend}
-            disabled={stagedUsers.length === 0 || isSending || isCancelling}
-            className="w-full"
-          >
-            {isSending ? (
-              <>
-                <Spinner data-icon="inline-start" />
-                {tCommon("pending.sending")}
-              </>
-            ) : (
-              t("sendInvitations")
-            )}
-          </Button>
-          <div role="status">
-            {notInvited.length > 0 ? (
-              <TypographyMuted className="mt-2 break-words">
-                {t("notInvited", { names: format.list(notInvited) })}
-              </TypographyMuted>
-            ) : null}
-          </div>
-        </div>
-
-        <Separator />
-
-        <div className="space-y-2">
-          <span className="text-sm font-medium">{t("existingTitle")}</span>
-          {sentInvitations.length === 0 ? (
-            <p className="py-2 text-center text-sm text-muted-foreground">
-              {t("noExisting")}
-            </p>
+      <div>
+        <Button
+          onClick={handleSend}
+          disabled={stagedUsers.length === 0 || isSending || isTakingBack}
+          className="w-full"
+        >
+          {isSending ? (
+            <>
+              <Spinner data-icon="inline-start" />
+              {t("common.pending.sending")}
+            </>
           ) : (
-            <ScrollArea className="max-h-[200px]">
-              <div className="space-y-2">
-                {sentInvitations.map((invitation) => {
-                  const invitee = invitation.invitee;
-                  return (
-                    <div
-                      key={invitation.id}
-                      className="flex items-center justify-between rounded-md border p-3"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-medium">
-                            {invitee.displayName}
-                          </span>
-                          {renderStatus(invitation.status)}
-                        </div>
-                        <span className="text-xs text-muted-foreground">
-                          @{invitee.username}
-                        </span>
-                      </div>
-                      {invitation.status !== GameInvitationStatus.ACCEPTED && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="min-h-11 min-w-11"
-                          onClick={() =>
-                            handleCancelInvitation(invitation.id)
-                          }
-                          disabled={isSending || isCancelling}
-                          aria-label={t("cancelInvitation")}
-                        >
-                          <X className="h-4 w-4" />
-                        </Button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </ScrollArea>
+            t("invitations.sendInvitations")
           )}
+        </Button>
+        <div role="status">
+          {notInvited.length > 0 ? (
+            <TypographyMuted className="mt-2 break-words">
+              {t("invitations.notInvited", { names: format.list(notInvited) })}
+            </TypographyMuted>
+          ) : null}
         </div>
       </div>
-    );
-  }
 
-  function renderContent(): React.ReactNode {
-    if (failure) {
-      return (
-        <LoadError
-          headingId={titleId}
-          failure={failure}
-          isLoading={isReadingAgain}
-          onRetry={readAgain}
-        />
-      );
-    }
-    return invitations && renderForm(invitations);
-  }
+      {listsToTakeBackFrom.map(({ title, athletes }) => (
+        <Fragment key={title}>
+          <Separator />
 
-  return (
-    <div>
-      <LoadingStatus
-        loading={!invitations && !failure}
-        label={tCommon("pending.loading")}
-        size="lg"
-        className="py-8"
-      />
-      {renderContent()}
+          <div className="space-y-2">
+            <TypographySmall as="h3">{title}</TypographySmall>
+            <ScrollArea className="max-h-[200px]">
+              <ul className="space-y-2">
+                {athletes.map(({ id, person }) => {
+                  const name = personName(person, t);
+                  return (
+                    <li
+                      key={id}
+                      className="flex items-center justify-between gap-2 rounded-md border p-3"
+                    >
+                      <div className="min-w-0 wrap-anywhere">
+                        <TypographySmall as="span" className="block">
+                          {name}
+                        </TypographySmall>
+                        {person.user ? (
+                          <TypographyMuted as="span" className="text-xs">
+                            @{person.user.username}
+                          </TypographyMuted>
+                        ) : null}
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="min-h-11 shrink-0"
+                        onClick={() => handleTakeBack(id)}
+                        disabled={isSending || isTakingBack}
+                        aria-label={t("invitations.takeBackNamed", { name })}
+                      >
+                        {t("invitations.takeBack")}
+                      </Button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </ScrollArea>
+          </div>
+        </Fragment>
+      ))}
     </div>
   );
 }

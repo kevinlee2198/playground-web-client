@@ -1,6 +1,6 @@
 import { act, fireEvent, screen } from "@testing-library/react";
 import { expect, it, onTestFinished, vi } from "vitest";
-import { answerableGame, hoursFromNow, viewer } from "../../../helpers/answerable-game";
+import { answerableGame, hoursFromNow, invitedBy, viewer } from "../../../helpers/answerable-game";
 import { renderWithMessages } from "../../../helpers/render-with-messages";
 
 vi.mock("@/features/game/answers/answer-game", () => ({ answerGame: vi.fn() }));
@@ -43,6 +43,16 @@ it("tells a player of a league team that the team counts on them", () => {
     <CardAnswer game={answerableGame({ kind: GameKind.REGULAR, viewerAthlete: viewer(null) })} />,
   );
   expect(screen.getByText("Your team counts on you. Are you in?")).toBeInTheDocument();
+});
+
+it.each([
+  ["who asked somebody who was invited", invitedBy("Ben"), "Ben asks: are you in?"],
+  ["nobody's name when the inviter is not shown", invitedBy(null), "Are you in?"],
+  ["nobody's name once they answered", invitedBy("Ben", GameAnswer.OUT), "Are you in?"],
+  ["nobody's name when nobody invited them", viewer(null), "Are you in?"],
+])("says %s", (_what, viewerAthlete, question) => {
+  renderWithMessages(<CardAnswer game={answerableGame({ viewerAthlete })} />);
+  expect(screen.getByText(question)).toBeInTheDocument();
 });
 
 it("shows somebody who is not asked only how many are in", () => {

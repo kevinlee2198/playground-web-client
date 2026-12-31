@@ -242,8 +242,8 @@ function getNotificationContent(
         title: tNotif("title.GameInvitationReceivedNotification"),
         body: tNotif.rich("body.GameInvitationReceivedNotification", {
           inviterName: inviter.displayName,
-          hasGame: game ? "yes" : "no",
-          sportType: game ? tSports(game.sportType) : "",
+          ...gameAndDate(game),
+          asks: game && isComing(game, now) && game.viewerAthlete?.answer === null ? "yes" : "no",
           link: renderLink,
         }),
         href: game ? `/game/${game.id}` : null,

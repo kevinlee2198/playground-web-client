@@ -77,7 +77,7 @@ function invitationReceived(
     isRead: false,
     createdDate: new Date().toISOString(),
     inviter: { displayName: "Alice" },
-    game: { id: "42", sportType: SportType.TENNIS },
+    game: { ...sunday, gameStatus: GameStatus.SCHEDULED, viewerAthlete: { answer: null } },
     ...overrides,
   };
 }
@@ -166,24 +166,48 @@ describe("GameStartedNotification", () => {
 });
 
 describe("GameInvitationReceivedNotification", () => {
-  it("names the inviter and the sport and links to the game", () => {
-    renderItem(invitationReceived());
+  const asks = "Alice asks: are you in? Soccer, Nov 22 · 10:00 PM";
+  const invited = "Alice invited you to a Soccer game on Nov 22 · 10:00 PM";
 
-    expect(screen.getByText("Game Invitation")).toBeInTheDocument();
-    const link = screen.getByRole("link");
-    expect(link).toHaveAttribute("href", "/game/42");
-    expect(link).toHaveTextContent("Alice invited you to a Tennis game");
-    expect(screen.getByText("Alice").tagName).toBe("STRONG");
-  });
+  it.each([
+    { who: "somebody who has not answered", viewerAthlete: { answer: null }, sentence: asks },
+    { who: "somebody who is in", viewerAthlete: { answer: GameAnswer.IN }, sentence: invited },
+    { who: "somebody who can't", viewerAthlete: { answer: GameAnswer.OUT }, sentence: invited },
+    { who: "nobody when it was taken back", viewerAthlete: null, sentence: invited },
+    {
+      who: "nobody once it started",
+      viewerAthlete: { answer: null },
+      startsInMs: -60_000,
+      sentence: invited,
+    },
+    {
+      who: "nobody while it is cancelled",
+      viewerAthlete: { answer: null },
+      gameStatus: GameStatus.CANCELLED,
+      sentence: invited,
+    },
+  ])(
+    "names the inviter and leads to the game, and asks $who",
+    ({ viewerAthlete, sentence, startsInMs = 3_600_000, gameStatus = GameStatus.SCHEDULED }) => {
+      const startDate = new Date(Date.now() + startsInMs).toISOString();
+      renderItem(
+        invitationReceived({ game: { ...sunday, startDate, gameStatus, viewerAthlete } }),
+      );
 
-  it("names the inviter and says the game is no longer available, without a link, when the game is gone", () => {
+      expect(screen.getByText("Game Invitation")).toBeInTheDocument();
+      const link = screen.getByRole("link");
+      expect(link).toHaveAttribute("href", "/game/42");
+      expect(link).toHaveTextContent(sentence);
+      expect(screen.getByText("Alice").tagName).toBe("STRONG");
+    },
+  );
+
+  it("names the inviter and says a game, without a link, when the game is gone", () => {
     renderItem(invitationReceived({ game: null }));
 
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(screen.getByText("Game Invitation")).toBeInTheDocument();
-    expect(screen.getByText(/invited you to/)).toHaveTextContent(
-      "Alice invited you to a game that's no longer available",
-    );
+    expect(screen.getByText(/invited you to/)).toHaveTextContent(/^Alice invited you to a game$/);
     expect(screen.getByText("Alice").tagName).toBe("STRONG");
   });
 });

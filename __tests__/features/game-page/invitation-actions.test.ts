@@ -5,60 +5,32 @@ vi.mock("@/lib/env", () => ({ env: { API_SERVER_URL: "http://backend" } }));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
 import {
-  AcceptGameInvitationDocument,
-  CancelGameInvitationDocument,
-  DeclineGameInvitationDocument,
   SendGameInvitationsDocument,
+  WithdrawGameInvitationsDocument,
 } from "@/features/game-page/game-invitations.generated";
 import {
-  acceptGameInvitation,
-  cancelGameInvitation,
-  declineGameInvitation,
   sendGameInvitations,
+  withdrawGameInvitations,
 } from "@/features/game-page/invitation-actions";
-import type { GameInvitationFragment } from "@/features/game-page/invite-users-dialog.generated";
-import { GameInvitationStatus } from "@/graphql/enums.generated";
 import { describeChange, stubBackend } from "../../helpers/game-action";
 
 stubBackend();
 
-const invitation: GameInvitationFragment = {
-  id: "i1",
-  status: GameInvitationStatus.PENDING,
-  invitee: { id: "10", displayName: "Bob J", username: "bob" },
-};
+const asked = { gameId: "7", userIds: ["10", "11"] };
+const takenBack = { gameId: "7", athleteIds: ["a1"] };
 
 describeChange("sendGameInvitations", {
-  call: (owner) => sendGameInvitations(owner, "7", ["10", "11"]),
+  call: (owner) => sendGameInvitations(owner, asked),
   document: SendGameInvitationsDocument,
   answer: {
-    sendGameInvitations: {
-      __typename: "SendGameInvitationsResponse",
-      invitations: [invitation],
-      notInvited: ["11"],
-    },
+    sendGameInvitations: { __typename: "SendGameInvitationsResponse", notInvited: ["11"] },
   },
-  input: { gameId: "7", userIds: ["10", "11"] },
-  refreshes: false,
+  input: asked,
 });
 
-describeChange("acceptGameInvitation", {
-  call: (owner) => acceptGameInvitation(owner, "i1"),
-  document: AcceptGameInvitationDocument,
-  answer: { acceptGameInvitation: { __typename: "AcceptGameInvitationResponse" } },
-  input: { invitationId: "i1" },
-});
-
-describeChange("declineGameInvitation", {
-  call: (owner) => declineGameInvitation(owner, "i1"),
-  document: DeclineGameInvitationDocument,
-  answer: { declineGameInvitation: { __typename: "DeclineGameInvitationResponse" } },
-  input: { invitationId: "i1" },
-});
-
-describeChange("cancelGameInvitation", {
-  call: (owner) => cancelGameInvitation(owner, "i1"),
-  document: CancelGameInvitationDocument,
-  answer: { cancelGameInvitation: { __typename: "CancelGameInvitationResponse" } },
-  input: { invitationId: "i1" },
+describeChange("withdrawGameInvitations", {
+  call: (owner) => withdrawGameInvitations(owner, takenBack),
+  document: WithdrawGameInvitationsDocument,
+  answer: { withdrawGameInvitations: { __typename: "WithdrawGameInvitationsResponse" } },
+  input: takenBack,
 });

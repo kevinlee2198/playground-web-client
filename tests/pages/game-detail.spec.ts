@@ -22,7 +22,6 @@ import type {
   SportType,
 } from "@/graphql/enums.generated";
 import { CurrentUserDocument } from "@/components/auth/reads/current-user.generated";
-import { GameInvitationsDocument } from "@/features/game-page/reads/game-invitations.generated";
 import { GameMembersDocument } from "@/features/game-page/reads/game-members.generated";
 import { SearchUsersDocument } from "@/features/search/reads/search-users.generated";
 import type { GameMetadataFragment, SideScoreFragment } from "@/graphql/game.generated";
@@ -45,6 +44,8 @@ import { mockVideoMedia } from "../fixtures/mock-data/game-media";
 import { mockBasketballStatsRow, mockTennisStatsRow } from "../fixtures/mock-data/game-stats";
 import {
   athleteIdOf,
+  mockAnswers,
+  mockAskedAthletes,
   mockAthletes,
   mockGame,
   mockGuest,
@@ -101,29 +102,6 @@ const rosteredGame: Partial<MockGame> = {
 function retryOfRead(stats: Locator) {
   return stats.getByRole("alert").locator("xpath=following-sibling::button");
 }
-
-const DIALOG_READS = [
-  {
-    list: "editors",
-    title: "Manage Editors",
-    answerAfter: (released: () => Promise<void>) =>
-      answer(GameMembersDocument, async () => {
-        await released();
-        return { data: { game: { members: buildConnection([]) } } };
-      }),
-  },
-  {
-    list: "invitations",
-    title: "Invite Users",
-    answerAfter: (released: () => Promise<void>) =>
-      answer(GameInvitationsDocument, async () => {
-        await released();
-        return {
-          data: { game: { pending: buildConnection([]), accepted: buildConnection([]) } },
-        };
-      }),
-  },
-];
 
 async function openGameMenu(page: Page) {
   const menuButton = page.getByRole("button", { name: /more options/i });
@@ -692,42 +670,41 @@ test.describe("Game Detail Page", () => {
     await expect(dialog).toHaveCount(0);
   });
 
-  for (const { list, title, answerAfter } of DIALOG_READS) {
-    test(`authenticated: starting the game does not wait for the list of ${list}`, async ({
-      authenticatedPage,
-      next,
-    }) => {
-      const asked = Promise.withResolvers<void>();
-      const release = Promise.withResolvers<void>();
-      const answered = Promise.withResolvers<void>();
-      answerGamePage(next, { gameStatus: "SCHEDULED", revision: 1 });
-      next.onFetch(
-        answerAfter(async () => {
-          asked.resolve();
-          await release.promise;
-          answered.resolve();
-        }),
-      );
-      await authenticatedPage.goto("/en/game/game-1");
-      await openGameMenu(authenticatedPage);
-      await authenticatedPage.getByRole("menuitem", { name: title }).click();
-      await asked.promise;
-      await authenticatedPage.keyboard.press("Escape");
-      await expect(authenticatedPage.getByRole("dialog", { name: title })).toHaveCount(0);
+  test("authenticated: starting the game does not wait for the list of editors", async ({
+    authenticatedPage,
+    next,
+  }) => {
+    const asked = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const answered = Promise.withResolvers<void>();
+    answerGamePage(next, { gameStatus: "SCHEDULED", revision: 1 });
+    next.onFetch(
+      answer(GameMembersDocument, async () => {
+        asked.resolve();
+        await release.promise;
+        answered.resolve();
+        return { data: { game: { members: buildConnection([]) } } };
+      }),
+    );
+    await authenticatedPage.goto("/en/game/game-1");
+    await openGameMenu(authenticatedPage);
+    await authenticatedPage.getByRole("menuitem", { name: "Manage Editors" }).click();
+    await asked.promise;
+    await authenticatedPage.keyboard.press("Escape");
+    await expect(authenticatedPage.getByRole("dialog", { name: "Manage Editors" })).toHaveCount(0);
 
-      answerGamePage(next, { gameStatus: "IN_PROGRESS", revision: 2 });
-      next.onFetch(
-        answer(StartGameDocument, () => ({
-          data: { startGame: { __typename: "StartGameResponse" as const } },
-        })),
-      );
-      await authenticatedPage.getByRole("button", { name: "Start Game" }).click();
+    answerGamePage(next, { gameStatus: "IN_PROGRESS", revision: 2 });
+    next.onFetch(
+      answer(StartGameDocument, () => ({
+        data: { startGame: { __typename: "StartGameResponse" as const } },
+      })),
+    );
+    await authenticatedPage.getByRole("button", { name: "Start Game" }).click();
 
-      await expect(authenticatedPage.getByRole("button", { name: "End Game" })).toBeVisible();
-      release.resolve();
-      await answered.promise;
-    });
-  }
+    await expect(authenticatedPage.getByRole("button", { name: "End Game" })).toBeVisible();
+    release.resolve();
+    await answered.promise;
+  });
 
   test("authenticated: a long list of editors leaves the search below it free", async ({
     authenticatedPage,
@@ -824,28 +801,9 @@ test.describe("Game Detail Page", () => {
       authenticatedPage,
       next,
     }) => {
-      answerGamePage(next);
-      next.onFetch(
-        answer(GameInvitationsDocument, () => ({
-          data: {
-            game: {
-              pending: buildConnection([
-                {
-                  id: "invitation-1",
-                  status: "PENDING" as const,
-                  invitee: {
-                    __typename: "User" as const,
-                    id: "user-2",
-                    displayName: oneLongWord,
-                    username: oneLongWord,
-                  },
-                },
-              ]),
-              accepted: buildConnection([]),
-            },
-          },
-        })),
-      );
+      answerGamePage(next, {
+        answers: mockAnswers({ asked: mockAskedAthletes(mockUserRef("user-2", oneLongWord)) }),
+      });
       next.onFetch(
         answer(SearchUsersDocument, () => ({
           data: {
@@ -868,12 +826,12 @@ test.describe("Game Detail Page", () => {
       await authenticatedPage.getByRole("menuitem", { name: "Invite Users" }).click();
 
       const dialog = authenticatedPage.getByRole("dialog", { name: "Invite Users" });
-      await expect(dialog.getByRole("button", { name: "Cancel Invitation" })).toBeInViewport({
+      await expect(dialog.getByRole("button", { name: /^Take back/ })).toBeInViewport({
         ratio: 1,
       });
       await expectNoSidewaysScroll(dialog.locator("[data-slot=scroll-area-viewport]"));
       await dialog.getByRole("textbox").fill("w");
-      await dialog.getByRole("button", { name: oneLongWord }).click();
+      await dialog.getByRole("button", { name: new RegExp(`^${oneLongWord}`) }).click();
       await expect(dialog.getByRole("button", { name: `Remove ${oneLongWord}` })).toBeInViewport({
         ratio: 1,
       });

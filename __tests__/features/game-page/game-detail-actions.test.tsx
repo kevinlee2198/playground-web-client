@@ -64,6 +64,11 @@ vi.mock("@/features/game-page/manage-editors-dialog", () => ({
     open ? <div data-testid="editors-dialog">Editors Dialog</div> : null,
 }));
 
+vi.mock("@/features/game-page/invite-users-dialog", () => ({
+  InviteUsersDialog: ({ open }: { open: boolean }) =>
+    open ? <div data-testid="invite-dialog">Invite Dialog</div> : null,
+}));
+
 vi.mock("@/features/game-page/form/update-game-form", () => ({
   UpdateGameForm: ({
     isStartFixed,
@@ -129,7 +134,6 @@ function makeGame(overrides: Partial<GameDetailFragment> = {}): GameDetailFragme
     ...nothingAllowed,
     visibility: GameVisibility.PUBLIC,
     statEntryMode: StatEntryMode.OPEN,
-    viewerInvitation: null,
     place: null,
     court: null,
     participationType: ParticipationType.TEAM,
@@ -244,6 +248,16 @@ describe("GameDetailActions", () => {
     expect(screen.queryByRole("menuitem", { name: /Invite Users/i })).not.toBeInTheDocument();
     rerender(<GameDetailActions isSignedIn game={makeGame({ canUpdate: true, canInvite: true })} />);
     expect(screen.getByRole("menuitem", { name: /Invite Users/i })).toBeInTheDocument();
+  });
+
+  it("closes the invite dialog when the person may no longer invite", () => {
+    const { rerender } = render(<GameDetailActions isSignedIn game={makeGame({ canInvite: true })} />);
+    openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Invite Users" }));
+    expect(screen.getByTestId("invite-dialog")).toBeInTheDocument();
+
+    rerender(<GameDetailActions isSignedIn game={makeGame()} />);
+    expect(screen.queryByTestId("invite-dialog")).not.toBeInTheDocument();
   });
 
   it("shows Confirm Results only when canFinalizeResults", () => {

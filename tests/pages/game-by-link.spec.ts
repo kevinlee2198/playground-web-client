@@ -88,7 +88,7 @@ test("somebody opens a shared link, signs in, comes back to it and joins", async
   const joined = linkGame({
     canAnswer: false,
     revision: 2,
-    viewerAthlete: { answer: "IN", waitingPosition: null },
+    viewerAthlete: { answer: "IN", waitingPosition: null, invitedBy: null },
     answers: mockAnswers({ count: count(2), withoutSide: mockAthletes(bob, me) }),
   });
   next.onFetch(

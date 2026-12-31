@@ -20,6 +20,10 @@ export function isLeagueGame({ kind }: Pick<AnswerableGameFragment, "kind">): bo
   return kind !== null;
 }
 
-export function isAsked({ viewerAthlete, viewerInvitation, group }: AnswerableGameFragment): boolean {
-  return viewerAthlete !== null || viewerInvitation !== null || group !== null;
+export function isAsked({ viewerAthlete, group }: AnswerableGameFragment): boolean {
+  return viewerAthlete !== null || group !== null;
+}
+
+export function unansweredInviter({ viewerAthlete }: Pick<AnswerableGameFragment, "viewerAthlete">) {
+  return viewerAthlete?.answer === null ? viewerAthlete.invitedBy : null;
 }

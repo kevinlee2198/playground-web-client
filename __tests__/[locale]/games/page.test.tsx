@@ -98,7 +98,7 @@ describe("the games tab", () => {
     [{ gameStatus: "CANCELLED" }, { gameStatuses: ["CANCELLED"] }],
     [{ gameStatus: "FORFEITED" }, {}],
     [{ myGames: "true" }, { myGames: true }],
-    [{ myGames: "true", myGamesFilter: "invited" }, { invitedToMe: true }],
+    [{ myGames: "true", myGamesFilter: "notAnswered" }, { notAnsweredByMe: true }],
     [{ myGames: "true", myGamesFilter: "managing" }, { organizedByMe: true }],
   ])("turns the address %j into the filter %j", async (searchParams, input) => {
     await openPage(searchParams);

@@ -29,7 +29,6 @@ export function basketballGameCard(overrides: Partial<GameCardFragment> = {}): G
     gameStatus: GameStatus.COMPLETE,
     visibility: GameVisibility.PUBLIC,
     shareToken: null,
-    viewerInvitation: null,
     ...nobodyAnswered,
     viewerFollowingUsers: { nodes: [] },
     place: { name: null, address: { city: "Los Angeles", state: "CA" } },

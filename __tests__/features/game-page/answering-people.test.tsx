@@ -36,6 +36,7 @@ import {
   belongsToGroup,
   MADE_UP_TOKEN,
   mockAnswers,
+  mockAskedAthletes,
   mockAthletes,
   mockGame,
   mockGuest,
@@ -231,6 +232,51 @@ describe("what an organizer may do", () => {
         athlete: { userId: "2" },
       }),
     );
+  });
+});
+
+describe("the people who were asked and have not answered", () => {
+  const asked = (notAnswered: number) => ({
+    sides: [],
+    answers: mockAnswers({
+      count: { in: 0, notAnswered, cannot: 0 },
+      asked: mockAskedAthletes(cat),
+    }),
+  });
+
+  it("are listed until the start, and an organizer may put them in", async () => {
+    const game = { ...asked(1), canAddParticipants: true };
+    const { rerender } = show(game);
+    expect(list("Not answered").getAllByRole("listitem")).toHaveLength(1);
+    press("Put Cat in");
+    await waitFor(() =>
+      expect(addAthlete).toHaveBeenCalledExactlyOnceWith(
+        "alice",
+        expect.objectContaining({ athlete: { userId: "3" } }),
+      ),
+    );
+
+    rerender(participants(game, false));
+    expect(screen.queryByRole("region", { name: "Not answered" })).toBeNull();
+  });
+
+  it("stand in one list with the silent members of the group", async () => {
+    vi.mocked(readNotAnswered).mockResolvedValue({
+      kind: "loaded",
+      data: {
+        edges: [{ node: { id: "member-2", person: { name: "Bob", user: bob } } }],
+        pageInfo: { hasNextPage: false, endCursor: null },
+      },
+    });
+    show({ ...belongsToGroup, ...asked(2) });
+    expect(await list("Not answered").findByText("Bob")).toBeInTheDocument();
+    expect(list("Not answered").getByText("Cat")).toBeInTheDocument();
+  });
+
+  it("read no members when nobody else in the group is silent", () => {
+    show({ ...belongsToGroup, ...asked(1) });
+    expect(list("Not answered").getByText("Cat")).toBeInTheDocument();
+    expect(readNotAnswered).not.toHaveBeenCalled();
   });
 });
 

@@ -9,9 +9,6 @@ fragment GameCard on Game {
   metadata {
     ...GameMetadata
   }
-  viewerInvitation {
-    status
-  }
   viewerFollowingUsers {
     ...FollowingAvatars
   }

@@ -7,11 +7,9 @@ import { GameDetailActions } from "@/features/game-page/game-detail-actions";
 import { GameDetailHero } from "@/features/game-page/game-detail-hero";
 import { GameMediaSection } from "@/features/game-page/media/game-media-section";
 import { GameParticipants } from "@/features/game-page/game-participants";
-import { InvitationActionCard } from "@/features/game-page/invitation-action-card";
-import { ownAthlete } from "@/features/game/own-athlete";
 import { sideName } from "@/features/game/score/side-name";
 import { SignInToSeeWho } from "@/features/game-page/sign-in-to-see-who";
-import { GameStatus, GameVisibility, ParticipationType } from "@/graphql/enums.generated";
+import { GameVisibility, ParticipationType } from "@/graphql/enums.generated";
 import { createStatsStore } from "@/features/stats/stats-grid/stats-store";
 import { StatEntryProvider, useNewStatEntry } from "@/features/stats/stats-grid/use-stat-entry";
 import { StatsStoreProvider } from "@/features/stats/stats-grid/use-stats-store";
@@ -123,27 +121,13 @@ export function GameDetailClient({
 
   const isComing = useIsComing(game);
 
-  const isAthlete =
-    game.viewerAthlete !== null || ownAthlete(game.sides, currentUserId) !== undefined;
-
   const canContribute = game.canAddMedia;
-
-  const hasOpenTeam = game.sides.some(({ canJoin }) => canJoin);
 
   return (
     <StatsStoreProvider value={statsStore}>
       <NotLive state={liveState} isSignedIn={currentUserId !== null} />
 
       <GameDetailHero game={game} hasNames={hasNames} />
-
-      {game.viewerInvitation && game.gameStatus !== GameStatus.CANCELLED && (
-        <InvitationActionCard
-          invitation={game.viewerInvitation}
-          isAthlete={isAthlete}
-          canJoinTeam={hasOpenTeam}
-          canJoinGame={game.canJoin}
-        />
-      )}
 
       <AnswerPanel game={game} isComing={isComing} isSignedIn={currentUserId !== null} />
 

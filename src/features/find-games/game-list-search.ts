@@ -31,7 +31,6 @@ export function gameListSearchOf(
       sportType: isKnownSport(queryParams.sportType) ? queryParams.sportType : undefined,
       gameStatuses: statusChoice ? StatusesByChoice[statusChoice] : undefined,
       myGames: queryParams.myGames === "true" ? true : undefined,
-      invitedToMe: queryParams.invitedToMe === "true" ? true : undefined,
     },
     statusChoice,
     myGamesFilter:

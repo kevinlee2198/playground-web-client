@@ -110,6 +110,7 @@ export function mockAnswers(overrides: Partial<MockGame["answers"]> = {}): MockG
     withoutSide: [],
     waiting: null,
     cannot: null,
+    asked: null,
     ...overrides,
   };
 }
@@ -167,7 +168,6 @@ export function mockGame(overrides: Partial<MockGame> = {}): MockGame {
     visibility: "PUBLIC",
     shareToken: null,
     statEntryMode: "OPEN",
-    viewerInvitation: null,
     viewerAthlete: null,
     places: null,
     answers: mockAnswers(),
@@ -283,6 +283,10 @@ export function mockAthletes(...people: MockPerson[]): MockSide["athletes"] {
       answer: "IN",
       broughtByViewer: false,
     }));
+}
+
+export function mockAskedAthletes(...people: MockPerson[]): MockSide["athletes"] {
+  return mockAthletes(...people).map((athlete) => ({ ...athlete, answer: null }));
 }
 
 export function mockTeam(overrides?: Partial<MockSide>): MockSide {

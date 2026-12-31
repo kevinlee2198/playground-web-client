@@ -115,7 +115,6 @@ function participants(
     gameStatus: "SCHEDULED",
     recording: null,
     visibility: "PUBLIC",
-    viewerInvitation: null,
     participationType: "TEAM",
     kind: null,
     group: null,

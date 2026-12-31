@@ -25,7 +25,6 @@ export function basketballGameDetail(overrides: Partial<GameDetailFragment> = {}
     gameStatus: GameStatus.IN_PROGRESS,
     ...nothingAllowed,
     visibility: GameVisibility.PUBLIC,
-    viewerInvitation: null,
     statEntryMode: StatEntryMode.OPEN,
     place: null,
     court: null,
