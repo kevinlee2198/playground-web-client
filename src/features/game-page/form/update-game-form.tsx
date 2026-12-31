@@ -337,21 +337,26 @@ export function UpdateGameForm({
       <form.Subscribe selector={({ values }) => values}>
         {(values) => {
           const { home: homeAfter, visibility, canChoose } = afterSave(values);
-          return canChoose ? (
+          return (
             <div>
-              <VisibilityRadioGroup
-                home={homeAfter}
-                choices={audienceChoices(homeAfter.belongsTo, isRecorded)}
-                value={visibility}
-                onChange={(chosen) => form.setFieldValue("visibility", chosen)}
-                disabled={isPending}
-              />
-              <Consequence>{whoWillSeeGroupGame(visibility)}</Consequence>
+              {canChoose ? (
+                <VisibilityRadioGroup
+                  home={homeAfter}
+                  choices={audienceChoices(homeAfter.belongsTo, isRecorded)}
+                  value={visibility}
+                  onChange={(chosen) => form.setFieldValue("visibility", chosen)}
+                  disabled={isPending}
+                />
+              ) : (
+                <GameAudience
+                  game={{
+                    ...homeAfter,
+                    visibility: canSetVisibility ? visibility : currentVisibility,
+                  }}
+                />
+              )}
+              <Consequence>{canSetVisibility && whoWillSeeGroupGame(visibility)}</Consequence>
             </div>
-          ) : (
-            <GameAudience
-              game={{ ...homeAfter, visibility: canSetVisibility ? visibility : currentVisibility }}
-            />
           );
         }}
       </form.Subscribe>

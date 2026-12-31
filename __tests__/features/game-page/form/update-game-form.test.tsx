@@ -797,6 +797,18 @@ describe("UpdateGameForm's group", () => {
     expect(readGroupsToAddTo).not.toHaveBeenCalled();
   });
 
+  it("still says before saving that people outside can open the game when it is left as well", async () => {
+    renderForm(ofGroup);
+    choose("Anyone with the link");
+    fireEvent.click(takeOut()!);
+
+    expect(screen.getByText("Who can see this: Anyone with the link")).toBeInTheDocument();
+    expect(
+      screen.getByText("People outside the group will be able to open this game."),
+    ).toBeInTheDocument();
+    expect(await savedInput()).toEqual({ id: "1", groupId: null, visibility: "LINK" });
+  });
+
   it("is not left when the switch was turned back", async () => {
     renderForm(ofGroup);
     fireEvent.click(takeOut()!);
