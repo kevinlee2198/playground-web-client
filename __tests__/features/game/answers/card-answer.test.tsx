@@ -1,5 +1,5 @@
-import { fireEvent, screen } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { act, fireEvent, screen } from "@testing-library/react";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { answerableGame, hoursFromNow, viewer } from "../../../helpers/answerable-game";
 import { renderWithMessages } from "../../../helpers/render-with-messages";
 
@@ -49,6 +49,20 @@ it("shows somebody who is not asked only how many are in", () => {
   renderWithMessages(<CardAnswer game={answerableGame({ inCount: 6 })} />);
   expect(screen.getByText("6 in")).toBeInTheDocument();
   expect(screen.queryByRole("button")).toBeNull();
+});
+
+it("stops asking within a minute after the start has passed", () => {
+  vi.useFakeTimers();
+  onTestFinished(() => void vi.useRealTimers());
+  const { container } = renderWithMessages(
+    <CardAnswer game={{ ...asked, startDate: hoursFromNow(1) }} />,
+  );
+
+  act(() => vi.advanceTimersByTime(59 * 60_000));
+  expect(screen.getByText("Are you in?")).toBeInTheDocument();
+
+  act(() => vi.advanceTimersByTime(2 * 60_000));
+  expect(container).toBeEmptyDOMElement();
 });
 
 it.each([

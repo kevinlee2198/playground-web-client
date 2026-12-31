@@ -8,6 +8,7 @@ import { StatusLine } from "@/components/playground/status-line";
 import { SkipNavLink } from "@/features/navigation/skip-nav-link";
 import { TabBar } from "@/features/navigation/tab-bar";
 import { Toaster } from "@/components/ui/toast";
+import { ServerNowProvider } from "@/hooks/use-now-by-minute";
 import { MessageFallbackProvider } from "@/i18n/message-fallback-provider";
 import { routing } from "@/i18n/routing";
 import { currentSession } from "@/lib/graphql/access-token";
@@ -84,7 +85,7 @@ export default async function RootLayout({
                   <TabBar signedInOnServer={!!session?.user} />
                 </CurrentUserProvider>
                 <main id="main-content" className="flex-1">
-                  {children}
+                  <ServerNowProvider now={new Date()}>{children}</ServerNowProvider>
                 </main>
                 <Footer />
                 <NewGameFab />
