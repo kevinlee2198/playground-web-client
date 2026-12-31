@@ -195,6 +195,48 @@ test("a list that couldn't load says so, and Try again reads it", async ({
   await expect(page.getByRole("link", { name: /^Message Urgent/ })).toBeVisible();
 });
 
+test("decisions that couldn't load say so in their own view, and Try again reads them", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  let isDown = true;
+  next.onFetch(answer(WaitingReportCasesDocument, () => ({ data: { waitingReportCases: [] } })));
+  next.onFetch(
+    answer(ReportDecisionsDocument, () =>
+      isDown
+        ? new Response(null, { status: 500 })
+        : { data: { reportDecisions: buildConnection([mockDecision()]) } },
+    ),
+  );
+  await page.goto("/en/reports?view=decided");
+  const view = page.getByRole("tabpanel", { name: "Decided" });
+  await expect(view.getByText("Something went wrong")).toBeVisible();
+
+  isDown = false;
+  await view.getByRole("button", { name: "Try again" }).click();
+
+  await expect(view.getByRole("link", { name: /^Message Dismissed by Sam Staff/ })).toBeVisible();
+});
+
+test("a case that couldn't load says so, and Try again reads it", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  let isDown = true;
+  next.onFetch(
+    answer(ReportCaseDocument, () =>
+      isDown ? new Response(null, { status: 500 }) : { data: { reportCase: mockReportCase() } },
+    ),
+  );
+  await page.goto("/en/reports/case-1");
+  await expect(page.getByRole("heading", { name: "This page couldn't load." })).toBeVisible();
+
+  isDown = false;
+  await page.getByRole("button", { name: "Try again" }).click();
+
+  await expect(page.getByRole("heading", { level: 1, name: "Message" })).toBeVisible();
+});
+
 test("the reporter reads in the bell what became of the report", async ({
   authenticatedPage: page,
   next,
