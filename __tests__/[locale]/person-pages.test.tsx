@@ -1,5 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
+import type { TokenResult } from "@/lib/graphql/access-token";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithMessages } from "../helpers/render-with-messages";
 import { ENDED, NOBODY, SIGNED_IN, UNREADABLE, WITHOUT_TOKEN } from "../helpers/token-results";
@@ -110,31 +111,24 @@ describe("a person whose token cannot be fetched just now", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it.each<[string, () => Promise<ReactNode>, string]>([
-    ["home", () => HomePage({ searchParams }), "Failed to load activity feed"],
-    ["games", () => GamesPage({ searchParams }), "Something went wrong"],
+  it.each<[string, () => Promise<ReactNode>]>([
+    ["home", () => HomePage({ searchParams })],
+    ["games", () => GamesPage({ searchParams })],
     [
       "game/[id]",
       () => GameDetailPage({ params: Promise.resolve({ locale: "en", id: "1" }), searchParams }),
-      "This page couldn't load.",
     ],
     [
       "league/[id]",
       () => LeaguePage({ params: Promise.resolve({ locale: "en", id: "1" }), searchParams }),
-      "This page couldn't load.",
     ],
     [
       "league/[id]/team/[teamId]",
       () => TeamPage({ params: Promise.resolve({ locale: "en", id: "1", teamId: "2" }) }),
-      "This page couldn't load.",
     ],
-    [
-      "venue/[id]",
-      () => VenuePage({ params: Promise.resolve({ locale: "en", id: "1" }) }),
-      "This page couldn't load.",
-    ],
-    ["chat", ChatPage, "This page couldn't load."],
-    ["user/[username]", openProfile, "This page couldn't load."],
+    ["venue/[id]", () => VenuePage({ params: Promise.resolve({ locale: "en", id: "1" }) })],
+    ["chat", ChatPage],
+    ["user/[username]", openProfile],
     [
       "search",
       () =>
@@ -142,12 +136,11 @@ describe("a person whose token cannot be fetched just now", () => {
           params: Promise.resolve({ locale: "en" }),
           searchParams: Promise.resolve({ q: "bob" }),
         }),
-      "Something went wrong",
     ],
-  ])("gets the message of the %s page", async (_name, page, message) => {
+  ])("reads that the %s page couldn't load", async (_name, page) => {
     await open(page);
 
-    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(screen.getByText("This page couldn't load.")).toBeInTheDocument();
     expect(signInState()).not.toBeInTheDocument();
   });
 });
@@ -159,6 +152,7 @@ const BLOCKED = {
 };
 const FAILED = { data: null, errors: [{ message: "failed" }] };
 const ANSWERS: Record<string, object> = {
+  MyAccount: { data: { myAccount: { state: "ACTIVE" } } },
   UserPreferences: FAILED,
   BlockedUsers: { data: { blockedUsers: BLOCKED } },
   FollowRequests: { data: { followRequests: EMPTY } },
@@ -174,21 +168,31 @@ function answerWith(answers: Record<string, object>) {
   );
 }
 
+function letTheSessionEndAfterTheAccountIsRead(result: TokenResult) {
+  readToken
+    .mockResolvedValueOnce(SIGNED_IN)
+    .mockResolvedValueOnce(SIGNED_IN)
+    .mockResolvedValue(result);
+  answerWith(ANSWERS);
+}
+
+const sentOperations = () => fetchMock.mock.calls.map(([, { body }]) => operationIn(body));
+
 it("the profile page asks to sign in when the session ends before the person is read", async () => {
-  readToken.mockResolvedValueOnce(SIGNED_IN).mockResolvedValue(ENDED);
+  letTheSessionEndAfterTheAccountIsRead(ENDED);
 
   await open(openProfile);
 
   expect(signInState()).toBeInTheDocument();
-  expect(fetchMock).not.toHaveBeenCalled();
+  expect(sentOperations()).toEqual(["MyAccount"]);
 });
 
 it("the privacy page reads nothing once the session is gone", async () => {
-  readToken.mockResolvedValueOnce(SIGNED_IN).mockResolvedValue(NOBODY);
+  letTheSessionEndAfterTheAccountIsRead(NOBODY);
 
   await open(PrivacySettingsPage);
 
-  expect(fetchMock).not.toHaveBeenCalled();
+  expect(sentOperations()).toEqual(["MyAccount"]);
   expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(3);
 });
 

@@ -1,0 +1,5 @@
+query MyAccount {
+  myAccount {
+    state
+  }
+}

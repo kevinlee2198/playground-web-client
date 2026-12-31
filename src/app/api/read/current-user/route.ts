@@ -1,6 +1,4 @@
-import { readFor, readRoute } from "@/lib/graphql/read-for";
-import { CurrentUserDocument, type CurrentUserQueryVariables } from "@/components/auth/reads/current-user.generated";
+import { loadCurrentUser } from "@/components/auth/reads/load-current-user";
+import { readRoute } from "@/lib/graphql/read-for";
 
-export const GET = readRoute((variables: CurrentUserQueryVariables) =>
-  readFor("person", CurrentUserDocument, variables, ({ me }) => me),
-);
+export const GET = readRoute(loadCurrentUser);

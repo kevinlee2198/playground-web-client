@@ -1,5 +1,6 @@
 "use client";
 
+import { useHasNoAccount } from "@/components/auth/current-user";
 import { Link, usePathname } from "@/i18n/navigation";
 import { useSession } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
@@ -16,11 +17,12 @@ function isFabPage(pathname: string): boolean {
 
 export function NewGameFab(): ReactNode {
   const { data: session } = useSession();
+  const hasNoAccount = useHasNoAccount();
   const pathname = usePathname();
   const t = useTranslations();
   const direction = useScrollDirectionContext();
 
-  if (!session?.user) return null;
+  if (!session?.user || hasNoAccount) return null;
   if (!isFabPage(pathname)) return null;
 
   const isHidden = direction === "down";

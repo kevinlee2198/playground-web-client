@@ -1,0 +1,16 @@
+mutation OpenAccount($input: OpenAccountInput!) {
+  openAccount(input: $input) {
+    __typename
+    ... on OpenAccountResponse {
+      account {
+        state
+      }
+    }
+    ... on InputError {
+      reference
+    }
+    ... on RefusedError {
+      reference
+    }
+  }
+}

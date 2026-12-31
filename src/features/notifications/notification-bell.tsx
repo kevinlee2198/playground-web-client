@@ -1,5 +1,6 @@
 "use client";
 
+import { useHasNoAccount } from "@/components/auth/current-user";
 import { PageSubjectProvider } from "@/components/auth/page-person";
 import { NewCount, newCountText } from "@/components/playground/new-count";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,8 @@ import { useNotificationList } from "./use-notification-list";
 
 export function NotificationBell() {
   const { data: session } = useSession();
+  const hasNoAccount = useHasNoAccount();
+  const hasBell = !!session?.user && !hasNoAccount;
   const t = useTranslations("notifications");
   const pathname = usePathname();
 
@@ -37,7 +40,7 @@ export function NotificationBell() {
   const titleId = useId();
 
   useNotificationEvents({
-    enabled: !!session?.user,
+    enabled: hasBell,
     person: owner,
     onStart: () => {
       if (isOpen) list.readAgain();
@@ -46,7 +49,7 @@ export function NotificationBell() {
     onArrived: list.add,
   });
 
-  if (!session?.user) return null;
+  if (!hasBell) return null;
 
   const showsNewCount = unreadCount > 0 && !isOpen;
 

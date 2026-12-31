@@ -11,21 +11,36 @@ type CurrentUser = CurrentUserQuery["me"];
 interface CurrentUserRead {
   sessionUserId: string;
   user: CurrentUser | null;
+  hasNoAccount: boolean;
 }
 
 const CurrentUserContext = createContext<CurrentUserRead | null>(null);
+const SayNoAccountContext = createContext<(isSaid: boolean) => void>(() => {});
 
 export function useCurrentUser(): CurrentUserRead | null {
   return useContext(CurrentUserContext);
 }
 
+export function useHasNoAccount(): boolean {
+  return useCurrentUser()?.hasNoAccount ?? false;
+}
+
+export function useSayNoAccount(): void {
+  const say = useContext(SayNoAccountContext);
+  useEffect(() => {
+    say(true);
+    return () => say(false);
+  }, [say]);
+}
+
 export function CurrentUserProvider({ children }: { children: ReactNode }): ReactNode {
   const { data: session } = useSession();
   const [lastRead, setLastRead] = useState<CurrentUserRead | null>(null);
+  const [pageSaysNoAccount, setPageSaysNoAccount] = useState(false);
   const sessionUser = session?.user;
 
   useEffect(() => {
-    if (!sessionUser) return;
+    if (!sessionUser || pageSaysNoAccount) return;
     const sessionUserId = sessionUser.id;
     let isStale = false;
 
@@ -33,7 +48,7 @@ export function CurrentUserProvider({ children }: { children: ReactNode }): Reac
       if (isStale) return;
       switch (result.kind) {
         case "loaded":
-          setLastRead({ sessionUserId, user: result.data });
+          setLastRead({ sessionUserId, user: result.data, hasNoAccount: !result.data });
           break;
         case "signIn":
           recheck();
@@ -41,7 +56,9 @@ export function CurrentUserProvider({ children }: { children: ReactNode }): Reac
         case "notFound":
         case "failed":
           setLastRead((last) =>
-            last?.sessionUserId === sessionUserId ? last : { sessionUserId, user: null },
+            last?.sessionUserId === sessionUserId
+              ? last
+              : { sessionUserId, user: null, hasNoAccount: false },
           );
           break;
       }
@@ -50,11 +67,17 @@ export function CurrentUserProvider({ children }: { children: ReactNode }): Reac
     return () => {
       isStale = true;
     };
-  }, [sessionUser]);
+  }, [sessionUser, pageSaysNoAccount]);
+
+  function currentRead(): CurrentUserRead | null {
+    if (!sessionUser) return null;
+    if (pageSaysNoAccount) return { sessionUserId: sessionUser.id, user: null, hasNoAccount: true };
+    return lastRead?.sessionUserId === sessionUser.id ? lastRead : null;
+  }
 
   return (
-    <CurrentUserContext value={lastRead?.sessionUserId === sessionUser?.id ? lastRead : null}>
-      {children}
-    </CurrentUserContext>
+    <SayNoAccountContext value={setPageSaysNoAccount}>
+      <CurrentUserContext value={currentRead()}>{children}</CurrentUserContext>
+    </SayNoAccountContext>
   );
 }

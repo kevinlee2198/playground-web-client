@@ -1,6 +1,6 @@
 "use client";
 
-import { useCurrentUser } from "@/components/auth/current-user";
+import { useCurrentUser, useHasNoAccount } from "@/components/auth/current-user";
 import { tellCurrentTabPressed } from "@/hooks/use-current-tab-press";
 import { prefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import { useUnreadChats } from "@/features/chat/use-unread-chats";
@@ -42,13 +42,14 @@ export function TabBar({ signedInOnServer }: TabBarProps): ReactNode {
   const t = useTranslations();
   const direction = useScrollDirectionContext();
   const username = useCurrentUser()?.user?.username ?? null;
+  const hasNoAccount = useHasNoAccount();
   const unreadChats = useUnreadChats();
   const [isSignedIn, setIsSignedIn] = useState(signedInOnServer);
   if (!isPending && isSignedIn !== !!session?.user) {
     setIsSignedIn(!isSignedIn);
   }
 
-  if (!isSignedIn) return null;
+  if (!isSignedIn || hasNoAccount) return null;
 
   const profileHref = username != null ? `/user/${username}` : "/";
 
@@ -64,6 +65,7 @@ export function TabBar({ signedInOnServer }: TabBarProps): ReactNode {
       data-slot="tab-bar"
       aria-label={t("nav.label")}
       className={cn(
+        "in-[body:has([data-slot=account-gate])]:hidden",
         "fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 backdrop-blur-sm",
         "pb-[env(safe-area-inset-bottom)]",
         "transition-transform duration-250 ease-[cubic-bezier(0.25,0.1,0.25,1)] will-change-transform",

@@ -17,6 +17,7 @@ import { Link } from "@/i18n/navigation";
 interface UserAvatarMenuProps {
   buttonRef: RefObject<HTMLButtonElement | null>;
   onSignOut: () => void;
+  onlySignsOut?: boolean;
   user: {
     username?: string;
     name?: string | null;
@@ -25,17 +26,23 @@ interface UserAvatarMenuProps {
   };
 }
 
-export function UserAvatarMenu({ buttonRef, onSignOut, user }: UserAvatarMenuProps) {
+export function UserAvatarMenu({
+  buttonRef,
+  onSignOut,
+  onlySignsOut = false,
+  user,
+}: UserAvatarMenuProps) {
   const t = useTranslations();
   const [isOpen, setIsOpen] = useState(false);
   const [decidesReports, setDecidesReports] = useState(false);
   const close = () => setIsOpen(false);
 
   useEffect(() => {
+    if (onlySignsOut) return;
     void readDecidesReports({}).then((result) => {
       if (result.kind === "loaded") setDecidesReports(result.data);
     });
-  }, []);
+  }, [onlySignsOut]);
 
   const getInitials = (): string => {
     if (user.name) {
@@ -80,13 +87,15 @@ export function UserAvatarMenu({ buttonRef, onSignOut, user }: UserAvatarMenuPro
             {t("profile.viewProfile")}
           </DropdownMenuItem>
         ) : null}
-        <DropdownMenuItem
-          closeOnClick={false}
-          render={<Link href="/settings" onNavigate={close} />}
-        >
-          <Settings className="mr-2 h-4 w-4" />
-          {t("profile.settings")}
-        </DropdownMenuItem>
+        {onlySignsOut ? null : (
+          <DropdownMenuItem
+            closeOnClick={false}
+            render={<Link href="/settings" onNavigate={close} />}
+          >
+            <Settings className="mr-2 h-4 w-4" />
+            {t("profile.settings")}
+          </DropdownMenuItem>
+        )}
         {decidesReports ? (
           <DropdownMenuItem
             closeOnClick={false}
@@ -96,7 +105,7 @@ export function UserAvatarMenu({ buttonRef, onSignOut, user }: UserAvatarMenuPro
             {t("report.staff.title")}
           </DropdownMenuItem>
         ) : null}
-        <DropdownMenuSeparator />
+        {onlySignsOut ? null : <DropdownMenuSeparator />}
         <DropdownMenuItem
           onClick={onSignOut}
           className="flex items-center text-destructive focus:text-destructive"

@@ -2,14 +2,9 @@
 
 import { PageLoadError } from "@/components/playground/page-load-error";
 import { TypographyH1 } from "@/components/ui/typography";
-import { focusPageTitle } from "@/lib/focus-heading";
-import { isFocusLost } from "@/lib/focused-control";
+import { focusPageTitleIfLost } from "@/lib/focus-heading";
 import { useTranslations } from "next-intl";
 import { useLayoutEffect, useRef } from "react";
-
-function focusTitleIfLost() {
-  if (isFocusLost()) focusPageTitle();
-}
 
 export function PageNotLoaded() {
   const t = useTranslations("common");
@@ -18,7 +13,7 @@ export function PageNotLoaded() {
   useLayoutEffect(() => {
     const section = sectionRef.current;
     return () => {
-      if (section?.contains(document.activeElement)) queueMicrotask(focusTitleIfLost);
+      if (section?.contains(document.activeElement)) queueMicrotask(focusPageTitleIfLost);
     };
   }, []);
 
