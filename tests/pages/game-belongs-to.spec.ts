@@ -34,6 +34,9 @@ test("a card and the game's page say the same about a league's game, and lead to
   await page.goto("/en/games");
   await expectToSayWhereAndWho(page);
 
+  const { width, height } = (await seasonLink(page).boundingBox())!;
+  await seasonLink(page).click({ trial: true, position: { x: width / 2, y: height - 2 }, timeout: 5000 });
+
   await page.getByRole("main").getByRole("link", { name: /Only City League/ }).click();
   await expect(page).toHaveURL(/\/en\/game\/game-1$/);
   await expectToSayWhereAndWho(page);

@@ -159,7 +159,7 @@ export function GameCard({
           )}
         />
 
-        <GameBelongsTo game={game} className="relative -mb-1 px-4 pt-4 sm:-mb-2 sm:px-5 sm:pt-5" />
+        <GameBelongsTo game={game} className="relative px-4 pt-4 sm:px-5 sm:pt-5" />
 
         <Link
           href={`/game/${game.id}`}
