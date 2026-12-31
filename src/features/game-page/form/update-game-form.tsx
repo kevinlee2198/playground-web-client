@@ -20,6 +20,7 @@ import { type PickedPlace, placeInputOf } from "@/lib/place";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useRef, useState } from "react";
+import { audienceChoices } from "./audience-choices";
 import {
   PlacesField,
   scrollToComplaint,
@@ -182,11 +183,6 @@ export function UpdateGameForm({
   );
 
   const rules = getRules(sportType);
-  const canBeProtected = !isRecorded && home.belongsTo === GameBelongsTo.NOTHING;
-  const visibilityChoices = Object.values(GameVisibility).filter(
-    (choice) =>
-      choice !== GameVisibility.PROTECTED || canBeProtected || opened.visibility === choice,
-  );
 
   function isMovedToAnotherDay(localStart: string) {
     return (
@@ -195,12 +191,13 @@ export function UpdateGameForm({
     );
   }
 
-  function showsGroupGameToEveryone(visibility: GameVisibility) {
-    return (
-      home.belongsTo === GameBelongsTo.GROUP &&
-      visibility === GameVisibility.PUBLIC &&
-      opened.visibility !== GameVisibility.PUBLIC
-    );
+  function whoWillSeeGroupGame(visibility: GameVisibility) {
+    if (home.belongsTo !== GameBelongsTo.GROUP || visibility === opened.visibility) return null;
+    if (visibility === GameVisibility.PUBLIC) {
+      return t("game.form.everyoneWillSee", { count: inCount });
+    }
+    if (opened.visibility === GameVisibility.PRIVATE) return t("game.form.peopleOutsideCanOpen");
+    return null;
   }
 
   const formRef = useRef<HTMLFormElement>(null);
@@ -281,15 +278,12 @@ export function UpdateGameForm({
             <div>
               <VisibilityRadioGroup
                 home={home}
-                choices={visibilityChoices}
+                choices={audienceChoices(home.belongsTo, isRecorded)}
                 value={field.state.value}
                 onChange={field.handleChange}
                 disabled={isPending}
               />
-              <Consequence>
-                {showsGroupGameToEveryone(field.state.value) &&
-                  t("game.form.everyoneWillSee", { count: inCount })}
-              </Consequence>
+              <Consequence>{whoWillSeeGroupGame(field.state.value)}</Consequence>
             </div>
           )}
         </form.Field>

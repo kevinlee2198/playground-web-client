@@ -9,13 +9,14 @@ import {
 } from "../../../tests/fixtures/mock-data/games";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
-const { PUBLIC, PROTECTED, PRIVATE } = GameVisibility;
+const { PUBLIC, PROTECTED, LINK, PRIVATE } = GameVisibility;
 
 it.each([
   ["a public game", PUBLIC, belongsToNothing, "Everyone"],
   ["a public game of a group", PUBLIC, belongsToGroup, "Everyone"],
   ["a public game of a league", PUBLIC, belongsToSeason, "Everyone"],
   ["a game joined by invitation", PROTECTED, belongsToNothing, "Everyone, joining by invitation"],
+  ["a game with a link", LINK, belongsToGroup, "Anyone with the link"],
   ["a private game", PRIVATE, belongsToNothing, "Only the people in this game"],
   ["a group's game", PRIVATE, belongsToGroup, "Only Tuesday Hoops"],
   ["a league's game", PRIVATE, belongsToSeason, "Only City League"],

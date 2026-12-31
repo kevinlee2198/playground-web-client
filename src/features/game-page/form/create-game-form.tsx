@@ -10,7 +10,6 @@ import {
   BasketballFormat,
   FootballFormat,
   GameBelongsTo,
-  GameVisibility,
   PickleballFormat,
   SoccerFormat,
   SportType,
@@ -31,6 +30,7 @@ import { useForm, useSelector } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { z } from "zod";
+import { audienceChoices } from "./audience-choices";
 import { createGameFormSchema, PlacesField, showFirstComplaint } from "./game-form-fields";
 import { GameRuleField, GameRulesSection } from "./game-rule-fields";
 import { PlaceFields } from "./place-fields";
@@ -39,6 +39,7 @@ import { VisibilityRadioGroup } from "./visibility-radio-group";
 
 const sportTypeOptions = Object.values(SportType);
 const BELONGS_TO_NOTHING = { belongsTo: GameBelongsTo.NOTHING, group: null, league: null };
+const visibilityChoices = audienceChoices(GameBelongsTo.NOTHING, false);
 
 interface CreateGameFormProps {
   startDate: Date;
@@ -85,7 +86,7 @@ export function CreateGameForm({ startDate, venue = null }: CreateGameFormProps)
       rules: {} as Partial<GameRules>,
       place: (venue && { ...venue, venue }) as PickedPlace | null,
       court: "",
-      visibility: GameVisibility.PUBLIC as GameVisibility,
+      visibility: visibilityChoices[0],
       statEntryMode: StatEntryMode.OPEN as StatEntryMode,
     },
     validators: { onSubmit: createGameFormSchema(t) },
@@ -214,7 +215,7 @@ export function CreateGameForm({ startDate, venue = null }: CreateGameFormProps)
         {(field) => (
           <VisibilityRadioGroup
             home={BELONGS_TO_NOTHING}
-            choices={Object.values(GameVisibility)}
+            choices={visibilityChoices}
             value={field.state.value}
             onChange={field.handleChange}
             disabled={isPending}

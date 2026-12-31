@@ -150,6 +150,7 @@
       "noLimit": "No limit",
       "anotherDay": "Another day: everybody is asked again, and guests that players brought are taken off.",
       "everyoneWillSee": "Everyone will see the place and {count, plural, =0 {who is in} one {the # who is in} other {the # who are in}}.",
+      "peopleOutsideCanOpen": "People outside the group will be able to open this game.",
       "pointsPerSet": "Points Per Set",
       "pointsPerFinalSet": "Points Per Final Set"
     },
@@ -418,6 +419,7 @@
       "line": "Who can see this: {audience}",
       "PUBLIC": "Everyone",
       "PROTECTED": "Everyone, joining by invitation",
+      "LINK": "Anyone with the link",
       "only": {
         "NOTHING": "Only the people in this game",
         "GROUP": "Only the group",
