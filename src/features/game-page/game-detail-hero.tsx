@@ -105,7 +105,7 @@ export function GameDetailHero({ game }: GameDetailHeroProps) {
           </TypographyMuted>
         ) : null}
 
-        <GameAudience game={game} />
+        {game.gameStatus !== GameStatus.SCHEDULED ? <GameAudience game={game} /> : null}
 
         <GamePlace game={game} />
       </div>
