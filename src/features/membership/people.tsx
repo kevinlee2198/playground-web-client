@@ -98,7 +98,7 @@ export function People({
               <Button className="min-h-11" onClick={() => setAsked("invite")}>
                 {t("membership.invite")}
               </Button>
-              <ShareLink community={community} />
+              <ShareLink place={community} />
             </>
           ) : null}
           {canAddMember ? (

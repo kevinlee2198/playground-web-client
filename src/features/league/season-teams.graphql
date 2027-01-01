@@ -2,6 +2,20 @@ fragment SeasonTeam on LeagueTeam {
   id
   name
   color
+  division {
+    id
+  }
+  ...TeamForMembers @include(if: $forMembers)
+}
+
+fragment TeamForMembers on LeagueTeam {
+  captain {
+    person {
+      name
+    }
+  }
   canUpdate: can(action: UPDATE)
+  canMove: can(action: MOVE)
   canDelete: can(action: DELETE)
+  canInvite: can(action: INVITE)
 }

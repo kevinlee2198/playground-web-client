@@ -1,16 +1,16 @@
-import { FocusOnArrival } from "@/components/playground/arrival";
 import { pageFor } from "@/components/playground/page-for";
 import { PageNotLoaded } from "@/components/playground/page-not-loaded";
 import { SignInState } from "@/components/playground/sign-in-state";
-import { TypographyH1, TypographyMuted } from "@/components/ui/typography";
+import { buttonVariants } from "@/components/ui/button-variants";
+import { TypographyH1, TypographyMuted, TypographyP } from "@/components/ui/typography";
 import { SportIcon } from "@/features/game/sport-icon";
 import { communityPath } from "@/features/membership/community-path";
-import { JoinButton, SignInToJoin } from "@/features/membership/join-button";
-import { AlreadyInDocument, JoinPageDocument } from "@/features/membership/join-page.generated";
-import { CommunityKind } from "@/graphql/enums.generated";
-import { redirect } from "@/i18n/navigation";
+import { JoinButtons, SignInToJoin } from "@/features/membership/join-button";
+import { JoinPageDocument } from "@/features/membership/join-page.generated";
+import { Link, redirect } from "@/i18n/navigation";
 import type { Viewer } from "@/lib/graphql/access-token";
 import { readFor } from "@/lib/graphql/read-for";
+import { cn } from "@/lib/utils";
 import type { Metadata } from "next";
 import { getLocale, getTranslations } from "next-intl/server";
 
@@ -38,29 +38,25 @@ async function renderInvitation(params: PageProps["params"], viewer: Viewer | nu
   if (read.kind === "notFound" || !path) {
     return (
       <div className="flex min-h-[50vh] flex-col items-center justify-center px-4 py-8">
-        <FocusOnArrival />
         <TypographyH1 className="text-3xl text-balance">{t("membership.join.gone")}</TypographyH1>
       </div>
     );
   }
 
-  const { community, sport, namesArePublic } = read.data;
-  if (viewer) {
-    const isGroup = community.kind === CommunityKind.GROUP;
-    const mine = await readFor(
-      "person",
-      AlreadyInDocument,
-      { id: community.id, isGroup },
-      ({ group, league }) => (group ?? league)?.viewerMember,
-    );
-    if (mine.kind === "loaded") redirect({ href: path, locale: await getLocale() });
-  }
+  const { community, sport, namesArePublic, team, viewerTeam, viewerIsIn, canBeCaptain } = read.data;
+  if (viewerIsIn && !team) redirect({ href: path, locale: await getLocale() });
 
+  const isPlaying = viewerIsIn || viewerTeam !== null;
   return (
     <div className="mx-auto flex min-h-[50vh] max-w-md flex-col items-center justify-center gap-6 px-4 py-8 text-center">
       <div className="flex max-w-full flex-col items-center gap-2">
         <TypographyMuted>{t("membership.join.invitedTo")}</TypographyMuted>
-        <TypographyH1 className="max-w-full text-3xl wrap-anywhere">{community.name}</TypographyH1>
+        <TypographyH1 className="max-w-full text-3xl wrap-anywhere">
+          {(team ?? community).name}
+        </TypographyH1>
+        {team ? (
+          <TypographyMuted className="max-w-full wrap-anywhere">{community.name}</TypographyMuted>
+        ) : null}
         {sport ? (
           <TypographyMuted className="flex items-center gap-1.5">
             <SportIcon sportType={sport} size="sm" />
@@ -68,12 +64,35 @@ async function renderInvitation(params: PageProps["params"], viewer: Viewer | nu
           </TypographyMuted>
         ) : null}
       </div>
-      {namesArePublic ? (
-        <TypographyMuted>{t("membership.join.namesArePublic")}</TypographyMuted>
+      {namesArePublic && !isPlaying ? (
+        <TypographyMuted>
+          {team
+            ? t("membership.join.playingIsPublic", { team: team.name })
+            : t("membership.join.namesArePublic")}
+        </TypographyMuted>
       ) : null}
-      {viewer ? (
-        <JoinButton token={token} path={path} />
-      ) : (
+      {isPlaying ? (
+        <TypographyP className="wrap-anywhere">
+          {viewerTeam
+            ? t("membership.join.onAnotherTeam", { team: viewerTeam.name })
+            : t("membership.join.onTheTeam")}
+        </TypographyP>
+      ) : null}
+      {viewer && (canBeCaptain || !isPlaying) ? (
+        <JoinButtons token={token} path={path} canJoin={!isPlaying} canBeCaptain={canBeCaptain} />
+      ) : null}
+      {isPlaying ? (
+        <Link
+          href={`${path}?tab=teams`}
+          className={cn(
+            buttonVariants({ variant: "outline" }),
+            "h-auto min-h-11 max-w-full shrink py-2 whitespace-normal wrap-anywhere",
+          )}
+        >
+          {t("common.actions.goTo", { name: community.name })}
+        </Link>
+      ) : null}
+      {viewer ? null : (
         <div className="flex flex-col items-center gap-2">
           <SignInToJoin />
           <TypographyMuted>{t("membership.join.needsAccount")}</TypographyMuted>

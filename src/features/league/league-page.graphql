@@ -4,6 +4,7 @@ query LeaguePage($id: ID!) {
     name
     sportType
     timezone
+    statEntryMode
     viewerMember {
       id
     }
@@ -19,7 +20,13 @@ query LeaguePage($id: ID!) {
         node {
           id
           name
-          status
+          canUpdate: can(action: UPDATE)
+          canAddTeams: can(action: ADD_TEAMS)
+          divisions {
+            id
+            name
+            canDelete: can(action: DELETE)
+          }
         }
       }
     }

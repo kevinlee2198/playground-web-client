@@ -6,7 +6,7 @@ import { NothingYet } from "@/features/league/nothing-yet";
 import { loadSeasonTeams } from "@/features/league/reads/load-season-teams";
 import { SeasonPartSkeleton } from "@/features/league/season-part-skeleton";
 import { SeasonSelect } from "@/features/league/season-select";
-import { SeasonTeams } from "@/features/league/season-teams";
+import { SeasonTeams, type SeasonTeamsProps } from "@/features/league/season-teams";
 import { StandingsTable } from "@/features/league/standings-table";
 import { PeoplePart } from "@/features/membership/people-part";
 import { FocusOnArrival } from "@/components/playground/arrival";
@@ -16,7 +16,6 @@ import { PageNotLoaded } from "@/components/playground/page-not-loaded";
 import { PageTabs } from "@/components/playground/page-tabs";
 import { SignInState } from "@/components/playground/sign-in-state";
 import { TypographyH1, TypographyMuted } from "@/components/ui/typography";
-import { SeasonStatus } from "@/graphql/enums.generated";
 import { LatestParamsProvider } from "@/hooks/use-latest-params";
 import type { Viewer } from "@/lib/graphql/access-token";
 import { asViewer } from "@/lib/graphql/as-viewer";
@@ -37,8 +36,8 @@ interface SeasonPartProps {
   seasonId: string;
 }
 
-interface TeamsPartProps extends SeasonPartProps {
-  canEdit: boolean;
+interface TeamsPartProps extends Omit<SeasonTeamsProps, "teams"> {
+  forMembers: boolean;
 }
 
 const HEADING_ID = "league-name";
@@ -134,8 +133,9 @@ async function renderLeague(
                 content: seasonPart(
                   <TeamsPart
                     leagueId={league.id}
-                    seasonId={season.id}
-                    canEdit={league.canUpdate && season.status === SeasonStatus.ACTIVE}
+                    season={season}
+                    copyFrom={seasons[seasons.indexOf(season) + 1]}
+                    forMembers={seesPeople}
                   />,
                 ),
               },
@@ -185,9 +185,11 @@ async function TablePart({ leagueId, seasonId }: SeasonPartProps) {
   return <StandingsTable rows={standings.data} />;
 }
 
-async function TeamsPart(props: TeamsPartProps) {
-  const { leagueId, seasonId } = props;
-  const teams = await loadSeasonTeams({ leagueId, seasonId });
-  if (teams.kind !== "loaded") return <PageLoadError headingId={HEADING_ID} changesWith={seasonId} />;
-  return <SeasonTeams key={seasonId} {...props} teams={teams.data} />;
+async function TeamsPart({ forMembers, ...props }: TeamsPartProps) {
+  const { leagueId, season } = props;
+  const teams = await loadSeasonTeams({ leagueId, seasonId: season.id, forMembers });
+  if (teams.kind !== "loaded") {
+    return <PageLoadError headingId={HEADING_ID} changesWith={season.id} />;
+  }
+  return <SeasonTeams key={season.id} {...props} teams={teams.data} />;
 }

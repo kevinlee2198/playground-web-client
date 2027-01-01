@@ -6,7 +6,7 @@ vi.mock("@/lib/graphql/request", () => ({ authExchange }));
 import { loadSeasonTeams } from "@/features/league/reads/load-season-teams";
 import { mockSeasonTeam, mockSeasonTeams } from "../../../tests/fixtures/mock-data/league";
 
-const SEASON = { leagueId: "7", seasonId: "71" };
+const SEASON = { leagueId: "7", seasonId: "71", forMembers: true };
 const answered = (...page: Parameters<typeof mockSeasonTeams>) => ({
   kind: "answer",
   data: { league: { season: mockSeasonTeams(...page) } },
