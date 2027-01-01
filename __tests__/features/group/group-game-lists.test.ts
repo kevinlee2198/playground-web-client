@@ -35,10 +35,8 @@ it.each([
   ["under way since yesterday", "2027-01-06T04:30:00Z", "IN_PROGRESS", ["underWay"]],
   ["started a day before its time", "2027-01-08T00:30:00Z", "IN_PROGRESS", ["underWay"]],
   ["over since this morning", "2027-01-06T15:00:00Z", "COMPLETE", ["today"]],
-  ["over before its planned time", "2027-01-08T15:00:00Z", "FINALIZED", ["today"]],
-  ["over since last week", "2026-12-30T00:00:00Z", "FINALIZED", ["earlier"]],
-  ["forfeited this morning", "2027-01-06T15:00:00Z", "FORFEITED", ["today"]],
-  ["forfeited last week", "2026-12-30T00:00:00Z", "FORFEITED", ["earlier"]],
+  ["over before its planned time", "2027-01-08T15:00:00Z", "COMPLETE", ["today"]],
+  ["over since last week", "2026-12-30T00:00:00Z", "COMPLETE", ["earlier"]],
 ])("puts a game %s in the right list", (_what, startDate, gameStatus, lists) => {
   expect(listsWith(startDate, gameStatus)).toEqual(lists);
 });

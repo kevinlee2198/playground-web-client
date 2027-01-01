@@ -1,5 +1,6 @@
 import { AnimatedScore } from "@/features/game/score/animated-score";
 import { RollingScore } from "@/features/game/score/rolling-score";
+import type { ScoreOutcome } from "@/features/game/score/result-words";
 import type { SidesScore } from "@/features/game/score/side-scores";
 import { WinnerMark } from "@/features/game/score/winner-mark";
 import { TypographySmall } from "@/components/ui/typography";
@@ -21,15 +22,12 @@ function Tiebreak({ points }: { points: number | null }) {
 interface SideTotalProps {
   name: string;
   total: number;
-  otherTotal: number;
+  isWinner: boolean;
+  isLoser: boolean;
   size: "sm" | "lg";
-  showWinner: boolean;
 }
 
-function SideTotal({ name, total, otherTotal, size, showWinner }: SideTotalProps) {
-  const isWinner = showWinner && total > otherTotal;
-  const isLoser = showWinner && total < otherTotal;
-
+function SideTotal({ name, total, isWinner, isLoser, size }: SideTotalProps) {
   return (
     <div className="flex-1 text-center min-w-0">
       <p
@@ -57,7 +55,7 @@ interface GameScoreProps {
   nameB: string;
   statusPill?: ReactNode;
   size?: "sm" | "lg";
-  showResult: boolean;
+  outcome: ScoreOutcome;
 }
 
 export function GameScore({
@@ -66,7 +64,7 @@ export function GameScore({
   nameB,
   statusPill,
   size = "sm",
-  showResult,
+  outcome,
 }: GameScoreProps) {
   const t = useTranslations();
 
@@ -76,21 +74,21 @@ export function GameScore({
         <SideTotal
           name={nameA}
           total={totalA}
-          otherTotal={totalB}
+          isWinner={outcome === "a"}
+          isLoser={outcome === "b"}
           size={size}
-          showWinner={showResult}
         />
         {statusPill ? <div className="shrink-0">{statusPill}</div> : null}
         <SideTotal
           name={nameB}
           total={totalB}
-          otherTotal={totalA}
+          isWinner={outcome === "b"}
+          isLoser={outcome === "a"}
           size={size}
-          showWinner={showResult}
         />
       </div>
 
-      {showResult && totalA === totalB ? (
+      {outcome === "tie" ? (
         <TypographySmall
           as="p"
           className={cn("text-center font-semibold", size === "lg" && "text-base")}

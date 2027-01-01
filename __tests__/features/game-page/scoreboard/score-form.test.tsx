@@ -45,7 +45,7 @@ function Form({
   const [sideA, sideB] = teamSides(...scores);
   return (
     <ScoreForm
-      game={basketballGameDetail(game)}
+      game={basketballGameDetail({ canEnterResult: true, ...game })}
       sideA={sideA}
       sideB={sideB}
       change={useChange()}

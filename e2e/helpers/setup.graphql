@@ -4,6 +4,57 @@ mutation SetupFollow($input: FollowUserInput!) {
   }
 }
 
+mutation SetupCreateLeague($input: CreateLeagueInput!) {
+  createLeague(input: $input) {
+    __typename
+    ... on CreateLeagueResponse {
+      league {
+        id
+        currentSeason {
+          id
+        }
+      }
+    }
+  }
+}
+
+mutation SetupCreateLeagueTeam($input: CreateLeagueTeamInput!) {
+  createLeagueTeam(input: $input) {
+    __typename
+    ... on CreateLeagueTeamResponse {
+      team {
+        id
+      }
+    }
+  }
+}
+
+mutation SetupShareInviteLink($in: InviteLinkPlaceInput!) {
+  shareInviteLink(in: $in) {
+    __typename
+    ... on ShareInviteLinkResponse {
+      token
+    }
+  }
+}
+
+mutation SetupJoinAsCaptain($token: String!) {
+  joinByLink(token: $token, asCaptain: true) {
+    __typename
+  }
+}
+
+mutation SetupScheduleGame($input: CreateScheduledGameInput!) {
+  createScheduledGame(input: $input) {
+    __typename
+    ... on CreateScheduledGameResponse {
+      game {
+        id
+      }
+    }
+  }
+}
+
 mutation SetupAddTeam($input: AddSideInput!) {
   addSide(input: $input) {
     __typename

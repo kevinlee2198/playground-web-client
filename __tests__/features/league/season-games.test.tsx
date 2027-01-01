@@ -1,7 +1,8 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { readSeasonGames as ReadSeasonGames } from "@/features/league/reads/read-season-games";
-import { GameSort, GameStatus } from "@/graphql/enums.generated";
+import { GameResultState, GameSort, GameStatus } from "@/graphql/enums.generated";
+import { mockResult } from "../../../tests/fixtures/mock-data/games";
 import {
   mockSeasonGame,
   mockSeasonGames,
@@ -18,6 +19,9 @@ vi.mock("@/i18n/navigation", () => ({
 }));
 
 import { SeasonGames } from "@/features/league/season-games";
+
+const notConfirmed = mockResult({ state: GameResultState.NOT_CONFIRMED });
+const forfeit = mockResult({ state: GameResultState.FORFEIT, isStated: true });
 
 const COMING = {
   leagueId: "7",
@@ -41,8 +45,21 @@ describe("a game of the season", () => {
     ["planned", { gameStatus: GameStatus.SCHEDULED }, "Reds Blues"],
     ["cancelled", { gameStatus: GameStatus.CANCELLED }, "Cancelled Reds Blues"],
     ["live without a score", { gameStatus: GameStatus.IN_PROGRESS }, "Live Reds Blues"],
-    ["over without a score", { gameStatus: GameStatus.COMPLETE }, "No score yet Reds Blues"],
-    ["forfeited", { gameStatus: GameStatus.FORFEITED }, "Forfeited Reds Blues"],
+    [
+      "over without a score",
+      { gameStatus: GameStatus.COMPLETE, result: notConfirmed },
+      "No score yet Reds Blues",
+    ],
+    [
+      "forfeited by one team",
+      { gameStatus: GameStatus.COMPLETE, result: forfeit, winnerSide: { id: "side-Blues" } },
+      "Forfeit Reds Blues Blues win.",
+    ],
+    [
+      "forfeited by both teams",
+      { gameStatus: GameStatus.COMPLETE, result: forfeit },
+      "Forfeit Reds Blues Both teams lose.",
+    ],
     [
       "live",
       { gameStatus: GameStatus.IN_PROGRESS, sides: [mockSide("Reds", 1), mockSide("Blues", 0)] },
@@ -50,19 +67,23 @@ describe("a game of the season", () => {
     ],
     [
       "over and not confirmed",
-      { gameStatus: GameStatus.COMPLETE, sides: [mockSide("Reds", 3), mockSide("Blues", 1)] },
+      {
+        gameStatus: GameStatus.COMPLETE,
+        result: notConfirmed,
+        sides: [mockSide("Reds", 3), mockSide("Blues", 1)],
+      },
       "Not confirmed yet Reds 3 Blues 1",
     ],
     [
       "a confirmed tie without goals",
-      { gameStatus: GameStatus.FINALIZED, sides: [mockSide("Reds", 0), mockSide("Blues", 0)] },
+      { gameStatus: GameStatus.COMPLETE, sides: [mockSide("Reds", 0), mockSide("Blues", 0)] },
       "Final Reds 0 Blues 0",
     ],
     ["of a team without a name", { sides: [mockSide(null), mockSide("Blues")] }, "Unnamed Team Blues"],
     [
       "of three teams",
       {
-        gameStatus: GameStatus.FINALIZED,
+        gameStatus: GameStatus.COMPLETE,
         sides: [mockSide("Reds", 3), mockSide("Blues", 1), mockSide("Golds", 0)],
       },
       "Final Reds 3 Blues 1 Golds 0",
@@ -81,7 +102,7 @@ describe("a game of the season", () => {
     const sides = [mockSide("Reds", 3), mockSide("Blues", 1)];
     renderGames(
       mockSeasonGames([
-        mockSeasonGame({ gameStatus: GameStatus.FINALIZED, startDay: "2027-01-05", sides }),
+        mockSeasonGame({ gameStatus: GameStatus.COMPLETE, startDay: "2027-01-05", sides }),
       ]),
     );
 
@@ -95,7 +116,7 @@ describe("a game of the season", () => {
       ...mockSide(`Team ${setsWon}`),
       score: { __typename: "SetsScore" as const, setsWon },
     }));
-    renderGames(mockSeasonGames([mockSeasonGame({ gameStatus: GameStatus.FINALIZED, sides })]));
+    renderGames(mockSeasonGames([mockSeasonGame({ gameStatus: GameStatus.COMPLETE, sides })]));
 
     expect(screen.getByRole("link")).toHaveAccessibleName("7:00 PM Final Team 3 3 Team 1 1");
   });

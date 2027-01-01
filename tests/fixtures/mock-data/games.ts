@@ -1,6 +1,7 @@
 import type { PersonFragment } from "@/components/playground/person.generated";
 import type { GamePageQuery } from "@/features/game-page/game-page.generated";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
+import { totalOf } from "@/features/game/score/side-scores";
 import type {
   SideScore_PointsScore_Fragment,
   SideScore_SetsScore_Fragment,
@@ -39,6 +40,14 @@ export const nothingAllowed = {
   canAddParticipants: false,
   canAddTeam: false,
   canEnterResult: false,
+  canRecordWithoutScore: false,
+  canReportResult: false,
+  canSettleResult: false,
+  canConfirmResult: false,
+  canDisputeResult: false,
+  canWithdrawResult: false,
+  canReopenResult: false,
+  canForfeit: false,
   canEnterStats: false,
   canEnterOwnStats: false,
   canAddMedia: false,
@@ -48,6 +57,28 @@ export const nothingAllowed = {
   canAnswer: false,
   canBringGuest: false,
 } satisfies MockAnswers;
+
+export type MockResult = NonNullable<MockGame["result"]>;
+
+export function mockResult(overrides: Partial<MockResult> = {}): MockResult {
+  return { state: "FINAL", isStated: false, waiting: null, ...overrides };
+}
+
+export function mockEnd({
+  gameStatus,
+  sides,
+}: {
+  gameStatus: MockGame["gameStatus"];
+  sides: { id: string; score: Parameters<typeof totalOf>[0] }[];
+}) {
+  const isOver = gameStatus === "COMPLETE";
+  const [totalA, totalB] = sides.map(({ score }) => totalOf(score) ?? 0);
+  const winner = totalA > totalB ? sides[0] : sides[1];
+  return {
+    result: isOver ? mockResult() : null,
+    winnerSide: isOver && sides.length === 2 && totalA !== totalB ? { id: winner.id } : null,
+  };
+}
 
 function ownerCan({
   gameStatus,
@@ -60,12 +91,11 @@ function ownerCan({
   "gameStatus" | "startDate" | "recording" | "participationType" | "sides"
 >): MockAnswers {
   const isPlanned = recording === null;
-  const isOff = gameStatus === "CANCELLED" || gameStatus === "FORFEITED";
+  const isOff = gameStatus === "CANCELLED";
   const isScheduled = gameStatus === "SCHEDULED";
   const isInProgress = gameStatus === "IN_PROGRESS";
   const isComplete = gameStatus === "COMPLETE";
-  const isFinalized = gameStatus === "FINALIZED";
-  const hasStarted = isInProgress || isComplete || isFinalized;
+  const hasStarted = isInProgress || isComplete;
   const isSingles = participationType === "INDIVIDUAL";
   const isFull = sides.length >= 2;
   const viewerPlays = sides
@@ -81,7 +111,6 @@ function ownerCan({
     canCancel: isScheduled,
     canResume: gameStatus === "CANCELLED" && Date.parse(startDate) > Date.now(),
     canFinalizeResults: isComplete && isPlanned,
-    canUnfinalizeResults: isFinalized,
     canManageEditors: true,
     canInvite: isScheduled || isInProgress,
     canAddParticipants: !isOff,
@@ -90,7 +119,7 @@ function ownerCan({
     canEnterStats: hasStarted,
     canAddMedia: hasStarted,
     canModerateMedia: true,
-    canJoin: isSingles && !isFull && !viewerPlays && isPlanned && !isOff && !isFinalized,
+    canJoin: isSingles && !isFull && !viewerPlays && isPlanned && !isOff,
     canLeave: viewerPlays,
   };
 }
@@ -151,6 +180,8 @@ export function mockGame(overrides: Partial<MockGame> = {}): MockGame {
       basketballFormat: "FIVE_ON_FIVE",
       periods: null,
     },
+    gameStatus = "SCHEDULED",
+    sides = [],
   } = overrides;
   const game: Omit<MockGame, keyof MockAnswers> = {
     id: "game-1",
@@ -164,7 +195,8 @@ export function mockGame(overrides: Partial<MockGame> = {}): MockGame {
     sportType: "BASKETBALL",
     metadata,
     participationType: participationTypeOf(metadata),
-    gameStatus: "SCHEDULED",
+    gameStatus,
+    ...mockEnd({ gameStatus, sides }),
     cancelNote: null,
     description: "A test game",
     visibility: "PUBLIC",
@@ -186,7 +218,7 @@ export function mockGame(overrides: Partial<MockGame> = {}): MockGame {
       venue: null,
     },
     court: null,
-    sides: [],
+    sides,
     media: emptyConnection(),
     ...overrides,
   };

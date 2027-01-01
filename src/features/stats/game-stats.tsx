@@ -4,6 +4,7 @@ import { CollapsibleStats } from "@/features/stats/collapsible-stats";
 import { personName } from "@/components/playground/person";
 import { distinctNames } from "@/features/game/distinct-names";
 import { ownAthlete } from "@/features/game/own-athlete";
+import { hasSettledLeagueResult } from "@/features/game/score/result-words";
 import { enteredNameOf, sideName } from "@/features/game/score/side-name";
 import type { GridPlayer, StatsViewer } from "@/features/stats/stats-grid/rows";
 import { StatsGrid } from "@/features/stats/stats-grid/stats-grid";
@@ -13,7 +14,7 @@ import {
 } from "@/features/stats/stats-grid/use-stats-store";
 import { PageLoadError } from "@/components/playground/page-load-error";
 import { TypographyH2, TypographyH3, TypographyMuted } from "@/components/ui/typography";
-import { GameStatus, ParticipationType } from "@/graphql/enums.generated";
+import { ParticipationType } from "@/graphql/enums.generated";
 import {
   categoriesOf,
   STAT_CATEGORIES,
@@ -65,10 +66,11 @@ function statsGroups(
     : [];
 }
 
-function useOpenGroups({ canEnterStats, gameStatus }: GameDetailFragment) {
+function useOpenGroups(game: GameDetailFragment) {
+  const { canEnterStats, canUnfinalizeResults: isClosed } = game;
   const [choices, setChoices] = useState<Readonly<Record<string, boolean>>>({});
   const [openByDefault, setOpenByDefault] = useState(
-    canEnterStats && gameStatus !== GameStatus.FINALIZED,
+    canEnterStats && !isClosed && !hasSettledLeagueResult(game),
   );
   const [couldEnterStats, setCouldEnterStats] = useState(canEnterStats);
 

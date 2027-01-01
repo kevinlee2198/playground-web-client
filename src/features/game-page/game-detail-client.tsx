@@ -7,6 +7,7 @@ import { GameDetailActions } from "@/features/game-page/game-detail-actions";
 import { GameDetailHero } from "@/features/game-page/game-detail-hero";
 import { GameMediaSection } from "@/features/game-page/media/game-media-section";
 import { GameParticipants } from "@/features/game-page/game-participants";
+import { hasSettledLeagueResult } from "@/features/game/score/result-words";
 import { sideName } from "@/features/game/score/side-name";
 import { SignInToSeeWho } from "@/features/game-page/sign-in-to-see-who";
 import { personName } from "@/components/playground/person";
@@ -75,12 +76,11 @@ export function GameDetailClient({
 
     let message = "";
 
-    if (prev.gameStatus !== game.gameStatus) {
-      if (game.gameStatus === "FINALIZED") {
-        message = t("game.live.resultsFinalized");
-      } else if (prev.gameStatus === "FINALIZED") {
-        message = t("game.live.resultsUnfinalized");
-      } else if (game.gameStatus === "IN_PROGRESS") {
+    const isSettled = hasSettledLeagueResult(game);
+    if (isSettled !== hasSettledLeagueResult(prev)) {
+      message = t(isSettled ? "game.live.resultsFinalized" : "game.live.resultsUnfinalized");
+    } else if (prev.gameStatus !== game.gameStatus) {
+      if (game.gameStatus === "IN_PROGRESS") {
         message = t("game.live.gameStarted");
       } else if (game.gameStatus === "COMPLETE") {
         message = t("game.live.gameEnded");

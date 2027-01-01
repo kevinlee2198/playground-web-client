@@ -1,26 +1,34 @@
 "use client";
 
-import { saveGameScore } from "@/features/game-page/score-actions";
+import { reportGameResult, saveGameScore } from "@/features/game-page/score-actions";
 import type { GameDetailFragment, GameSideFragment } from "@/features/game/game-detail.generated";
 import { sideName } from "@/features/game/score/side-name";
+import { totalOf } from "@/features/game/score/side-scores";
 import {
   draftOf,
   draftSchema,
   MAX_SETS,
   type ScoreDraft,
   toSideScores,
+  totalsDraftOf,
 } from "@/features/game-page/scoreboard/score-draft";
+import {
+  draftSettings,
+  isObjecting,
+  isSentAsTotals,
+} from "@/features/game-page/scoreboard/score-entry";
 import { ScoreFields } from "@/features/game-page/scoreboard/score-fields";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
+import { TypographyMuted } from "@/components/ui/typography";
 import { GameStatus } from "@/graphql/enums.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
 import type { useChange } from "@/hooks/use-change";
-import { SportTypeConfig, type SportScoreSettings } from "@/lib/constants";
+import { getSetUnit, SportTypeConfig } from "@/lib/constants";
 import { rulesOf } from "@/features/game/game-rules";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
-import { useRef } from "react";
+import { type ReactNode, useRef } from "react";
 
 function setLimit(metadata: GameMetadataFragment, saved: ScoreDraft): number {
   if (saved.kind === "points") return 0;
@@ -33,6 +41,7 @@ interface ScoreFormProps {
   sideB: GameSideFragment;
   change: ReturnType<typeof useChange>;
   onClose: () => void;
+  children?: ReactNode;
 }
 
 export function ScoreForm({
@@ -41,28 +50,35 @@ export function ScoreForm({
   sideB,
   change: [isSaving, send],
   onClose,
+  children,
 }: ScoreFormProps) {
   const t = useTranslations();
-  const settings: SportScoreSettings = SportTypeConfig[game.sportType].score;
-  const start = game.gameStatus === GameStatus.IN_PROGRESS ? 0 : null;
-  const saved = draftOf(settings, sideA.score, sideB.score, start);
+  const settings = draftSettings(game);
+  const sendsTotals = isSentAsTotals(game);
+  const waitsForOthers = sendsTotals && !game.canSettleResult;
+  const countsSets = sendsTotals && SportTypeConfig[game.sportType].score.kind !== "points";
+  const isLive = game.gameStatus === GameStatus.IN_PROGRESS;
+  const start = isLive ? 0 : null;
+  const nameA = sideName(sideA, game.participationType, t);
+  const nameB = sideName(sideB, game.participationType, t);
+
+  const objects = isObjecting(game);
+  const sender = game.result?.waiting?.sentBy.id === sideB.id ? nameB : nameA;
+
+  function savedDraft(): ScoreDraft {
+    if (!sendsTotals) return draftOf(settings, sideA.score, sideB.score, start);
+    return objects ? totalsDraftOf(null, null) : totalsDraftOf(sideA.score, sideB.score);
+  }
+  const saved = savedDraft();
   const limit = setLimit(game.metadata, saved);
-  const schema = draftSchema(settings, t);
+  const schema = draftSchema(settings, t, countsSets ? MAX_SETS : undefined);
 
   const formRef = useRef<HTMLFormElement>(null);
   const form = useForm({
     defaultValues: { draft: saved },
     onSubmit: ({ value }) => {
-      const [scoreA, scoreB] = toSideScores(schema.parse(value.draft));
-      const input = {
-        gameId: game.id,
-        sides: [
-          { sideId: sideA.id, score: scoreA },
-          { sideId: sideB.id, score: scoreB },
-        ],
-      };
-
-      send((owner) => saveGameScore(owner, input), {
+      const draft = schema.parse(value.draft);
+      const handlers = {
         worked: onClose,
         readAgain: onClose,
         input: () =>
@@ -73,7 +89,26 @@ export function ScoreForm({
               onSubmit: [{ message: t("game.scoreboard.checkScore") }],
             },
           })),
-      });
+      };
+
+      if (sendsTotals && draft.kind === "points") {
+        const totals = [
+          { sideId: sideA.id, total: draft.a },
+          { sideId: sideB.id, total: draft.b },
+        ];
+        send((owner) => reportGameResult(owner, { gameId: game.id, totals }), handlers);
+        return;
+      }
+
+      const [scoreA, scoreB] = toSideScores(draft);
+      const input = {
+        gameId: game.id,
+        sides: [
+          { sideId: sideA.id, score: scoreA },
+          { sideId: sideB.id, score: scoreB },
+        ],
+      };
+      send((owner) => saveGameScore(owner, input), handlers);
     },
     onSubmitInvalid: () =>
       formRef.current?.querySelector<HTMLInputElement>("[aria-invalid=true]")?.focus(),
@@ -89,6 +124,20 @@ export function ScoreForm({
       }}
       className="flex w-md max-w-full flex-col gap-4 max-lg:[&_:is(input,button)]:scroll-mb-[calc(8.5rem+env(safe-area-inset-bottom))]"
     >
+      {objects ? (
+        <TypographyMuted className="tabular-nums">
+          {t("game.result.nothingSent", {
+            sender,
+            score: `${totalOf(sideA.score)}–${totalOf(sideB.score)}`,
+          })}
+        </TypographyMuted>
+      ) : null}
+      {countsSets ? (
+        <TypographyMuted>
+          {t("game.scoreboard.won", { unit: getSetUnit(game.sportType) })}
+        </TypographyMuted>
+      ) : null}
+
       <form.Field name="draft" validators={{ onSubmit: schema }}>
         {(field) => {
           const issues = field.state.meta.errors.filter((issue) => issue !== undefined);
@@ -98,8 +147,8 @@ export function ScoreForm({
                 sport={game.sportType}
                 draft={field.state.value}
                 onChange={field.handleChange}
-                nameA={sideName(sideA, game.participationType, t)}
-                nameB={sideName(sideB, game.participationType, t)}
+                nameA={nameA}
+                nameB={nameB}
                 start={start}
                 limit={limit}
                 isSaving={isSaving}
@@ -111,7 +160,12 @@ export function ScoreForm({
         }}
       </form.Field>
 
-      <div className="flex justify-end gap-2">
+      {sendsTotals && isLive ? (
+        <TypographyMuted>{t("game.scoreboard.sendingEnds")}</TypographyMuted>
+      ) : null}
+
+      <div className="flex flex-wrap justify-end gap-2">
+        {children}
         <Button
           type="button"
           variant="outline"
@@ -122,7 +176,9 @@ export function ScoreForm({
           {t("common.actions.cancel")}
         </Button>
         <Button type="submit" className="min-h-11" disabled={isSaving} focusableWhenDisabled>
-          {isSaving ? t("common.pending.saving") : t("game.scoreboard.save")}
+          {waitsForOthers
+            ? t(isSaving ? "common.pending.sending" : "game.scoreboard.send")
+            : t(isSaving ? "common.pending.saving" : "game.scoreboard.save")}
         </Button>
       </div>
     </form>

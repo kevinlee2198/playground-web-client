@@ -32,13 +32,12 @@ it.each([
   ["planned for exactly now", "2027-01-07T01:30:00Z", "SCHEDULED", ["coming"]],
   ["planned for exactly the first moment of today", MIDNIGHT_IN_NEW_YORK, "SCHEDULED", ["coming"]],
   ["planned for the last moment of yesterday", "2027-01-06T04:59:00Z", "SCHEDULED", ["earlier"]],
-  ["over since this morning", "2027-01-06T15:00:00Z", "FINALIZED", ["coming"]],
+  ["over since this morning", "2027-01-06T15:00:00Z", "COMPLETE", ["coming"]],
   ["live since this evening", "2027-01-07T00:30:00Z", "IN_PROGRESS", ["coming"]],
   ["live since yesterday", "2027-01-06T04:30:00Z", "IN_PROGRESS", ["underWay"]],
   ["cancelled for tomorrow", "2027-01-08T00:00:00Z", "CANCELLED", ["coming"]],
   ["cancelled for yesterday", "2027-01-05T00:00:00Z", "CANCELLED", ["earlier"]],
-  ["forfeited yesterday", "2027-01-05T00:00:00Z", "FORFEITED", ["earlier"]],
-  ["not confirmed since yesterday", "2027-01-05T00:00:00Z", "COMPLETE", ["earlier"]],
+  ["over since yesterday", "2027-01-05T00:00:00Z", "COMPLETE", ["earlier"]],
 ])("puts a game %s in one list", (_what, startDate, gameStatus, lists) => {
   expect(gameThatStarts(startDate, gameStatus)).toEqual(lists);
 });
@@ -62,7 +61,7 @@ it("asks for the coming games soonest first, and for the earlier ones latest fir
       sort: "SCHEDULED_AT_DESC",
       first: 20,
       filter: {
-        statuses: ["SCHEDULED", "COMPLETE", "FINALIZED", "CANCELLED", "FORFEITED"],
+        statuses: ["SCHEDULED", "COMPLETE", "CANCELLED"],
         startBefore: JUST_BEFORE,
       },
     },

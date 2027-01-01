@@ -5,6 +5,8 @@ export const plannedGameFields = {
   revision: 0,
   shareToken: null,
   cancelNote: null,
+  result: null,
+  winnerSide: null,
   localStart: "2026-03-10T15:00",
   startDay: null,
   startedAt: null,

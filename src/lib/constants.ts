@@ -19,27 +19,11 @@ function isValueOf<T extends string>(
   return Object.values<unknown>(values).includes(value);
 }
 
-export const StatusChoices = Object.values(GameStatus).filter(
-  (status) => status !== GameStatus.FINALIZED && status !== GameStatus.FORFEITED,
-);
-export type StatusChoice = (typeof StatusChoices)[number];
-
 export const FeedStatusChoices = [
   GameStatus.SCHEDULED,
   GameStatus.IN_PROGRESS,
   GameStatus.COMPLETE,
 ] as const;
-
-export const StatusesByChoice: Record<StatusChoice, GameStatus[]> = {
-  SCHEDULED: [GameStatus.SCHEDULED],
-  IN_PROGRESS: [GameStatus.IN_PROGRESS],
-  COMPLETE: [GameStatus.COMPLETE, GameStatus.FINALIZED, GameStatus.FORFEITED],
-  CANCELLED: [GameStatus.CANCELLED],
-};
-
-export function hasResult(status: GameStatus): boolean {
-  return status === GameStatus.COMPLETE || status === GameStatus.FINALIZED;
-}
 
 export function isBeforePlay(status: GameStatus): boolean {
   return status === GameStatus.SCHEDULED || status === GameStatus.CANCELLED;
@@ -186,9 +170,7 @@ export const GameStatusBadgeVariant = {
   SCHEDULED: "secondary",
   IN_PROGRESS: "default",
   COMPLETE: "outline",
-  FINALIZED: "outline",
   CANCELLED: "destructive",
-  FORFEITED: "outline",
 } as const satisfies Record<
   GameStatus,
   "default" | "secondary" | "outline" | "destructive"

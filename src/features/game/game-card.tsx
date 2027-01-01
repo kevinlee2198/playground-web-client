@@ -10,6 +10,8 @@ import { gamePath } from "@/features/game/game-link";
 import { GameTime } from "@/features/game/game-time";
 import { GameScore } from "@/features/game/score/game-score";
 import { Matchup } from "@/features/game/score/matchup";
+import { ResultSentence } from "@/features/game/score/result-sentence";
+import { isForfeit, scoreOutcome, statusWords } from "@/features/game/score/result-words";
 import { sideName } from "@/features/game/score/side-name";
 import { sidesScore } from "@/features/game/score/side-scores";
 import { SportIcon } from "@/features/game/sport-icon";
@@ -22,13 +24,12 @@ import {
   getFormatFromMetadata,
   getSportFgClass,
   getSportWashClass,
-  hasResult,
   isKnownSport,
 } from "@/lib/constants";
 import { gameDateTimeAttr, isDateOnly } from "@/lib/game-date";
 import { formatDistance } from "@/lib/location-detection";
 import { cn } from "@/lib/utils";
-import { Calendar, CircleCheck, MapPin } from "lucide-react";
+import { Calendar, MapPin } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import type { GameCardFragment } from "./game-card.generated";
@@ -85,47 +86,38 @@ export function GameCard({
 
   const { sides, participationType } = game;
   const hasSides = sides.length > 0;
+  const showsTotals = !isUpcoming && !isForfeit(game);
   const score =
-    isUpcoming || sides.length !== 2 ? null : sidesScore(sides[0].score, sides[1].score);
+    !showsTotals || sides.length !== 2 ? null : sidesScore(sides[0].score, sides[1].score);
   const chipText = hasSides ? sportFormatLabel : null;
 
-  const statusAriaLabel =
-    t(`game.statusAriaLabel.${game.gameStatus}`) || undefined;
+  const { word, spoken } = statusWords(game, t);
   let statusIndicator: ReactNode;
   if (isLive) {
     statusIndicator = (
       <Badge
-        aria-label={statusAriaLabel}
+        aria-label={spoken}
         className="text-xs bg-live text-live-foreground gap-1.5"
       >
         <BreathingDot className="size-1.5" />
-        {t(`game.status.${game.gameStatus}`)}
+        {word}
       </Badge>
     );
   } else if (isUpcoming) {
     statusIndicator = (
       <span className="block text-xs font-semibold text-muted-foreground tabular-nums">
-        <span className="sr-only">{`${statusAriaLabel}, `}</span>
+        {isComing(game, now) ? <span className="sr-only">{`${spoken}, `}</span> : null}
         <GameTime game={game} style="short" />
       </span>
     );
   } else {
     statusIndicator = (
-      <span className="inline-flex items-center gap-1 text-muted-foreground">
-        <span
-          role={statusAriaLabel ? "img" : undefined}
-          aria-label={statusAriaLabel}
-          className="font-heading text-xs font-bold uppercase tracking-wider"
-        >
-          {t(`game.status.${game.gameStatus}`)}
-        </span>
-        {game.gameStatus === GameStatus.FINALIZED ? (
-          <CircleCheck
-            role="img"
-            aria-label={t("game.scoreboard.confirmed")}
-            className="size-3"
-          />
-        ) : null}
+      <span
+        role={spoken ? "img" : undefined}
+        aria-label={spoken}
+        className="inline-flex font-heading text-xs font-bold uppercase tracking-wider text-muted-foreground"
+      >
+        {word}
       </span>
     );
   }
@@ -204,11 +196,16 @@ export function GameCard({
                   score={score}
                   nameA={sideName(sides[0], participationType, t)}
                   nameB={sideName(sides[1], participationType, t)}
-                  showResult={hasResult(game.gameStatus)}
+                  outcome={scoreOutcome(game)}
                 />
               ) : (
-                <Matchup game={game} showTotals={!isUpcoming} />
+                <Matchup game={game} showTotals={showsTotals} />
               )}
+              <ResultSentence
+                game={game}
+                nameOf={(side) => sideName(side, participationType, t)}
+                className="mt-1 text-center"
+              />
             </div>
           ) : (
             <p className="font-heading text-lg font-bold text-pretty wrap-anywhere">

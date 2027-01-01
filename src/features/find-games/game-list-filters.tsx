@@ -15,11 +15,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { SportType } from "@/graphql/enums.generated";
+import { GameStatus, SportType } from "@/graphql/enums.generated";
 import type { GameFilterInput } from "@/graphql/inputs.generated";
 import { useFormatForViewer } from "@/hooks/use-format-for-viewer";
 import { useLatestParams } from "@/hooks/use-latest-params";
-import { StatusChoices, type StatusChoice } from "@/lib/constants";
 import { focusHeading } from "@/lib/focus-heading";
 import { cn } from "@/lib/utils";
 import { CalendarIcon, X } from "lucide-react";
@@ -29,7 +28,7 @@ export const FILTERS_HEADING_ID = "game-filters-heading";
 
 interface GameListFiltersProps {
   currentFilters: GameFilterInput;
-  statusChoice: StatusChoice | null;
+  statusChoice: GameStatus | null;
 }
 
 function endOfDay(day: Date) {
@@ -117,7 +116,7 @@ export function GameListFilters({ currentFilters, statusChoice }: GameListFilter
         <Select
           value={statusChoice}
           onValueChange={(gameStatus) => changeParams({ gameStatus })}
-          items={StatusChoices.map((status) => ({
+          items={Object.values(GameStatus).map((status) => ({
             value: status,
             label: t(`game.status.${status}`),
           }))}
@@ -126,7 +125,7 @@ export function GameListFilters({ currentFilters, statusChoice }: GameListFilter
             <SelectValue placeholder={t("game.filters.allStatuses")} />
           </SelectTrigger>
           <SelectContent>
-            {StatusChoices.map((status) => (
+            {Object.values(GameStatus).map((status) => (
               <SelectItem key={status} value={status}>
                 {t(`game.status.${status}`)}
               </SelectItem>

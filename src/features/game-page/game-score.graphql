@@ -9,3 +9,75 @@ mutation SaveGameScore($input: SaveGameScoreInput!) {
     }
   }
 }
+
+mutation RecordGameWithoutScore($input: RecordGameWithoutScoreInput!) {
+  recordGameWithoutScore(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation ReportGameResult($input: ReportGameResultInput!) {
+  reportGameResult(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+    ... on InputError {
+      reference
+    }
+    ... on RateLimitedError {
+      reference
+    }
+  }
+}
+
+mutation ConfirmGameResult($input: ConfirmGameResultInput!) {
+  confirmGameResult(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation DisputeGameResult($input: DisputeGameResultInput!) {
+  disputeGameResult(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+    ... on RateLimitedError {
+      reference
+    }
+  }
+}
+
+mutation WithdrawGameResult($input: WithdrawGameResultInput!) {
+  withdrawGameResult(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation ReopenGameResult($input: ReopenGameResultInput!) {
+  reopenGameResult(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation ForfeitGame($input: ForfeitGameInput!) {
+  forfeitGame(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}

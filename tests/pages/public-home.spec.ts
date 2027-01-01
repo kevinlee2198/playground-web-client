@@ -79,7 +79,7 @@ test.describe("Unauthenticated Home Page", () => {
     ).toHaveAttribute("aria-pressed", "true");
   });
 
-  test("while the location is being found, choosing Final asks for every finished status and shows a confirmed game", async ({
+  test("while the location is being found, choosing Final asks for the games that are over", async ({
     unauthenticatedPage,
     next,
   }) => {
@@ -87,8 +87,8 @@ test.describe("Unauthenticated Home Page", () => {
       answer(GamesDocument, ({ input }) => ({
         data: {
           games: mockGameList(
-            input.gameStatuses?.join() === "COMPLETE,FINALIZED,FORFEITED"
-              ? [mockGameCard({ gameStatus: "FINALIZED" })]
+            input.gameStatuses?.join() === "COMPLETE"
+              ? [mockGameCard({ gameStatus: "COMPLETE" })]
               : [],
           ),
         },
@@ -100,7 +100,9 @@ test.describe("Unauthenticated Home Page", () => {
     const final = unauthenticatedPage.getByRole("button", { name: "Final" });
     await final.click();
     await expect(final).toHaveAttribute("aria-pressed", "true");
-    await expect(unauthenticatedPage.getByRole("img", { name: "Confirmed" })).toBeVisible();
+    await expect(
+      unauthenticatedPage.getByRole("img", { name: "Game finished, final score" }),
+    ).toBeVisible();
   });
 
   test("shows Get Started link", async ({ unauthenticatedPage, next }) => {
