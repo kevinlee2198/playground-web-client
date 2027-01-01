@@ -1,0 +1,68 @@
+mutation AddMember($in: CommunityRefInput!, $name: String!, $requestId: ID!) {
+  addMember(in: $in, name: $name, requestId: $requestId) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+    ... on InputError {
+      reference
+    }
+  }
+}
+
+mutation RenameMember($memberId: ID!, $name: String!) {
+  renameMember(memberId: $memberId, name: $name) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+    ... on InputError {
+      reference
+    }
+  }
+}
+
+mutation ChangeMemberRole($memberId: ID!, $role: MemberRole!) {
+  changeMemberRole(memberId: $memberId, role: $role) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation RemoveMember($memberId: ID!) {
+  removeMember(memberId: $memberId) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation InviteMembers($in: CommunityRefInput!, $userIds: [ID!]!) {
+  inviteMembers(in: $in, userIds: $userIds) {
+    __typename
+    ... on InviteMembersResponse {
+      notInvited
+    }
+    ... on RefusedError {
+      reference
+    }
+    ... on InputError {
+      reference
+    }
+    ... on RateLimitedError {
+      reference
+    }
+  }
+}
+
+mutation LeaveCommunity($in: CommunityRefInput!) {
+  leaveCommunity(in: $in) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}

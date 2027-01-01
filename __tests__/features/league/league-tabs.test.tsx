@@ -9,7 +9,7 @@ vi.mock("@/i18n/navigation", () => ({
 }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(address.search) }));
 
-import { LeagueTabs } from "@/features/league/league-tabs";
+import { PageTabs } from "@/components/playground/page-tabs";
 import { SeasonSelect } from "@/features/league/season-select";
 import { LatestParamsProvider } from "@/hooks/use-latest-params";
 import { renderWithMessages } from "../../helpers/render-with-messages";
@@ -27,7 +27,12 @@ function renderLeague(search = "") {
         ]}
         seasonId="72"
       />
-      <LeagueTabs games="the games" table="the table" teams="the teams" />
+      <PageTabs
+        tabs={[
+          { value: "games", label: "Games", content: "the games" },
+          { value: "table", label: "Table", content: "the table" },
+        ]}
+      />
     </LatestParamsProvider>,
   );
 }
@@ -59,6 +64,12 @@ it("opens a tab without reading the page again", () => {
 
   expect(pushState).toHaveBeenCalledExactlyOnceWith(null, "", "?tab=table");
   expect(push).not.toHaveBeenCalled();
+});
+
+it("shows the first tab when the address names one that this person does not have", () => {
+  renderLeague("tab=people");
+
+  expect(screen.getByRole("tab", { name: "Games" })).toHaveAttribute("aria-selected", "true");
 });
 
 it("opens the chosen season on the tab pressed while it is loading", async () => {

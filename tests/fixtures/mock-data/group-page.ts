@@ -14,9 +14,12 @@ export function mockGroup(overrides: Partial<Group> = {}): Group {
     sportType: "BASKETBALL",
     status: "ACTIVE",
     timezone: "America/New_York",
+    viewerMember: { id: "member-ada" },
     canUpdate: false,
     canAddGame: true,
     canLeave: true,
+    canInvite: false,
+    canAddMember: false,
     ...overrides,
   };
 }

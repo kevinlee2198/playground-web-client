@@ -26,6 +26,7 @@ import { ChatRoomRoleBadgeVariant } from "@/lib/constants";
 import { focusHeading } from "@/lib/focus-heading";
 import { isFocusLost } from "@/lib/focused-control";
 import type { ReadResult } from "@/lib/graphql/read-for";
+import { othersNearestFirst } from "@/lib/others-nearest-first";
 import { LogOut, UserPlus } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
@@ -64,9 +65,7 @@ function rowAround(button: HTMLElement) {
 function firstButtonsOfOtherRows(button: HTMLElement) {
   const row = rowAround(button);
   const rows = [...row.parentElement!.querySelectorAll("[role=group]")];
-  const index = rows.indexOf(row);
-  const nearestFirst = [...rows.slice(index + 1), ...rows.slice(0, index).toReversed()];
-  return nearestFirst.flatMap((other) => other.querySelector("button") ?? []);
+  return othersNearestFirst(rows, row).flatMap((other) => other.querySelector("button") ?? []);
 }
 
 interface MembersToRead {

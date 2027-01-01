@@ -1,20 +1,20 @@
 "use client";
 
+import { useMoveOn } from "@/components/playground/arrival";
+import { nameRefused, nameSchema } from "@/components/playground/name-form";
 import { Button } from "@/components/ui/button";
 import { FormComboboxField, FormTextField } from "@/components/ui/form-field";
 import { SportType } from "@/graphql/enums.generated";
 import { useChange } from "@/hooks/use-change";
 import { deviceTimeZone } from "@/hooks/use-viewer-time-zone";
-import { useRouter } from "@/i18n/navigation";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { createGroup } from "./actions";
-import { groupNameSchema, nameRefused } from "./group-name-form";
 
 export function NewGroupForm() {
   const t = useTranslations();
-  const router = useRouter();
+  const moveOn = useMoveOn();
   const [isSaving, send] = useChange();
   const [requestId] = useState(() => crypto.randomUUID());
   const formRef = useRef<HTMLFormElement>(null);
@@ -33,7 +33,7 @@ export function NewGroupForm() {
             timezone: deviceTimeZone(),
           }),
         {
-          worked: ({ group }) => router.push(`/group/${group.id}`),
+          worked: ({ group }) => moveOn(`/group/${group.id}`),
           input: () => {
             form.setFieldMeta("name", nameRefused(t));
             focusName();
@@ -52,13 +52,14 @@ export function NewGroupForm() {
       }}
       className="space-y-4"
     >
-      <form.Field name="name" validators={{ onSubmit: groupNameSchema(t) }}>
+      <form.Field name="name" validators={{ onSubmit: nameSchema(t) }}>
         {(field) => (
           <FormTextField
             field={field}
             label={t("game.answers.bring.name")}
             required
             readOnly={isSaving}
+            autoComplete="off"
           />
         )}
       </form.Field>

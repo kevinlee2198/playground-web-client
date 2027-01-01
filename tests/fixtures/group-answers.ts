@@ -10,7 +10,10 @@ import type { GroupDateFragment } from "@/features/group/group-date.generated";
 import { GroupPageDocument } from "@/features/group/group-page.generated";
 import { GroupDatesDocument } from "@/features/group/reads/group-dates.generated";
 import { GroupGamesDocument } from "@/features/group/reads/group-games.generated";
+import type { ListedMember } from "@/features/membership/reads/load-members";
 import { answer } from "./graphql-mock";
+import { answerGroupMembers } from "./member-answers";
+import { mockMember } from "./mock-data/members";
 import { mockGameList } from "./mock-data/game-cards";
 import { mockGroup, mockGroupDates } from "./mock-data/group-page";
 import { mockGroupGamesOfDay, mockGroupPeople } from "./mock-data/groups";
@@ -25,12 +28,15 @@ export function answerGroupGames(
     underWay = [],
     dates = [],
     results = [],
+    people = () => [mockMember()],
   }: {
     underWay?: GameCardFragment[];
     dates?: GroupDateFragment[];
     results?: GameCardFragment[];
+    people?: () => ListedMember[];
   } = {},
 ) {
+  answerGroupMembers(next, people);
   next.onFetch(
     answer(GroupDatesDocument, () => ({ data: { group: { games: mockGroupDates(dates) } } })),
   );

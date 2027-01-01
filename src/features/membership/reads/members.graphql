@@ -1,0 +1,40 @@
+query GroupMembers($groupId: ID!, $nameContains: String, $first: Int!, $after: String) {
+  group(id: $groupId) {
+    members(first: $first, after: $after, filter: { nameContains: $nameContains }) {
+      edges {
+        node {
+          ...MemberRow
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+}
+
+query LeagueMembers(
+  $leagueId: ID!
+  $seasonId: ID!
+  $nameContains: String
+  $first: Int!
+  $after: String
+) {
+  league(idOrSlug: $leagueId) {
+    members(first: $first, after: $after, filter: { nameContains: $nameContains }) {
+      edges {
+        node {
+          ...MemberRow
+          teams(seasonId: $seasonId) {
+            name
+          }
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+}

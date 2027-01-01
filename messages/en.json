@@ -1061,6 +1061,11 @@
       },
       "legend": "P: played, W: won, T: tied, L: lost",
       "confirmedOnly": "Only confirmed results count."
+    },
+    "leave": {
+      "action": "Leave the league",
+      "title": "Leave this league?",
+      "description": "You are taken off your teams and out of the league's coming games."
     }
   },
   "groups": {
@@ -1093,6 +1098,35 @@
       "action": "Close the group",
       "title": "Close this group?",
       "description": "Coming games are cancelled. Played games stay."
+    }
+  },
+  "membership": {
+    "title": "People",
+    "findByName": "Find by name",
+    "noAccount": "No account",
+    "role": {
+      "ADMIN": "Organizer",
+      "SCOREKEEPER": "Scorekeeper"
+    },
+    "invite": "Invite",
+    "addName": "Add a name",
+    "addNameDescription": "For somebody without an account.",
+    "changeName": "Change the name",
+    "make": {
+      "ADMIN": "Make organizer",
+      "SCOREKEEPER": "Make scorekeeper",
+      "MEMBER": "Make member"
+    },
+    "remove": {
+      "title": "Remove {name}?",
+      "fromGroup": "They are taken out of its coming games, with the people they brought.",
+      "fromLeague": "They are taken off their teams and out of the league's coming games."
+    },
+    "onlyOrganizer": {
+      "title": "Make somebody else an organizer first",
+      "titleOrClose": "Make somebody else an organizer first, or close the group",
+      "description": "You are the only organizer.",
+      "action": "Show the people"
     }
   },
   "venues": {

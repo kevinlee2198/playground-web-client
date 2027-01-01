@@ -135,8 +135,9 @@ describe("generated documents", () => {
 
   it("ask for every action of each enum they ask an action of, but those whose screen is not built yet", () => {
     const withoutAScreenYet = [
-      "GroupAction.ADD_MEMBER",
-      "GroupAction.INVITE",
+      "LeagueAction.UPDATE",
+      "MemberAction.CLAIM",
+      "MemberAction.RELEASE",
     ];
     const asked = new Set(
       questions.map(({ about, action }) => `${actionsAbout(about).name}.${action}`),
