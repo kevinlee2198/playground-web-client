@@ -17,7 +17,7 @@ export function ResultSentence<TSide extends { id: string }>({
 }: ResultSentenceProps<TSide>) {
   const t = useTranslations();
   const winner = game.sides.find(({ id }) => id === game.winnerSide?.id);
-  const sentence = resultSentence(game,winner ? nameOf(winner) : null, t);
+  const sentence = resultSentence(game, winner ? nameOf(winner) : null, t);
   if (!sentence) return null;
   return (
     <TypographySmall as="p" className={cn("leading-snug wrap-anywhere", className)}>
