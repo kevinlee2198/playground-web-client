@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { isValidElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { loadAccountState as LoadAccountState } from "@/components/auth/load-account-state";
@@ -138,8 +138,9 @@ describe("pageFor", () => {
       loadAccountState.mockResolvedValue({ kind: "loaded", data: state });
 
       await open(needs);
+      await act(() => vi.dynamicImportSettled());
 
-      expect(await screen.findByRole("heading", { level: 1, name: title })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 1, name: title })).toBeInTheDocument();
       expect(page).not.toHaveBeenCalled();
     });
 
