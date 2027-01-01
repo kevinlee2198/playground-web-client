@@ -10,8 +10,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { useChange } from "@/hooks/use-change";
-import type { ChangeError, Outcome, Owner } from "@/lib/graphql/change";
+import { type ErrorWithoutInput, useChange } from "@/hooks/use-change";
+import type { Outcome, Owner } from "@/lib/graphql/change";
 import { useTranslations } from "next-intl";
 
 interface ChooseSideDialogProps {
@@ -24,7 +24,7 @@ interface ChooseSideDialogProps {
   act: (
     owner: Owner,
     winnerSideId: string | null,
-  ) => Promise<Outcome<unknown, ChangeError & { __typename: "RefusedError" }>>;
+  ) => Promise<Outcome<unknown, ErrorWithoutInput>>;
   onDone: () => void;
 }
 

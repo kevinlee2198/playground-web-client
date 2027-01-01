@@ -11,9 +11,9 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { FormTextareaField } from "@/components/ui/form-field";
-import { useChange } from "@/hooks/use-change";
+import { type ErrorWithoutInput, useChange } from "@/hooks/use-change";
 import { NOTE_MAX_LENGTH } from "@/lib/constants";
-import type { ChangeError, Outcome, Owner } from "@/lib/graphql/change";
+import type { Outcome, Owner } from "@/lib/graphql/change";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { useRef } from "react";
@@ -32,12 +32,7 @@ interface NoteDialogProps {
   submit: string;
   submitting: string;
   isDestructive?: boolean;
-  act: (
-    owner: Owner,
-    note: string,
-  ) => Promise<
-    Outcome<unknown, ChangeError & { __typename: "RefusedError" | "RateLimitedError" }>
-  >;
+  act: (owner: Owner, note: string) => Promise<Outcome<unknown, ErrorWithoutInput>>;
   onDone: () => void;
 }
 
