@@ -77,7 +77,7 @@ const ABOUT_THE_DAYS = [
 interface WeeklyGameFormProps {
   opened: WeeklyGameValues;
   today: string;
-  existing?: Pick<OpenedWeeklyGameFragment, "firstDay" | "everyWeeks">;
+  existing?: Pick<OpenedWeeklyGameFragment, "firstDay" | "everyWeeks" | "skipDates">;
   isSaving: boolean;
   isInputRefused: boolean;
   onEdit: () => void;
@@ -118,6 +118,7 @@ export function WeeklyGameForm({
   } = useSelector(form.store, ({ values }) => values);
   const formats = sportType ? getFormats(sportType) : [];
   const keepsDays = existing && !hasOtherDays;
+  const losesSkipDates = existing?.skipDates.some((date) => date >= firstDay);
 
   function suggestPlaces(format: SportFormat | undefined) {
     if (existing || form.getFieldMeta("places")?.isDirty) return;
@@ -266,7 +267,12 @@ export function WeeklyGameForm({
               )}
             </form.Field>
             <Consequence>
-              {everyWeeks > 1 ? t("groups.weekly.form.weeksCount") : null}
+              {[
+                everyWeeks > 1 ? t("groups.weekly.form.weeksCount") : null,
+                losesSkipDates ? t("groups.weekly.otherDays.skipDates") : null,
+              ]
+                .filter(Boolean)
+                .join(" ")}
             </Consequence>
           </div>
 
