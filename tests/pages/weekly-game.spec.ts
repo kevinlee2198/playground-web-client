@@ -349,6 +349,17 @@ test("an organizer changes the days: the old one ends, and the new one is filled
   await expect(page.getByRole("heading", { level: 1, name: "Weekly game" })).toBeFocused();
 });
 
+test("a weekly game that goes on is not followed by a second one", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  answerNewWeeklyGamePage(next, { ended: () => mockOpenedWeeklyGame({ lastDay: null }) });
+  await page.goto(`${GROUP}/weekly-game?after=series-1`);
+
+  await expect(page.getByText("Page not found")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save" })).toHaveCount(0);
+});
+
 test("a member does not find a weekly game's own page", async ({
   authenticatedPage: page,
   next,

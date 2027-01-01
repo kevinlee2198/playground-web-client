@@ -37,7 +37,7 @@ async function renderNewWeeklyGame({ params, searchParams }: PageProps) {
     "person",
     NewWeeklyGamePageDocument,
     { groupId, endedId, hasEnded: endedId !== "" },
-    ({ group }) => group,
+    ({ group }) => (endedId && !group?.series?.lastDay ? null : group),
   );
   if (read.kind === "signIn") return <SignInState />;
   if (read.kind === "failed") return <PageNotLoaded />;
