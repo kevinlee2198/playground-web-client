@@ -8,6 +8,7 @@ export interface SeasonGamesOf {
   seasonId: string;
   timezone: string;
   leagueTeamId?: string;
+  divisionId?: string;
 }
 
 const MOST_AT_ONCE = 100;
@@ -16,12 +17,12 @@ export function seasonGameLists({
   leagueId,
   seasonId,
   timezone,
-  leagueTeamId,
+  ...of
 }: SeasonGamesOf): Record<"coming" | "underWay" | "earlier", SeasonGameList> {
   const startOfToday = Temporal.Now.zonedDateTimeISO(timezone).startOfDay().toInstant();
   const beforeToday = {
     startBefore: startOfToday.subtract({ milliseconds: 1 }).toString(),
-    leagueTeamId,
+    ...of,
   };
   const season = { leagueId, seasonId };
 
@@ -30,7 +31,7 @@ export function seasonGameLists({
       ...season,
       sort: GameSort.SCHEDULED_AT_ASC,
       first: 20,
-      filter: { startAfter: startOfToday.toString(), leagueTeamId },
+      filter: { startAfter: startOfToday.toString(), ...of },
     },
     underWay: {
       ...season,
