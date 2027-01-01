@@ -73,6 +73,8 @@ export function mockOpenedWeeklyGame(
       basketballFormat: "FIVE_ON_FIVE",
       periods: 4,
     },
+    lastDay: null,
+    skipDates: [],
     comingGames: [
       mockTouchedGame("date-1", "2031-01-09"),
       mockTouchedGame("date-2", "2031-01-16"),

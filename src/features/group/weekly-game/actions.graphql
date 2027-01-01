@@ -19,6 +19,27 @@ mutation ChangeWeeklyGame($input: UpdateGameSeriesInput!) {
   }
 }
 
+mutation AddSkipDate($input: GameSeriesSkipDateInput!) {
+  addGameSeriesSkipDate(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+    ... on InputError {
+      reference
+    }
+  }
+}
+
+mutation RemoveSkipDate($input: GameSeriesSkipDateInput!) {
+  removeGameSeriesSkipDate(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
 mutation SetAlwaysIn($seriesId: ID!, $alwaysIn: Boolean!, $memberId: ID) {
   setAlwaysIn(seriesId: $seriesId, alwaysIn: $alwaysIn, memberId: $memberId) {
     __typename

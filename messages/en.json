@@ -1147,6 +1147,13 @@
         "leaves": "{count, plural, one {{games} was changed by hand and keeps its own values.} other {{games} were changed by hand and keep their own values.}}",
         "teamsKeepFormat": "A game that has teams keeps its format."
       },
+      "skip": {
+        "title": "No game on",
+        "date": "Date",
+        "add": "Add",
+        "cancelInstead": "For a game that is already there, cancel the game.",
+        "chooseAnother": "There would be no game on that date anyway. Choose another one."
+      },
       "then": "{weeks, plural, =1 {Then every {days}} other {Then every second week on {days}}}. Answers open two weeks before.",
       "every": "{weeks, plural, =1 {Every {days}} other {Every second week on {days}}}. Answers open two weeks before.",
       "from": "{weeks, plural, =1 {Every {days}} other {Every second week on {days}}} from {day}. Answers open two weeks before.",

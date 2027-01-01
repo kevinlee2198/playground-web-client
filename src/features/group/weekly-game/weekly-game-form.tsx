@@ -21,8 +21,7 @@ import { useTranslations } from "next-intl";
 import { type ReactNode, useRef } from "react";
 import { z } from "zod";
 import { DaysField } from "./days-field";
-
-const YEARS_AHEAD = 2;
+import { daysFrom } from "./days-from";
 
 export interface WeeklyGameValues {
   name: string;
@@ -39,13 +38,6 @@ export interface WeeklyGameValues {
   places: number | undefined;
   place: PickedPlace | null;
   court: string;
-}
-
-function daysFrom(day: string) {
-  const earliest = new Date(`${day}T12:00`);
-  const latest = new Date(earliest);
-  latest.setFullYear(earliest.getFullYear() + YEARS_AHEAD);
-  return { earliest, latest };
 }
 
 function weeklyGameSchema(t: Translator) {

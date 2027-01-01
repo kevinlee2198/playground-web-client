@@ -1,11 +1,17 @@
 "use server";
 
-import type { CreateGameSeriesInput, UpdateGameSeriesInput } from "@/graphql/inputs.generated";
+import type {
+  CreateGameSeriesInput,
+  GameSeriesSkipDateInput,
+  UpdateGameSeriesInput,
+} from "@/graphql/inputs.generated";
 import { change, type Owner } from "@/lib/graphql/change";
 import { refresh } from "next/cache";
 import {
+  AddSkipDateDocument,
   ChangeWeeklyGameDocument,
   CreateWeeklyGameDocument,
+  RemoveSkipDateDocument,
   SetAlwaysInDocument,
   type SetAlwaysInMutationVariables,
 } from "./actions.generated";
@@ -18,6 +24,18 @@ export async function createWeeklyGame(owner: Owner, input: CreateGameSeriesInpu
 
 export async function changeWeeklyGame(owner: Owner, input: UpdateGameSeriesInput) {
   const outcome = await change(owner, ChangeWeeklyGameDocument, { input });
+  if (outcome.kind === "worked") refresh();
+  return outcome;
+}
+
+export async function addSkipDate(owner: Owner, input: GameSeriesSkipDateInput) {
+  const outcome = await change(owner, AddSkipDateDocument, { input });
+  if (outcome.kind === "worked") refresh();
+  return outcome;
+}
+
+export async function removeSkipDate(owner: Owner, input: GameSeriesSkipDateInput) {
+  const outcome = await change(owner, RemoveSkipDateDocument, { input });
   if (outcome.kind === "worked") refresh();
   return outcome;
 }

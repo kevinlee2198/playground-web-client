@@ -5,13 +5,17 @@ vi.mock("@/lib/env", () => ({ env: { API_SERVER_URL: "http://backend" } }));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
 import {
+  addSkipDate,
   changeWeeklyGame,
   createWeeklyGame,
+  removeSkipDate,
   setAlwaysIn,
 } from "@/features/group/weekly-game/actions";
 import {
+  AddSkipDateDocument,
   ChangeWeeklyGameDocument,
   CreateWeeklyGameDocument,
+  RemoveSkipDateDocument,
   SetAlwaysInDocument,
 } from "@/features/group/weekly-game/actions.generated";
 import type { CreateGameSeriesInput } from "@/graphql/inputs.generated";
@@ -43,6 +47,22 @@ describeChange("changeWeeklyGame", {
   document: ChangeWeeklyGameDocument,
   answer: { updateGameSeries: { __typename: "UpdateGameSeriesResponse" } },
   input: weeklyChange,
+});
+
+const skipped = { seriesId: "series-1", date: "2031-01-30" };
+describeChange("addSkipDate", {
+  call: (owner) => addSkipDate(owner, skipped),
+  document: AddSkipDateDocument,
+  answer: { addGameSeriesSkipDate: { __typename: "AddGameSeriesSkipDateResponse" } },
+  input: skipped,
+  checksInput: true,
+});
+
+describeChange("removeSkipDate", {
+  call: (owner) => removeSkipDate(owner, skipped),
+  document: RemoveSkipDateDocument,
+  answer: { removeGameSeriesSkipDate: { __typename: "RemoveGameSeriesSkipDateResponse" } },
+  input: skipped,
 });
 
 const variables = { seriesId: "series-1", alwaysIn: true };

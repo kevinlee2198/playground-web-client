@@ -4,6 +4,7 @@ import { SignInState } from "@/components/playground/sign-in-state";
 import { TypographyH1, TypographyMuted } from "@/components/ui/typography";
 import { todayAt } from "@/features/group/today-at";
 import { ChangeWeeklyGame } from "@/features/group/weekly-game/change-weekly-game";
+import { SkipDates } from "@/features/group/weekly-game/skip-dates";
 import { WeeklyGamePageDocument } from "@/features/group/weekly-game/weekly-game-pages.generated";
 import { readFor } from "@/lib/graphql/read-for";
 import type { Metadata } from "next";
@@ -36,6 +37,7 @@ async function renderWeeklyGame(params: PageProps["params"]) {
   if (read.kind === "notFound" || !read.data.series?.canUpdate) notFound();
 
   const { name: groupName, timezone, series: weeklyGame } = read.data;
+  const today = todayAt(timezone);
   const t = await getTranslations();
 
   return (
@@ -46,7 +48,10 @@ async function renderWeeklyGame(params: PageProps["params"]) {
         </TypographyH1>
         <TypographyMuted className="wrap-anywhere">{groupName}</TypographyMuted>
       </div>
-      <ChangeWeeklyGame groupId={groupId} weeklyGame={weeklyGame} today={todayAt(timezone)} />
+      <div className="space-y-10">
+        <ChangeWeeklyGame groupId={groupId} weeklyGame={weeklyGame} today={today} />
+        <SkipDates weeklyGame={weeklyGame} today={today} />
+      </div>
     </div>
   );
 }
