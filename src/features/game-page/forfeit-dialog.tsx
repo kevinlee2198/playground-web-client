@@ -10,10 +10,9 @@ interface ForfeitDialogProps {
   game: GameDetailFragment;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  finalFocus?: () => HTMLElement | null;
 }
 
-export function ForfeitDialog({ game, open, onOpenChange, finalFocus }: ForfeitDialogProps) {
+export function ForfeitDialog({ game, open, onOpenChange }: ForfeitDialogProps) {
   const t = useTranslations();
   const [sideA, sideB] = game.sides;
 
@@ -21,7 +20,6 @@ export function ForfeitDialog({ game, open, onOpenChange, finalFocus }: ForfeitD
     <ChooseSideDialog
       open={open}
       onOpenChange={onOpenChange}
-      finalFocus={finalFocus}
       title={t("game.result.forfeitQuestion.title")}
       description={t("game.result.forfeitQuestion.description")}
       choices={[
