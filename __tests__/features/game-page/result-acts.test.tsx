@@ -206,6 +206,39 @@ describe("what a person may do with a result", () => {
   });
 });
 
+describe("the winner's mark", () => {
+  it.each<[string, Game, string[]]>([
+    ["a league score that is typed but not sent", { ...league, result: notConfirmed() }, []],
+    ["one that is sent", sent, []],
+    [
+      "one the teams disagree about",
+      { ...league, result: notConfirmed(waiting({ isDisputed: true })) },
+      [],
+    ],
+    ["a confirmed one", confirmed, ["Team Alpha"]],
+    [
+      "the score of a game in no league",
+      { gameStatus: GameStatus.COMPLETE, sides: scored },
+      ["Team Alpha"],
+    ],
+  ])("of %s", (_what, game, winners) => {
+    show(game);
+
+    expect(
+      screen.queryAllByText("Winner").map((mark) => mark.closest("p")?.lastChild?.textContent),
+    ).toEqual(winners);
+  });
+
+  it("is not a tie either while nobody has confirmed equal scores", () => {
+    const sides = teamSides(pointsScore(21), pointsScore(21));
+    const { rerender } = show({ ...sent, sides });
+    expect(screen.queryByText("Tie")).toBeNull();
+
+    rerender(block({ ...confirmed, sides }));
+    expect(screen.getByText("Tie")).toBeInTheDocument();
+  });
+});
+
 describe("what the teams read about a score that waits", () => {
   const friday = "2027-01-08T19:05:00Z";
 

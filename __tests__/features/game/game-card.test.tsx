@@ -139,18 +139,24 @@ describe("GameCard", () => {
     expect(within(status).queryByRole("img")).not.toBeInTheDocument();
   });
 
-  it("says that a league score is not confirmed, and still who leads it to the win", () => {
+  it.each([
+    ["in no league", null, GameResultState.FINAL, "Final", ["Team Alpha"]],
+    ["in a league and confirmed", GameKind.REGULAR, GameResultState.FINAL, "Final", ["Team Alpha"]],
+    [
+      "in a league and not confirmed",
+      GameKind.REGULAR,
+      GameResultState.NOT_CONFIRMED,
+      "Not confirmed yet",
+      [],
+    ],
+  ])("marks the winner of a game %s only when its score counts", (_what, kind, state, word, winners) => {
     renderWithMessages(
-      <GameCard
-        game={basketballGameCard({
-          kind: GameKind.REGULAR,
-          result: mockResult({ state: GameResultState.NOT_CONFIRMED }),
-        })}
-      />,
+      <GameCard game={basketballGameCard({ kind, result: mockResult({ state }) })} />,
     );
-    expect(screen.getByText("Not confirmed yet")).not.toHaveAttribute("role");
-    expect(screen.queryByText("Final")).toBeNull();
-    expect(screen.getByText("Winner").closest("p")).toHaveTextContent("Team Alpha");
+    expect(screen.getByText(word).hasAttribute("role")).toBe(state === GameResultState.FINAL);
+    expect(
+      screen.queryAllByText("Winner").map((mark) => mark.closest("p")?.lastChild?.textContent),
+    ).toEqual(winners);
   });
 
   it.each([

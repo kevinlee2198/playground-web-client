@@ -56,7 +56,7 @@ export function hasSettledLeagueResult(
 export type ScoreOutcome = "a" | "b" | "tie" | null;
 
 export function scoreOutcome({ result, winnerSide, sides }: GameWithResult): ScoreOutcome {
-  if (!result) return null;
+  if (!result || result.state === GameResultState.NOT_CONFIRMED) return null;
   if (!winnerSide) return "tie";
   return winnerSide.id === sides[0].id ? "a" : "b";
 }

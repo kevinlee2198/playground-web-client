@@ -87,6 +87,7 @@ test("one captain sends a score, and the other confirms it", async ({
   await expect(main.getByText("Sent by Reds. Blues have to confirm it.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Change Score" })).toBeFocused();
   await expect(page.getByRole("button", { name: "Take Back" })).toBeVisible();
+  await expect(main.getByText("Winner")).toHaveCount(0);
   expect(sent).toEqual([{ gameId: "game-1", totals: totals(21, 18) }]);
 
   answerLeagueGame(next, {
@@ -114,6 +115,7 @@ test("one captain sends a score, and the other confirms it", async ({
   await confirm.press("Enter");
 
   await expect(main.getByText("Final", { exact: true })).toBeVisible();
+  await expect(main.getByText("Winner")).toHaveCount(1);
   await expect(confirm).toHaveCount(0);
   await expect(page.locator("#game-status")).toBeFocused();
   expect(confirmed).toEqual([{ gameId: "game-1", totals: totals(21, 18) }]);
