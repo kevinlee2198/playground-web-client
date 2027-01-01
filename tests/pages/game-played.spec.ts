@@ -9,8 +9,9 @@ import { SearchUsersDocument } from "@/features/search/reads/search-users.genera
 import type { LogGameInput } from "@/graphql/inputs.generated";
 import { answerGamePage } from "../fixtures/game-answers";
 import { answer } from "../fixtures/graphql-mock";
-import { answerGroupsToAddTo } from "../fixtures/group-answers";
-import { MADE_UP_TOKEN, mockLoggedGame } from "../fixtures/mock-data/games";
+import { answerGroupsToAddTo, answerPlayedInGroup } from "../fixtures/group-answers";
+import { belongsToGroup, MADE_UP_TOKEN, mockLoggedGame } from "../fixtures/mock-data/games";
+import { mockScoredSides, sundayTennis, tuesdayHoops } from "../fixtures/mock-data/groups";
 import { mockFoundUser, mockFoundUsers } from "../fixtures/mock-data/search";
 import { mockVenue } from "../fixtures/mock-data/venue";
 import { scrollsSideways } from "../fixtures/scrolls-sideways";
@@ -126,6 +127,10 @@ test("the form for a played game makes room at once on the way back to planning"
 }) => {
   const answered = Promise.withResolvers<void>();
   answerViewer(next);
+  answerGroupsToAddTo(next);
+  await page.goto(ADDRESS);
+  const played = page.getByRole("group", { name: "Who played?" });
+  await expect(played).toBeVisible();
   next.onFetch(
     answer(GroupsToAddToDocument, async () => {
       await answered.promise;
@@ -133,9 +138,6 @@ test("the form for a played game makes room at once on the way back to planning"
       return { data: { myGroups: { edges: [], pageInfo } } };
     }),
   );
-  await page.goto(ADDRESS);
-  const played = page.getByRole("group", { name: "Who played?" });
-  await expect(played).toBeVisible();
   const plan = page.getByRole("link", { name: "Plan a game" });
   await plan.click();
 
@@ -152,6 +154,7 @@ test("a 5v5 game with an account and a typed name is saved, and opens with its l
   answerSearch(next);
   answerGamePage(next, mockLoggedGame());
   const sent = answerSave(next);
+  answerGroupsToAddTo(next);
   await page.goto(ADDRESS);
   await choose(page, "Select a sport", "Basketball");
   await choose(page, "Select a format", "5v5");
@@ -186,6 +189,86 @@ test("a 5v5 game with an account and a typed name is saved, and opens with its l
   ]);
 });
 
+const groupPeople = [
+  { id: "member-1", name: "Priya Shah", user: { id: "priya-id", username: "priya" } },
+  { id: "member-2", name: "Kim" },
+  { id: "member-3", name: "Jamie" },
+];
+
+test("a member adds a game of their group, with two of its people, and only the group sees it", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  answerGroupsToAddTo(next, [tuesdayHoops, sundayTennis]);
+  answerPlayedInGroup(next, groupPeople, [{ sides: mockScoredSides }]);
+  answerGamePage(
+    next,
+    mockLoggedGame({ ...belongsToGroup, visibility: "PRIVATE", shareToken: null }),
+  );
+  const sent: LogGameInput[] = [];
+  next.onFetch(
+    answer(LogGameDocument, ({ input }) => {
+      sent.push(input);
+      const game = { id: "game-logged-1", shareToken: null };
+      return { data: { logGame: { __typename: "LogGameResponse" as const, game } } };
+    }),
+  );
+  await page.goto(`${ADDRESS}?group=group-1&day=2026-12-29`);
+  await expect(page.getByText("Tuesday Hoops has a game that day:")).toBeVisible();
+  await expect(page.getByRole("link", { name: "7:00 PM · Reds vs Blues · 21–18" })).toBeVisible();
+  await choose(page, "Select a sport", "Baseball");
+  await side(page, "Team 1").getByRole("button", { name: /^Priya Shah/ }).click();
+  await side(page, "Team 2").getByRole("button", { name: "Kim", exact: true }).click();
+  await expect(page.getByText("Who can see this: Only Tuesday Hoops")).toBeVisible();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+
+  await expect(page).toHaveURL(/\/en\/game\/game-logged-1$/);
+  await expect(
+    page.getByRole("main").getByText("Who can see this: Only Tuesday Hoops"),
+  ).toBeVisible();
+  expect(sent).toEqual([
+    expect.objectContaining({
+      groupId: "group-1",
+      visibility: "PRIVATE",
+      sides: [
+        { athletes: [{ userId: TEST_BACKEND_USER_ID }, { userId: "priya-id" }] },
+        { athletes: [{ memberId: "member-2" }] },
+      ],
+    }),
+  ]);
+});
+
+test("the keyboard chooses several of the group's people, and keeps its place when the group changes", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  answerViewer(next);
+  answerGroupsToAddTo(next, [tuesdayHoops, sundayTennis]);
+  answerPlayedInGroup(next, groupPeople);
+  await page.goto(`${ADDRESS}?group=group-1`);
+  await choose(page, "Select a sport", "Baseball");
+  const teamTwo = side(page, "Team 2");
+  const nameIn = (name: string) => teamTwo.getByRole("button", { name, exact: true });
+  await expect(nameIn("Kim")).toBeVisible();
+  await nameIn("Kim").focus();
+  await page.keyboard.press("Enter");
+  await expect(nameIn("Jamie")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(nameIn("Remove Jamie")).toBeVisible();
+
+  const group = page.getByRole("combobox", { name: "Group" });
+  await group.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(group).toContainText("Sunday Tennis");
+  await expect(
+    page.getByText("No longer chosen, because they are only in Tuesday Hoops: Kim and Jamie"),
+  ).toBeVisible();
+  await expect(group).toBeFocused();
+  await expect(nameIn("Remove Kim")).toHaveCount(0);
+  await expect(teamTwo.getByRole("list", { name: "Sunday Tennis" })).toBeVisible();
+});
+
 test("Enter in the court does not save a game that is not finished", async ({
   authenticatedPage: page,
   next,
@@ -193,6 +276,7 @@ test("Enter in the court does not save a game that is not finished", async ({
   next.onFetch(answer(ChosenVenueDocument,() => ({ data: { venue: mockVenue() } })));
   answerGamePage(next, mockLoggedGame());
   const sent = answerSave(next);
+  answerGroupsToAddTo(next);
   await page.goto(`${ADDRESS}?venue=9`);
   await choose(page, "Select a sport", "Baseball");
   await page.getByLabel("Court or field").fill("Court 3");
@@ -246,6 +330,7 @@ test("with the keyboard an earlier name is added and an unfinished time correcte
     }),
   );
   const sent = answerSave(next);
+  answerGroupsToAddTo(next);
   await page.goto(`${ADDRESS}?day=2026-11-22`);
   await choose(page, "Select a sport", "Tennis");
   await choose(page, "Select a format", "Singles");
@@ -280,6 +365,7 @@ test("with the keyboard an earlier name is added and an unfinished time correcte
 
 test("a time nobody entered does not look like one", async ({ authenticatedPage: page, next }) => {
   answerViewer(next);
+  answerGroupsToAddTo(next);
   await page.goto(ADDRESS);
   await choose(page, "Select a sport", "Baseball");
   const time = page.getByLabel("Start Time");
@@ -295,6 +381,7 @@ test("a time nobody entered does not look like one", async ({ authenticatedPage:
 
 test("today is chosen, and tomorrow cannot be",async ({ authenticatedPage: page, next }) => {
   answerViewer(next);
+  answerGroupsToAddTo(next);
   await page.goto(ADDRESS);
   const days = await page.evaluate(() => {
     const day = new Date();
@@ -317,12 +404,21 @@ test.describe("on a 320px-wide phone", () => {
     authenticatedPage: page,
     next,
   }) => {
+    const longName = "Wolfeschlegelsteinhausenbergerdorff-Featherstone";
     answerViewer(next);
     answerSearch(next);
-    await page.goto(ADDRESS);
+    answerGroupsToAddTo(next, [{ ...tuesdayHoops, name: longName }]);
+    answerPlayedInGroup(
+      next,
+      [{ id: "member-1", name: longName }],
+      [{ sides: mockScoredSides.map((scored) => ({ ...scored, name: longName })) }],
+    );
+    await page.goto(`${ADDRESS}?group=group-1`);
+    await expect(page.getByRole("link", { name: `${longName} vs ${longName}` })).toBeVisible();
+    await expect(page.getByRole("list", { name: longName })).toHaveCount(2);
+    expect(await scrollsSideways(page)).toBe(false);
     await choose(page, "Select a sport", "Tennis");
     await choose(page, "Select a format", "Doubles");
-    const longName = "Wolfeschlegelsteinhausenbergerdorff-Featherstone";
     await search(page, "Team 2").fill(longName);
     const add = side(page, "Team 2").getByRole("button", { name: `Add “${longName}”` });
     await expect(add).toBeVisible();
