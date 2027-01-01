@@ -1054,6 +1054,16 @@
       "nothingToCopy": "There was no new team to copy.",
       "removeDescription": "Its played games stay in the table. Coming games are not cancelled."
     },
+    "divisions": {
+      "label": "Division",
+      "split": "Split into divisions",
+      "add": "Add divisions",
+      "addTeams": "Add teams to {division}",
+      "none": "No division",
+      "otherTeams": "Other teams",
+      "teamStays": "Its division can't change while it has coming games.",
+      "removeDescription": "No team stands in it any more."
+    },
     "start": {
       "action": "Start",
       "group": "A group",

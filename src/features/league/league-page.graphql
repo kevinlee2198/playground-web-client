@@ -21,6 +21,11 @@ query LeaguePage($id: ID!) {
           name
           canUpdate: can(action: UPDATE)
           canAddTeams: can(action: ADD_TEAMS)
+          divisions {
+            id
+            name
+            canDelete: can(action: DELETE)
+          }
         }
       }
     }

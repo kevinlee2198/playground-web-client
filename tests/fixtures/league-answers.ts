@@ -70,8 +70,8 @@ export function answerSeasonTeams(
   next.onFetch(
     answer(SeasonTeamsDocument, ({ seasonId, forMembers }) => {
       const teams = teamsOf(seasonId).map((team) => {
-        const { id, name, color } = team;
-        return forMembers ? team : { id, name, color };
+        const { id, name, color, division } = team;
+        return forMembers ? team : { id, name, color, division };
       });
       return { data: { league: { season: mockSeasonTeams(teams) } } };
     }),

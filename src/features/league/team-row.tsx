@@ -1,6 +1,11 @@
 import { personName } from "@/components/playground/person";
 import { RowMenu } from "@/components/playground/row-menu";
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+} from "@/components/ui/dropdown-menu";
 import { TypographyMuted, TypographyP } from "@/components/ui/typography";
 import { ShareLink } from "@/features/membership/share-link";
 import { useTranslations } from "next-intl";
@@ -11,16 +16,24 @@ import { TeamMark } from "./team-mark";
 interface TeamRowProps {
   leagueId: string;
   team: SeasonTeamFragment;
+  divisions: { id: string; name: string }[];
+  menuId: string;
   isSaving: boolean;
   onRename: () => void;
+  onMove: (divisionId: string | null) => void;
   onRemove: () => void;
 }
 
-export function teamMenuId(teamId: string) {
-  return `team-menu-${teamId}`;
-}
-
-export function TeamRow({ leagueId, team, isSaving, onRename, onRemove }: TeamRowProps) {
+export function TeamRow({
+  leagueId,
+  team,
+  divisions,
+  menuId,
+  isSaving,
+  onRename,
+  onMove,
+  onRemove,
+}: TeamRowProps) {
   const t = useTranslations();
   const { id, name, color, captain, canUpdate, canDelete, canInvite } = team;
   const captainLine = captain
@@ -42,9 +55,12 @@ export function TeamRow({ leagueId, team, isSaving, onRename, onRemove }: TeamRo
       </div>
       {canInvite ? <ShareLink place={{ teamId: id }} team={name} /> : null}
       {canUpdate || canDelete ? (
-        <RowMenu id={teamMenuId(id)} name={name} disabled={isSaving}>
+        <RowMenu id={menuId} name={name} disabled={isSaving}>
           {canUpdate ? (
             <DropdownMenuItem onClick={onRename}>{t("membership.changeName")}</DropdownMenuItem>
+          ) : null}
+          {canUpdate && divisions.length > 0 ? (
+            <DivisionChoice team={team} divisions={divisions} onMove={onMove} />
           ) : null}
           {canDelete ? (
             <DropdownMenuItem variant="destructive" onClick={onRemove}>
@@ -54,5 +70,32 @@ export function TeamRow({ leagueId, team, isSaving, onRename, onRemove }: TeamRo
         </RowMenu>
       ) : null}
     </li>
+  );
+}
+
+function DivisionChoice({
+  team,
+  divisions,
+  onMove,
+}: Pick<TeamRowProps, "team" | "divisions" | "onMove">) {
+  const t = useTranslations("leagues.divisions");
+
+  if (!team.canMove) {
+    return (
+      <DropdownMenuItem disabled className="max-w-56 text-muted-foreground data-disabled:opacity-100">
+        {t("teamStays")}
+      </DropdownMenuItem>
+    );
+  }
+
+  return (
+    <DropdownMenuRadioGroup value={team.division?.id ?? null} onValueChange={onMove}>
+      <DropdownMenuLabel>{t("label")}</DropdownMenuLabel>
+      {[...divisions, { id: null, name: t("none") }].map(({ id, name }) => (
+        <DropdownMenuRadioItem key={id} value={id} closeOnClick className="max-w-56 wrap-anywhere">
+          {name}
+        </DropdownMenuRadioItem>
+      ))}
+    </DropdownMenuRadioGroup>
   );
 }

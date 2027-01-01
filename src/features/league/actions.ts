@@ -12,10 +12,13 @@ import { change, type ChangeError, type Outcome, type Owner } from "@/lib/graphq
 import { refresh } from "next/cache";
 import {
   CopyTeamsDocument,
+  CreateDivisionDocument,
   CreateLeagueDocument,
   CreateSeasonDocument,
   CreateTeamDocument,
+  RemoveDivisionDocument,
   RemoveTeamDocument,
+  RenameDivisionDocument,
   UpdateLeagueDocument,
   UpdateSeasonDocument,
   UpdateTeamDocument,
@@ -78,7 +81,7 @@ export async function updateSeason(owner: Owner, input: UpdateSeasonInput) {
 
 export async function addTeams(
   owner: Owner,
-  place: Pick<CreateLeagueTeamInput, "seasonId">,
+  place: Pick<CreateLeagueTeamInput, "seasonId" | "divisionId">,
   names: NewName[],
 ) {
   return addEach(names, (one) => change(owner, CreateTeamDocument, { input: { ...place, ...one } }));
@@ -86,6 +89,20 @@ export async function addTeams(
 
 export async function copyTeams(owner: Owner, seasons: CopyTeamsMutationVariables) {
   return refreshAfter(change(owner, CopyTeamsDocument, seasons));
+}
+
+export async function addDivisions(owner: Owner, seasonId: string, names: NewName[]) {
+  return addEach(names, (one) =>
+    change(owner, CreateDivisionDocument, { input: { seasonId, ...one } }),
+  );
+}
+
+export async function renameDivision(owner: Owner, divisionId: string, name: string) {
+  return refreshAfter(change(owner, RenameDivisionDocument, { input: { divisionId, name } }));
+}
+
+export async function removeDivision(owner: Owner, divisionId: string) {
+  return refreshAfter(change(owner, RemoveDivisionDocument, { divisionId }));
 }
 
 export async function updateTeam(owner: Owner, input: UpdateLeagueTeamInput) {

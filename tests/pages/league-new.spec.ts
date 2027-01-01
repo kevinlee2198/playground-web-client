@@ -2,9 +2,11 @@ import type { Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 import {
   CopyTeamsDocument,
+  CreateDivisionDocument,
   CreateLeagueDocument,
   CreateSeasonDocument,
   CreateTeamDocument,
+  UpdateTeamDocument,
 } from "@/features/league/actions.generated";
 import { SeasonTeamsDocument } from "@/features/league/reads/season-teams.generated";
 import type { SeasonTeamFragment } from "@/features/league/season-teams.generated";
@@ -87,7 +89,7 @@ test("a visitor sees the teams without asking for their captains", async ({
   next.onFetch(
     answer(SeasonTeamsDocument, ({ forMembers }) => {
       expect(forMembers).toBe(false);
-      const team = { id: "9", name: "Reds", color: null };
+      const team = { id: "9", name: "Reds", color: null, division: null };
       return { data: { league: { season: mockSeasonTeams([team]) } } };
     }),
   );
@@ -227,6 +229,54 @@ test("the league is there after the first step, and its teams are typed on its p
   await expect(add).toBeFocused();
 });
 
+test("an organizer splits a season and moves a team, and the keyboard follows it", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  const divisions: { id: string; name: string; canDelete: boolean }[] = [];
+  const reds = mockSeasonTeam({ name: "Reds", ...RUN_BY_VIEWER, canMove: true });
+  answerLeague(next, { ...ORGANIZER, seasons: { edges: [openSeason({ divisions })] } });
+  answerSeason(next, { games: [] }, "teams");
+  answerLeagueMembers(next, () => []);
+  answerSeasonTeams(next, () => [reds]);
+  next.onFetch(
+    answer(CreateDivisionDocument, ({ input }) => {
+      divisions.push({ id: input.name, name: input.name, canDelete: true });
+      return {
+        data: { createDivision: { __typename: "CreateDivisionResponse" as const } },
+      };
+    }),
+  );
+  next.onFetch(
+    answer(UpdateTeamDocument, ({ input }) => {
+      expect(input).toEqual({ teamId: "1", divisionId: "South" });
+      reds.division = { id: "South" };
+      return {
+        data: { updateLeagueTeam: { __typename: "UpdateLeagueTeamResponse" as const } },
+      };
+    }),
+  );
+  await page.goto("/en/league/7?tab=teams");
+  const split = teamsPanel(page).getByRole("button", { name: "Split into divisions" });
+  await waitUntilLive(split);
+  await split.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Split into divisions" });
+  await dialog.getByRole("textbox", { name: "Names" }).fill("North\nSouth");
+  await dialog.getByRole("button", { name: "Split into divisions" }).click();
+
+  const parts = teamsPanel(page).getByRole("region");
+  await expect(parts).toHaveText([/^NorthNo teams yet/, /^SouthNo teams yet/, /^Other teamsReds/]);
+  await expect(teamsPanel(page).getByRole("button", { name: "Add divisions" })).toBeFocused();
+
+  const menu = page.getByRole("button", { name: "Options for Reds" });
+  await menu.press("Enter");
+  await page.getByRole("menuitemradio", { name: "South" }).press("Enter");
+
+  await expect(parts).toHaveText([/^NorthNo teams yet/, /^SouthReds/]);
+  await expect(menu).toBeFocused();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+});
+
 test("a new season opens with its teams, and the other one is still there", async ({
   authenticatedPage: page,
   next,
@@ -304,11 +354,14 @@ test("the form and the teams of an organizer fit on a phone of 320 pixels", asyn
   expect(await scrollsSideways(page)).toBe(false);
 
   const before = openSeason({ id: "70", name: "Donaudampfschifffahrtsgesellschaftskapitän" });
-  answerLeague(next, { ...ORGANIZER, seasons: { edges: [openSeason(), before] } });
+  const long = { id: "d", name: "Donaudampfschifffahrtsgesellschaftskapitän", canDelete: true };
   answerTeams(next, () => ["Donaudampfschifffahrtsgesellschaft"]);
-  await page.goto("/en/league/7?tab=teams");
-  await expect(teamsPanel(page).getByRole("button", { name: /^Options for/ })).toBeInViewport({
-    ratio: 1,
-  });
-  expect(await scrollsSideways(page)).toBe(false);
+  for (const divisions of [[], [long]]) {
+    answerLeague(next, { ...ORGANIZER, seasons: { edges: [openSeason({ divisions }), before] } });
+    await page.goto("/en/league/7?tab=teams");
+    const menus = teamsPanel(page).getByRole("button", { name: /^Options for/ });
+    await expect(menus).toHaveCount(divisions.length + 1);
+    for (const menu of await menus.all()) await expect(menu).toBeInViewport({ ratio: 1 });
+    expect(await scrollsSideways(page)).toBe(false);
+  }
 });

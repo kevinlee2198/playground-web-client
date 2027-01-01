@@ -82,6 +82,39 @@ mutation CopyTeams($fromSeasonId: ID!, $toSeasonId: ID!) {
   }
 }
 
+mutation CreateDivision($input: CreateDivisionInput!) {
+  createDivision(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+    ... on InputError {
+      reference
+    }
+  }
+}
+
+mutation RenameDivision($input: RenameDivisionInput!) {
+  renameDivision(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+    ... on InputError {
+      reference
+    }
+  }
+}
+
+mutation RemoveDivision($divisionId: ID!) {
+  deleteDivision(divisionId: $divisionId) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
 mutation UpdateTeam($input: UpdateLeagueTeamInput!) {
   updateLeagueTeam(input: $input) {
     __typename
