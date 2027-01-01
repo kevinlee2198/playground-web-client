@@ -258,7 +258,9 @@ test("the keyboard chooses several of the group's people, and keeps its place wh
 
   const group = page.getByRole("combobox", { name: "Group" });
   await group.press("Enter");
+  await expect(page.getByRole("option", { name: "Tuesday Hoops" })).toBeFocused();
   await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("option", { name: "Sunday Tennis" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(group).toContainText("Sunday Tennis");
   await expect(
