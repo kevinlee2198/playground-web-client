@@ -183,7 +183,7 @@ export function UpdateGameForm({
   const [isInputRefused, setIsInputRefused] = useState(false);
   const [refusals, setRefusals] = useState(0);
   const [groups, setGroups] = useState<GroupToAddToFragment[] | null>(null);
-  const [areRulesOpen,setAreRulesOpen] = useState(false);
+  const [areRulesOpen, setAreRulesOpen] = useState(false);
   const [opened] = useState(() =>
     buildDefaultValues(
       currentLocalStart,
