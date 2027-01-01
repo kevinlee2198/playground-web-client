@@ -1,5 +1,6 @@
 "use client";
 
+import { gameStatusElement } from "@/features/game-page/game-status";
 import { confirmGameResult, withdrawGameResult } from "@/features/game-page/score-actions";
 import { canEnterScore, scoreButton } from "@/features/game-page/scoreboard/score-entry";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
@@ -26,7 +27,7 @@ export function ResultButtons({ game, editButtonRef, onEdit, onReopen }: ResultB
   useEffect(() => {
     if (!isButtonFocusedRef.current || !isFocusLost()) return;
     isButtonFocusedRef.current = false;
-    document.getElementById("game-status")?.focus();
+    gameStatusElement()?.focus();
   });
 
   function handleConfirm() {

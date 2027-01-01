@@ -9,6 +9,7 @@ import { ResultSentence } from "@/features/game/score/result-sentence";
 import { isForfeit, notSavedSentence, scoreOutcome } from "@/features/game/score/result-words";
 import { sideName } from "@/features/game/score/side-name";
 import { sidesScore } from "@/features/game/score/side-scores";
+import { gameStatusElement } from "@/features/game-page/game-status";
 import { ResultButtons } from "@/features/game-page/result-buttons";
 import { ResultDialogs, type ResultQuestion } from "@/features/game-page/result-dialogs";
 import {
@@ -61,7 +62,7 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
         (input ?? form?.querySelector("input"))?.focus();
       });
     } else if (wasEditingRef.current) {
-      (editButtonRef.current ?? document.getElementById("game-status"))?.focus();
+      (editButtonRef.current ?? gameStatusElement())?.focus();
     }
     wasEditingRef.current = isEditing;
   }, [isEditing]);
@@ -180,7 +181,7 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
         finalFocus={() =>
           questionOpenerRef.current?.isConnected === false
             ? (editButtonRef.current ??
-              document.getElementById("game-status") ??
+              gameStatusElement() ??
               formContainerRef.current?.querySelector("input") ??
               null)
             : null

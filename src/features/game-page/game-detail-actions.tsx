@@ -57,6 +57,7 @@ import { useRef, useState } from "react";
 import { CancelGameDialog } from "./cancel-game-dialog";
 import { DeleteGameDialog } from "./delete-game-dialog";
 import { ForfeitDialog } from "./forfeit-dialog";
+import { gameStatusElement } from "./game-status";
 import { InviteUsersDialog } from "./invite-users-dialog";
 import { ManageEditorsDialog } from "./manage-editors-dialog";
 import { ShareGame } from "./share-game";
@@ -113,7 +114,7 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
   }
 
   function focusStatus(): void {
-    document.getElementById("game-status")?.focus();
+    gameStatusElement()?.focus();
   }
 
   function handleResume(): void {
@@ -280,7 +281,7 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
         <AlertDialogContent
           finalFocus={() =>
             endButtonRef.current ??
-            document.getElementById("game-status") ??
+            gameStatusElement() ??
             document.getElementById("main-content")
           }
         >

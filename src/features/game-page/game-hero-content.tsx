@@ -2,6 +2,7 @@
 
 import { BreathingDot } from "@/features/game/breathing-dot";
 import { GameScoreBlock } from "@/features/game-page/game-score-block";
+import { GAME_STATUS_ID } from "@/features/game-page/game-status";
 import { GameAudience } from "@/features/game/game-audience";
 import { GameTime } from "@/features/game/game-time";
 import { useIsComing } from "@/features/game/answers/answerable-game";
@@ -30,7 +31,7 @@ export function GameHeroContent({ game }: GameHeroContentProps) {
   const { word, spoken } = statusWords(game, t);
   const statusPill = word && !isLate ? (
     <Badge
-      id="game-status"
+      id={GAME_STATUS_ID}
       tabIndex={-1}
       variant={badgeVariant}
       aria-label={spoken}
@@ -55,7 +56,7 @@ export function GameHeroContent({ game }: GameHeroContentProps) {
         <div className="flex flex-col items-center gap-2 py-4 text-center">
           <TypographyMuted>{t("game.detail.hero.scheduled")}</TypographyMuted>
           <TypographyLarge className="text-2xl font-bold font-heading">
-            <span id={isLate ? "game-status" : undefined} tabIndex={isLate ? -1 : undefined}>
+            <span id={isLate ? GAME_STATUS_ID : undefined} tabIndex={isLate ? -1 : undefined}>
               <GameTime game={game} style="hero" />
             </span>
           </TypographyLarge>
