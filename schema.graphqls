@@ -1,4 +1,4 @@
-# From the backend at 686a4bfad14bd3477d1361540f72dede6284ca4e
+# From the backend at 8014f43688b7b95ee54dc78a43a5689712fec5de
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -2178,6 +2178,26 @@ input GameFilterInput {
   """
   myGames: Boolean
   """
+  When true, only the current viewer's next games: those they play in, wait for a place in, or were asked about and have
+  not answered, the games of their Groups among them. Not a game they said they can't come to, and not one they only run.
+  Sort by START_DATE, ASC, for the next one first.
+  - A game that is SCHEDULED or IN_PROGRESS, until a day after its start.
+  - A game that is CANCELLED, until the end of its day in the game's time zone.
+  A visitor gets no games.
+  """
+  expectsMe: Boolean
+  """
+  When true, only games that started in the last 14 days and whose next step is the current viewer's. Sort by START_DATE,
+  DESC, for the newest first. Not a cancelled game, and not one of an archived League or Group.
+  - In a League, no score was sent, and the viewer is on the roster of one of the teams.
+  - In a League, a team sent a score, and the viewer may confirm it as the other team's captain.
+  - In a League the viewer runs, a score was disputed, a team sent one that no captain may confirm, or none was sent and
+    nobody on the rosters of the two teams has an account.
+  - Elsewhere, the viewer runs the game, and it has begun and was not ended.
+  Somebody who could act too, while another person's turn is next, does not get the game here. A visitor gets no games.
+  """
+  resultWaitsForMe: Boolean
+  """
   Filter games by proximity to a geographic point.
   Only games with coordinates within the specified radius are returned.
   Games without coordinates are excluded when this filter is active, and so are games whose coordinates you may not see
@@ -3524,6 +3544,11 @@ input GamesOfInput {
   not a Division of the Season.
   """
   divisionId: ID
+  """
+  When true, only games that have begun, or whose planned start has passed, without a confirmed result. Not a cancelled
+  or a forfeited one. Only for a Season: refused for a Group, whose games have no result to confirm.
+  """
+  needsResult: Boolean
 }
 
 """
@@ -5853,10 +5878,10 @@ type Query {
   Filters are AND-ed together
   Sort entries are sorted in-order of the list
   Leaves out games whose owner has blocked you or whom you have blocked, except games you play in, wait for
-  or have said you can't come to, and games of your Groups.
-  Without userId, myGames, organizedByMe, notAnsweredByMe or venueId this is the list for everybody, without a game whose
-  visibility is LINK or PRIVATE, not even one of yours. Every other list has a PLANNED game with the visibility LINK only
-  for its own people.
+  or have said you can't come to, and games of your Groups. With resultWaitsForMe a block leaves out nothing.
+  Without userId, venueId or a filter for the viewer's own games (myGames, organizedByMe, notAnsweredByMe, expectsMe,
+  resultWaitsForMe) this is the list for everybody, without a game whose visibility is LINK or PRIVATE, not even one of
+  yours. Every other list has a PLANNED game with the visibility LINK only for its own people.
   Games created with logGame are returned only to a signed-in viewer, and only when userId, myGames or organizedByMe is applied.
   """
   games(
