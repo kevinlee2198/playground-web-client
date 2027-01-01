@@ -3,7 +3,7 @@
 import { usePageSubject } from "@/components/auth/page-person";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { ownAthlete } from "@/features/game/own-athlete";
-import { hasSettledLeagueResult } from "@/features/game/score/result-words";
+import { notSavedSentence } from "@/features/game/score/result-words";
 import { toast } from "@/components/ui/toast";
 import { outcomeOf } from "@/hooks/use-change";
 import type { StatCategoryKey } from "@/features/stats/categories";
@@ -91,7 +91,7 @@ export function useNewStatEntry(
   }, [setOnPage]);
 
   const { sides, canEnterStats: enterStats, canEnterOwnStats: enterOwnStats } = game;
-  const isSettled = hasSettledLeagueResult(game);
+  const notSaved = notSavedSentence(game, t);
   useEffect(() => {
     const roster = new Set(sides.flatMap(({ athletes }) => athletes.map(({ id }) => id)));
     const athleteId = ownAthlete(sides, currentUserId)?.id ?? null;
@@ -100,11 +100,8 @@ export function useNewStatEntry(
       new Set([...roster].filter((id) => canEditRow(viewer, id))),
     );
     if (![...lost].some((id) => roster.has(id))) return;
-    toast.add({
-      title: t(isSettled ? "game.live.resultFinalWhileEditing" : "common.outcomes.refused"),
-      type: "error",
-    });
-  }, [statEntry, sides, currentUserId, enterStats, enterOwnStats, isSettled, t]);
+    toast.add({ title: notSaved, type: "error" });
+  }, [statEntry, sides, currentUserId, enterStats, enterOwnStats, notSaved]);
 
   return statEntry;
 }

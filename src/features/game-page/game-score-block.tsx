@@ -6,11 +6,7 @@ import { toast } from "@/components/ui/toast";
 import { GameScore } from "@/features/game/score/game-score";
 import { Matchup } from "@/features/game/score/matchup";
 import { ResultSentence } from "@/features/game/score/result-sentence";
-import {
-  hasSettledLeagueResult,
-  isForfeit,
-  scoreOutcome,
-} from "@/features/game/score/result-words";
+import { isForfeit, notSavedSentence, scoreOutcome } from "@/features/game/score/result-words";
 import { sideName } from "@/features/game/score/side-name";
 import { sidesScore } from "@/features/game/score/side-scores";
 import { ResultButtons } from "@/features/game-page/result-buttons";
@@ -70,18 +66,15 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
     wasEditingRef.current = isEditing;
   }, [isEditing]);
 
-  const isSettled = hasSettledLeagueResult(game);
+  const notSaved = notSavedSentence(game, t);
   useEffect(() => {
     if (canEdit || !isEditing || isSaving) return;
     const frame = requestAnimationFrame(() => {
       setIsEditing(false);
-      toast.add({
-        title: t(isSettled ? "game.live.resultFinalWhileEditing" : "common.outcomes.refused"),
-        type: "error",
-      });
+      toast.add({ title: notSaved, type: "error" });
     });
     return () => cancelAnimationFrame(frame);
-  }, [canEdit, isSettled, isEditing, isSaving, t]);
+  }, [canEdit, notSaved, isEditing, isSaving]);
 
   function handleClose() {
     setIsEditing(false);

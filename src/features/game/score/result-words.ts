@@ -48,17 +48,29 @@ export function isForfeit({ result }: Pick<GameResultFragment, "result">): boole
   return result?.state === GameResultState.FORFEIT;
 }
 
-export function hasSettledLeagueResult(
-  game: Pick<GameDetailFragment, "kind" | "result">,
-): boolean {
-  const { result } = game;
-  return isLeagueGame(game) && result !== null && result.state !== GameResultState.NOT_CONFIRMED;
+function isSettled({ result }: Pick<GameResultFragment, "result">): boolean {
+  return result !== null && result.state !== GameResultState.NOT_CONFIRMED;
+}
+
+type GameOfAnyKind =Pick<GameDetailFragment, "kind" | "result">;
+
+export function hasSettledLeagueResult(game: GameOfAnyKind): boolean {
+  return isLeagueGame(game) && isSettled(game);
+}
+
+export function notSavedSentence(game: GameOfAnyKind, t: Translator): string {
+  return t(
+    hasSettledLeagueResult(game)
+      ? "game.live.resultFinalWhileEditing"
+      : "common.outcomes.refused",
+  );
 }
 
 export type ScoreOutcome = "a" | "b" | "tie" | null;
 
-export function scoreOutcome({ result, winnerSide, sides }: GameWithResult): ScoreOutcome {
-  if (!result || result.state === GameResultState.NOT_CONFIRMED) return null;
+export function scoreOutcome(game: GameWithResult): ScoreOutcome {
+  const { winnerSide, sides } = game;
+  if (!isSettled(game)) return null;
   if (!winnerSide) return "tie";
   return winnerSide.id === sides[0].id ? "a" : "b";
 }
