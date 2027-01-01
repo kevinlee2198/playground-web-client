@@ -82,9 +82,10 @@ test("somebody who goes back from a new group finds it among their groups", asyn
   answerGroup(next, { canUpdate: true, canLeave: false });
   answerGroupGames(next);
   await page.goto("/en/games?tab=groups");
-  const start = page.getByRole("link", { name: "Start a group" });
+  const start = page.getByRole("button", { name: "Start", exact: true });
   await waitUntilLive(start);
   await start.click();
+  await page.getByRole("menuitem", { name: "A group" }).click();
   await waitUntilLive(startButton(page));
   await page.getByRole("textbox", { name: /^Name/ }).fill("Tuesday Hoops");
   await startButton(page).click();

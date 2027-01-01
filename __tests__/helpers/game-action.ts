@@ -19,6 +19,14 @@ export function answerWith(body: unknown) {
   fetchMock.mockImplementation(async () => Response.json(body));
 }
 
+export function answerEachWith(...bodies: (object | null)[]) {
+  for (const body of bodies) {
+    fetchMock.mockImplementationOnce(async () =>
+      body ? Response.json(body) : new Response(null, { status: 500 }),
+    );
+  }
+}
+
 function failRequest() {
   fetchMock.mockRejectedValue(new Error("Network failure"));
 }

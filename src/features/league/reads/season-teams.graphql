@@ -1,0 +1,17 @@
+query SeasonTeams($leagueId: ID!, $seasonId: ID!, $after: String) {
+  league(idOrSlug: $leagueId) {
+    season(id: $seasonId) {
+      teams(first: 100, after: $after) {
+        edges {
+          node {
+            ...SeasonTeam
+          }
+        }
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+      }
+    }
+  }
+}

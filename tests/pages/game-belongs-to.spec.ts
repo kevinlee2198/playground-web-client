@@ -8,6 +8,7 @@ import { answerLeague, answerSeason } from "../fixtures/league-answers";
 import { waitUntilLive } from "../fixtures/live-control";
 import { mockGameCard } from "../fixtures/mock-data/game-cards";
 import { belongsToSeason } from "../fixtures/mock-data/games";
+import { mockSeason } from "../fixtures/mock-data/league";
 import { expect, test } from "../fixtures/test-fixtures";
 
 const leagueGame = { ...belongsToSeason, kind: "REGULAR", visibility: "PRIVATE" } as const;
@@ -31,7 +32,7 @@ test("a card and the game's page say the same about a league's game, and lead to
   answerGamePage(next, leagueGame);
   answerLeague(next, {
     name: "City League",
-    seasons: { edges: [{ node: { id: "71", name: "Fall 2026" } }] },
+    seasons: { edges: [{ node: mockSeason({ name: "Fall 2026" }) }] },
   });
   answerSeason(next);
 

@@ -1,13 +1,10 @@
 import type { Page } from "@playwright/test";
-import {
-  LeaguePageDocument,
-  SeasonStandingsDocument,
-  SeasonTeamsDocument,
-} from "@/features/league/league-page.generated";
+import { LeaguePageDocument, SeasonStandingsDocument } from "@/features/league/league-page.generated";
 import {
   SeasonGamesDocument,
   type SeasonGamesQueryVariables,
 } from "@/features/league/reads/season-games.generated";
+import { SeasonTeamsDocument } from "@/features/league/reads/season-teams.generated";
 import { answer } from "../fixtures/graphql-mock";
 import { scrollsSideways } from "../fixtures/scrolls-sideways";
 import { answerLeague, answerSeason, askedList } from "../fixtures/league-answers";
@@ -15,8 +12,11 @@ import { waitUntilLive } from "../fixtures/live-control";
 import { mockResult } from "../fixtures/mock-data/games";
 import {
   mockLeague,
+  mockSeason,
   mockSeasonGame,
   mockSeasonGames,
+  mockSeasonTeam,
+  mockSeasonTeams,
   mockSide,
   mockStandingsRow,
 } from "../fixtures/mock-data/league";
@@ -135,7 +135,7 @@ test.describe("League Page", () => {
           variables.filter && askedList(variables) !== "coming" ? [] : undefined,
         ),
         standings: [mockStandingsRow("Reds")],
-        teams: { edges: [{ node: { id: "1", name: "Reds", color: null } }] },
+        ...mockSeasonTeams([mockSeasonTeam({ name: "Reds" })]),
       });
       next.onFetch(
         answer(document as typeof SeasonGamesDocument, (variables) =>
@@ -168,16 +168,16 @@ test.describe("League Page", () => {
       currentSeason: null,
       seasons: {
         edges: [
-          { node: { id: "72", name: "Spring 2027" } },
-          { node: { id: "71", name: "Autumn 2026" } },
+          { node: mockSeason({ id: "72", name: "Spring 2027" }) },
+          { node: mockSeason() },
         ],
       },
     });
     answerSeason(next, {}, "teams");
     next.onFetch(
       answer(SeasonTeamsDocument, ({ seasonId }) => {
-        const node = { id: seasonId, name: `Team of ${seasonId}`, color: null };
-        return { data: { league: { season: { teams: { edges: [{ node }] } } } } };
+        const team = mockSeasonTeam({ name: `Team of ${seasonId}` });
+        return { data: { league: { season: mockSeasonTeams([team]) } } };
       }),
     );
     await page.goto(`${LEAGUE}?tab=teams`);
@@ -202,8 +202,8 @@ test.describe("League Page", () => {
       currentSeason: { id: "72" },
       seasons: {
         edges: [
-          { node: { id: "72", name: "Spring 2027" } },
-          { node: { id: "71", name: "Autumn 2026" } },
+          { node: mockSeason({ id: "72", name: "Spring 2027" }) },
+          { node: mockSeason() },
         ],
       },
     });
@@ -251,8 +251,8 @@ test.describe("League Page", () => {
       currentSeason: { id: "72" },
       seasons: {
         edges: [
-          { node: { id: "72", name: "Spring 2027" } },
-          { node: { id: "71", name: "Autumn 2026" } },
+          { node: mockSeason({ id: "72", name: "Spring 2027" }) },
+          { node: mockSeason() },
         ],
       },
     });
@@ -294,8 +294,8 @@ test.describe("League Page", () => {
       currentSeason: { id: "72" },
       seasons: {
         edges: [
-          { node: { id: "72", name: "Spring 2027" } },
-          { node: { id: "71", name: "Autumn 2026" } },
+          { node: mockSeason({ id: "72", name: "Spring 2027" }) },
+          { node: mockSeason() },
         ],
       },
     });
@@ -437,7 +437,7 @@ test.describe("League Page", () => {
     const name = "The season of the Northside Wanderers and Friends in 2027";
     answerLeague(next, {
       seasons: {
-        edges: [{ node: { id: "71", name } }, { node: { id: "70", name: "Spring 2026" } }],
+        edges: [{ node: mockSeason({ name }) }, { node: mockSeason({ id: "70", name: "Spring 2026" }) }],
       },
     });
     answerSeason(next);
@@ -471,8 +471,8 @@ test.describe("League Page", () => {
       name: `${unbroken} League`,
       seasons: {
         edges: [
-          { node: { id: "71", name: `The season of the ${long} in 2027` } },
-          { node: { id: "70", name: "Spring 2026" } },
+          { node: mockSeason({ name: `The season of the ${long} in 2027` }) },
+          { node: mockSeason({ id: "70", name: "Spring 2026" }) },
         ],
       },
     });
@@ -485,7 +485,7 @@ test.describe("League Page", () => {
         }),
       ],
       standings: [mockStandingsRow(long, played), mockStandingsRow(unbroken, { ...played, rank: 12 })],
-      teams: [{ id: "1", name: unbroken, color: "red" }],
+      teams: [mockSeasonTeam({ name: unbroken, color: "red" })],
     });
     await page.goto(LEAGUE);
     await expect(page.getByText("Not confirmed yet")).toBeVisible();
