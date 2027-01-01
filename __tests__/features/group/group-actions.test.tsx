@@ -1,31 +1,48 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-const { push } = vi.hoisted(() => ({ push: vi.fn() }));
+const { push, replace } = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 
 vi.mock("@/features/group/actions", () => ({
   renameGroup: vi.fn(),
   closeGroup: vi.fn(),
-  leaveGroup: vi.fn(),
 }));
+vi.mock("@/features/membership/actions", () => ({ leaveCommunity: vi.fn() }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 vi.mock("@/i18n/navigation", () => ({
   Link: ({ onNavigate: _onNavigate, ...props }: React.ComponentProps<"a"> & { onNavigate?: () => void }) => (
     <a {...props} />
   ),
-  useRouter: () => ({ push }),
+  usePathname: () => "/group/group-1",
+  useRouter: () => ({ push, replace, refresh: vi.fn() }),
+}));
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
-import { closeGroup, leaveGroup, renameGroup } from "@/features/group/actions";
+import { closeGroup, renameGroup } from "@/features/group/actions";
 import { GroupActions } from "@/features/group/group-actions";
+import { leaveCommunity } from "@/features/membership/actions";
+import { LatestParamsProvider } from "@/hooks/use-latest-params";
 import { mockGroup } from "../../../tests/fixtures/mock-data/group-page";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 const ORGANIZER = { canUpdate: true, canLeave: false };
 
+const pushState = vi.spyOn(window.history, "pushState");
+
+function ActionsOf(group: Parameters<typeof mockGroup>[0]) {
+  return (
+    <LatestParamsProvider>
+      <GroupActions group={mockGroup(group)} />
+    </LatestParamsProvider>
+  );
+}
+
 async function openMenu(group: Parameters<typeof mockGroup>[0] = {}) {
-  renderWithMessages(<GroupActions group={mockGroup(group)} />);
+  renderWithMessages(<ActionsOf {...group} />);
   fireEvent.click(screen.getByRole("button", { name: "More options" }));
   return (await screen.findAllByRole("menuitem")).map((item) => item.textContent);
 }
@@ -45,9 +62,9 @@ beforeEach(() => {
 it.each([
   ["a member only leaving", {}, ["Leave the group"]],
   [
-    "the only organizer everything but leaving",
+    "the only organizer all of it",
     ORGANIZER,
-    ["Plan a game", "Rename", "Close the group"],
+    ["Plan a game", "Rename", "Leave the group", "Close the group"],
   ],
   [
     "one of two organizers all of it",
@@ -59,7 +76,7 @@ it.each([
 });
 
 it("has no menu for somebody who can do nothing, as the organizer of a closed group", () => {
-  renderWithMessages(<GroupActions group={mockGroup({ canLeave: false })} />);
+  renderWithMessages(<ActionsOf canLeave={false} />);
 
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
 });
@@ -130,26 +147,38 @@ it("closes the group only after the question", async () => {
 });
 
 it("takes the question away when the group turns out to be closed already", async () => {
-  const { rerender } = renderWithMessages(<GroupActions group={mockGroup(ORGANIZER)} />);
+  const { rerender } = renderWithMessages(<ActionsOf {...ORGANIZER} />);
   fireEvent.click(screen.getByRole("button", { name: "More options" }));
   fireEvent.click(await screen.findByRole("menuitem", { name: "Close the group" }));
   await screen.findByRole("alertdialog");
 
-  rerender(<GroupActions group={mockGroup({ canUpdate: false, canLeave: false })} />);
+  rerender(<ActionsOf canUpdate={false} canLeave={false} />);
 
   await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
 });
 
 it("leaves the group only after the question, and goes back to the groups", async () => {
-  vi.mocked(leaveGroup).mockResolvedValue({
+  vi.mocked(leaveCommunity).mockResolvedValue({
     kind: "worked",
     data: { __typename: "LeaveCommunityResponse" },
   });
   await choose("Leave the group");
   await screen.findByRole("alertdialog", { name: "Leave this group?" });
-  expect(leaveGroup).not.toHaveBeenCalled();
+  expect(leaveCommunity).not.toHaveBeenCalled();
   await press("Leave the group");
 
-  await waitFor(() => expect(push).toHaveBeenCalledExactlyOnceWith("/games?tab=groups"));
-  expect(leaveGroup).toHaveBeenCalledExactlyOnceWith("alice", "group-1");
+  await waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith("/games?tab=groups"));
+  expect(leaveCommunity).toHaveBeenCalledExactlyOnceWith("alice", { groupId: "group-1" });
+});
+
+it("leads the only organizer to the people instead of leaving", async () => {
+  await choose("Leave the group", ORGANIZER);
+  await screen.findByRole("alertdialog", {
+    name: "Make somebody else an organizer first, or close the group",
+  });
+  await press("Show the people");
+
+  expect(pushState).toHaveBeenCalledExactlyOnceWith(null, "", "?tab=people");
+  expect(leaveCommunity).not.toHaveBeenCalled();
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
 });

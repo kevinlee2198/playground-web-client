@@ -77,6 +77,7 @@ interface FormTextFieldProps {
   readOnly?: boolean;
   placeholder?: string;
   type?: string;
+  autoComplete?: string;
 }
 
 export function FormTextField({
@@ -86,6 +87,7 @@ export function FormTextField({
   readOnly,
   placeholder,
   type,
+  autoComplete,
 }: FormTextFieldProps) {
   const error = errorOf(field);
 
@@ -99,6 +101,7 @@ export function FormTextField({
         id={field.name}
         name={field.name}
         type={type}
+        autoComplete={autoComplete}
         value={Number.isNaN(field.state.value) ? "" : (field.state.value ?? "")}
         onBlur={field.handleBlur}
         onChange={({ target }) => {

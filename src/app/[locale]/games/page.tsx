@@ -10,6 +10,7 @@ import { MyGroups } from "@/features/group/my-groups";
 import { loadMyGroups } from "@/features/group/reads/load-my-groups";
 import { MyLeagues } from "@/features/league/my-leagues";
 import { loadMyLeagues } from "@/features/league/reads/load-my-leagues";
+import { FocusOnArrival } from "@/components/playground/arrival";
 import { ChosenContent } from "@/components/playground/choice-loading";
 import { pageFor } from "@/components/playground/page-for";
 import { PageLoadError } from "@/components/playground/page-load-error";
@@ -56,6 +57,7 @@ async function renderGames(searchParams: PageProps["searchParams"]) {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <FocusOnArrival />
       <div className="mb-6 flex items-center justify-between">
         <TypographyH1 id={HEADING_ID} className="text-3xl">
           {t("nav.games")}

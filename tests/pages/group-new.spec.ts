@@ -56,7 +56,7 @@ test("a missing name stands at the field, and a group with a name opens its page
   await expect.poll(() => sent).toEqual(["Tuesday Hoops"]);
   finish();
 
-  await expect(page.getByRole("heading", { level: 1, name: "Tuesday Hoops" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Tuesday Hoops" })).toBeFocused();
   await expect(page).toHaveURL(/\/en\/group\/group-1$/);
   await expect(page.getByText("No games yet.")).toBeVisible();
   expect(sent).toHaveLength(1);
@@ -90,8 +90,6 @@ test("somebody who goes back from a new group finds it among their groups", asyn
   await startButton(page).click();
   await expect(page.getByText("No games yet.")).toBeVisible();
 
-  await page.goBack();
-  await expect(startButton(page)).toBeVisible();
   await page.goBack();
 
   await expect(page.getByRole("link", { name: /Tuesday Hoops/ })).toBeVisible();

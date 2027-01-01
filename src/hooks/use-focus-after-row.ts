@@ -1,5 +1,6 @@
 import { focusHeading } from "@/lib/focus-heading";
 import { focusedControl } from "@/lib/focused-control";
+import { othersNearestFirst } from "@/lib/others-nearest-first";
 import { useLayoutEffect, useRef, type RefObject } from "react";
 
 export function useFocusAfterRow(headingId: string): RefObject<HTMLLIElement | null> {
@@ -12,9 +13,7 @@ export function useFocusAfterRow(headingId: string): RefObject<HTMLLIElement | n
       if (!row?.parentElement || !row.contains(focused)) return;
 
       const position = Array.from<Element | null>(row.querySelectorAll("button")).indexOf(focused);
-      const rows = Array.from(row.parentElement.children);
-      const index = rows.indexOf(row);
-      const nearestFirst = [...rows.slice(index + 1), ...rows.slice(0, index).toReversed()];
+      const nearestFirst = othersNearestFirst(Array.from(row.parentElement.children), row);
 
       queueMicrotask(() => {
         if (row.isConnected) return;

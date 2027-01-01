@@ -1,12 +1,12 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-const { push } = vi.hoisted(() => ({ push: vi.fn() }));
+const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
 
 vi.mock("@/features/group/actions", () => ({ createGroup: vi.fn() }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
-vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ push }) }));
+vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ replace, refresh: vi.fn() }) }));
 
 import { createGroup } from "@/features/group/actions";
 import { NewGroupForm } from "@/features/group/new-group-form";
@@ -35,7 +35,7 @@ it("starts a group with its name, its sport and the time zone of the device, and
   fireEvent.click(await screen.findByRole("option", { name: "Basketball" }));
   start();
 
-  await waitFor(() => expect(push).toHaveBeenCalledExactlyOnceWith("/group/7"));
+  await waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith("/group/7"));
   expect(createGroup).toHaveBeenCalledExactlyOnceWith("alice", {
     requestId: expect.any(String),
     name: "Tuesday hoops",
@@ -95,7 +95,7 @@ it("keeps what was entered after a failure, and asks for the same group again", 
 
   await waitFor(() => expect(screen.getByRole("button", { name: "Start the group" })).toBeEnabled());
   start();
-  await waitFor(() => expect(push).toHaveBeenCalledOnce());
+  await waitFor(() => expect(replace).toHaveBeenCalledOnce());
   const [[, first], [, second]] = vi.mocked(createGroup).mock.calls;
   expect(second).toEqual(first);
 });

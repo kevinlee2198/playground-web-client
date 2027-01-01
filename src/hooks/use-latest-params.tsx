@@ -6,7 +6,9 @@ import {
   createContext,
   startTransition,
   useContext,
+  useLayoutEffect,
   useOptimistic,
+  useRef,
   useState,
   useTransition,
   type ReactNode,
@@ -26,10 +28,28 @@ interface LatestParams {
 
 const LatestParamsContext = createContext<LatestParams | null>(null);
 
+function useStayInPlaceWhenReadAgain(page: ReactNode, search: string) {
+  const shown = useRef({ page, search });
+
+  useLayoutEffect(() => {
+    const isReadAgain = page !== shown.current.page && search === shown.current.search;
+    shown.current = { page, search };
+    if (!isReadAgain) return;
+
+    // Next.js scrolls to the top when it first reads a page after pushState changed its address.
+    const top = window.scrollY;
+    queueMicrotask(() => {
+      if (window.scrollY !== top) window.scrollTo({ top, behavior: "instant" });
+    });
+  }, [page, search]);
+}
+
 export function LatestParamsProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [latestParams, setLatestParams] = useOptimistic<URLSearchParams>(useSearchParams());
+  const searchParams = useSearchParams();
+  useStayInPlaceWhenReadAgain(children, searchParams.toString());
+  const [latestParams, setLatestParams] = useOptimistic<URLSearchParams>(searchParams);
   const [isOpening, startOpening] = useTransition();
   const [hasOpened, setHasOpened] = useState(false);
 

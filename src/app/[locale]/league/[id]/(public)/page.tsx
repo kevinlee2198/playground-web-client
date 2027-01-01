@@ -1,14 +1,16 @@
 import { SportIcon } from "@/features/game/sport-icon";
 import { GamesPart } from "@/features/league/games-part";
-import { LeagueTabs } from "@/features/league/league-tabs";
+import { LeagueActions } from "@/features/league/league-actions";
 import { NothingYet } from "@/features/league/nothing-yet";
 import { SeasonPartSkeleton } from "@/features/league/season-part-skeleton";
 import { SeasonSelect } from "@/features/league/season-select";
 import { SeasonTeams } from "@/features/league/season-teams";
 import { StandingsTable } from "@/features/league/standings-table";
+import { PeoplePart } from "@/features/membership/people-part";
 import { pageFor } from "@/components/playground/page-for";
 import { PageLoadError } from "@/components/playground/page-load-error";
 import { PageNotLoaded } from "@/components/playground/page-not-loaded";
+import { PageTabs } from "@/components/playground/page-tabs";
 import { SignInState } from "@/components/playground/sign-in-state";
 import { TypographyH1, TypographyMuted } from "@/components/ui/typography";
 import { LatestParamsProvider } from "@/hooks/use-latest-params";
@@ -74,14 +76,20 @@ async function renderLeague(
   const shownSeasonId = askedSeasonId || (league.currentSeason?.id ?? seasons[0]?.id);
   const season = seasons.find((one) => one.id === shownSeasonId);
   if (askedSeasonId && !season) notFound();
+  const seesPeople = league.viewerMember !== null || league.canAddMember;
 
   const t = await getTranslations();
   return (
-    <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
-      <TypographyH1 id={HEADING_ID} className="text-left text-3xl wrap-anywhere">
-        {league.name}
-      </TypographyH1>
-      <LatestParamsProvider>
+    <LatestParamsProvider>
+      <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
+        <div className="flex items-start justify-between gap-4">
+          <TypographyH1 id={HEADING_ID} className="min-w-0 text-left text-3xl wrap-anywhere">
+            {league.name}
+          </TypographyH1>
+          {league.viewerMember ? (
+            <LeagueActions leagueId={league.id} canLeave={league.canLeave} />
+          ) : null}
+        </div>
         <div className="mt-2 mb-6 flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
           <TypographyMuted className="flex items-center gap-1.5">
             <SportIcon sportType={league.sportType} size="sm" />
@@ -96,23 +104,54 @@ async function renderLeague(
         </div>
 
         {season ? (
-          <LeagueTabs
-            games={seasonPart(
-              <GamesPart
-                leagueId={league.id}
-                seasonId={season.id}
-                timezone={league.timezone}
-                headingId={HEADING_ID}
-              />,
-            )}
-            table={seasonPart(<TablePart leagueId={league.id} seasonId={season.id} />)}
-            teams={seasonPart(<TeamsPart leagueId={league.id} seasonId={season.id} />)}
+          <PageTabs
+            tabs={[
+              {
+                value: "games",
+                label: t("nav.games"),
+                content: seasonPart(
+                  <GamesPart
+                    leagueId={league.id}
+                    seasonId={season.id}
+                    timezone={league.timezone}
+                    headingId={HEADING_ID}
+                  />,
+                ),
+              },
+              {
+                value: "table",
+                label: t("leagues.tabs.table"),
+                content: seasonPart(<TablePart leagueId={league.id} seasonId={season.id} />),
+              },
+              {
+                value: "teams",
+                label: t("leagues.tabs.teams"),
+                content: seasonPart(<TeamsPart leagueId={league.id} seasonId={season.id} />),
+              },
+              ...(seesPeople
+                ? [
+                    {
+                      value: "people",
+                      label: t("membership.title"),
+                      content: seasonPart(
+                        <PeoplePart
+                          of={{ leagueId: league.id, seasonId: season.id }}
+                          headingId={HEADING_ID}
+                          viewerMemberId={league.viewerMember?.id}
+                          canInvite={league.canInvite}
+                          canAddMember={league.canAddMember}
+                        />,
+                      ),
+                    },
+                  ]
+                : []),
+            ]}
           />
         ) : (
           <NothingYet missing="games.none" />
         )}
-      </LatestParamsProvider>
-    </div>
+      </div>
+    </LatestParamsProvider>
   );
 }
 

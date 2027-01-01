@@ -11,6 +11,7 @@ import { buildConnection } from "../../../tests/fixtures/mock-data/connection";
 import { MADE_UP_TOKEN } from "../../../tests/fixtures/mock-data/games";
 import { mockMyGroups } from "../../../tests/fixtures/mock-data/group-page";
 import { mockGroupGamesOfDay, mockGroupPeople } from "../../../tests/fixtures/mock-data/groups";
+import { mockMembers } from "../../../tests/fixtures/mock-data/members";
 import { mockDecision } from "../../../tests/fixtures/mock-data/reports";
 import { mockMyLeagues, mockSeasonGames } from "../../../tests/fixtures/mock-data/league";
 
@@ -75,6 +76,7 @@ it.each([
   ["group-people", () => import("@/app/api/read/group-people/route")],
   ["groups-to-add-to", () => import("@/app/api/read/groups-to-add-to/route")],
   ["guests", () => import("@/app/api/read/guests/route")],
+  ["members", () => import("@/app/api/read/members/route")],
   ["mutual-follows", () => import("@/app/api/read/mutual-follows/route")],
   ["my-games", () => import("@/app/api/read/my-games/route")],
   ["my-groups", () => import("@/app/api/read/my-groups/route")],
@@ -119,6 +121,7 @@ const notAnswered = {
   edges: [{ node: { id: "81", person: { name: "Ada", user: null } } }],
   pageInfo: { hasNextPage: false, endCursor: null },
 };
+const people = mockMembers();
 const members = {
   edges: [{ node: { id: "1", role: GameRole.OWNER, user: { id: "11", displayName: "Ada" } } }],
 };
@@ -182,6 +185,25 @@ it.each([
     list: groupPeople,
     asksFor:
       "{group(id:$groupId){members(first:$first after:$after filter:{nameContains:$nameContains}){",
+  },
+  {
+    path: "members",
+    load: () => import("@/app/api/read/members/route"),
+    variables: { groupId: "group-1", nameContains: "Ad", first: 20, after: "cursor-20" },
+    data: { group: { members: people } },
+    list: people,
+    asksFor:
+      "{group(id:$groupId){members(first:$first after:$after filter:{nameContains:$nameContains}){",
+  },
+  {
+    path: "members",
+    load: () => import("@/app/api/read/members/route"),
+    variables: { leagueId: "7", seasonId: "71", nameContains: "Ad", first: 20 },
+    data: { league: { members: people } },
+    list: people,
+    asksFor:
+      "{league(idOrSlug:$leagueId){" +
+      "members(first:$first after:$after filter:{nameContains:$nameContains}){",
   },
   {
     path: "not-answered",
