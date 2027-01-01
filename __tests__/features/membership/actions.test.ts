@@ -69,5 +69,4 @@ describeChange("leaveCommunity", {
   document: LeaveCommunityDocument,
   answer: { leaveCommunity: { __typename: "LeaveCommunityResponse" } },
   variables: { in: { groupId: "7" } },
-  refreshes: false,
 });

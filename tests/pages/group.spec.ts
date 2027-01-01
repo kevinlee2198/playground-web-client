@@ -135,12 +135,14 @@ test("somebody who leaves is back at the groups, and Back does not show the grou
   next,
 }) => {
   let groups: Parameters<typeof mockMyGroups>[0] = [{}];
-  answerGroup(next);
+  let group: ReturnType<typeof mockGroup> | null = mockGroup();
+  next.onFetch(answer(GroupPageDocument, () => ({ data: { group } })));
   answerGroupGames(next);
   next.onFetch(
     answer(LeaveCommunityDocument, (variables) => {
       expect(variables).toEqual({ in: { groupId: "group-1" } });
       groups = [];
+      group = null;
       return { data: { leaveCommunity: { __typename: "LeaveCommunityResponse" as const } } };
     }),
   );
@@ -150,6 +152,10 @@ test("somebody who leaves is back at the groups, and Back does not show the grou
   const link = page.getByRole("link", { name: /Tuesday Hoops/ });
   await waitUntilLive(link);
   await link.click();
+  const people = page.getByRole("tab", { name: "People" });
+  await waitUntilLive(people);
+  await people.click();
+  await expect(page).toHaveURL(/\?tab=people$/);
 
   await (await openMenu(page)).filter({ hasText: "Leave the group" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Leave the group" }).click();
@@ -157,6 +163,10 @@ test("somebody who leaves is back at the groups, and Back does not show the grou
   await expect(page).toHaveURL(/\/en\/games\?tab=groups$/);
   await expect(page.getByText("No groups or leagues yet")).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "Games" })).toBeFocused();
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/en\/group\/group-1$/);
+  await expect(page.getByText("Page not found")).toBeVisible();
 
   await page.goBack();
   await expect(page).toHaveURL(/\/en\/games\?tab=groups$/);

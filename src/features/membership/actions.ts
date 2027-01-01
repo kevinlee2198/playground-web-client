@@ -47,5 +47,7 @@ export async function inviteMembers(
 }
 
 export async function leaveCommunity(owner: Owner, community: CommunityRefInput) {
-  return change(owner, LeaveCommunityDocument, { in: community });
+  const outcome = await change(owner, LeaveCommunityDocument, { in: community });
+  if (outcome.kind === "worked") refresh();
+  return outcome;
 }
