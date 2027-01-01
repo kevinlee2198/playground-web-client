@@ -20,7 +20,7 @@ export function JoinButton({ token, path }: { token: string; path: string }) {
   }
 
   return (
-    <Button className="min-h-11" disabled={isSaving} focusableWhenDisabled onClick={join}>
+    <Button className="min-h-11 px-8" disabled={isSaving} focusableWhenDisabled onClick={join}>
       {t("action")}
     </Button>
   );
@@ -30,7 +30,7 @@ export function SignInToJoin() {
   const t = useTranslations("membership.join");
 
   return (
-    <Button className="min-h-11" onClick={signInWithKeycloak}>
+    <Button className="min-h-11 px-8" onClick={signInWithKeycloak}>
       {t("signIn")}
     </Button>
   );
