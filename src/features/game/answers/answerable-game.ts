@@ -1,4 +1,4 @@
-import { GameStatus } from "@/graphql/enums.generated";
+import { GameAnswer, GameStatus } from "@/graphql/enums.generated";
 import { useNowByMinute } from "@/hooks/use-now-by-minute";
 import type { AnswerableGameFragment } from "./answerable-game.generated";
 
@@ -14,6 +14,10 @@ export function useIsComing(game: PlannedGame): boolean {
 
 export function isFull({ places, answers }: AnswerableGameFragment): boolean {
   return places !== null && answers.count.in >= places;
+}
+
+export function isOnWaitingList(game: AnswerableGameFragment): boolean {
+  return game.viewerAthlete?.answer === GameAnswer.WAITING && isFull(game);
 }
 
 export function isLeagueGame({ kind }: Pick<AnswerableGameFragment, "kind">): boolean {

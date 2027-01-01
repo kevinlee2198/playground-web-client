@@ -2,7 +2,7 @@
 
 import { TypographyMuted, TypographySmall } from "@/components/ui/typography";
 import { AnswerButtons } from "@/features/game/answers/answer-buttons";
-import { isFull, useIsComing } from "@/features/game/answers/answerable-game";
+import { isOnWaitingList, useIsComing } from "@/features/game/answers/answerable-game";
 import type { GameCardFragment } from "@/features/game/game-card.generated";
 import { gamePath } from "@/features/game/game-link";
 import { gameName } from "@/features/game/game-name";
@@ -23,13 +23,13 @@ export function NextGameLine({ game, onAnswered }: NextGameLineProps) {
   const linkId = useId();
   const isComing = useIsComing(game);
 
-  const answer = game.viewerAthlete?.answer ?? null;
-  const isInLine = answer === GameAnswer.WAITING && isFull(game);
-  const isAsking = isComing && answer !== GameAnswer.IN && !isInLine;
+  const isIn = game.viewerAthlete?.answer === GameAnswer.IN;
+  const isInLine = isOnWaitingList(game);
+  const isAsking = isComing && !isIn && !isInLine;
 
   let word: string | null = null;
   if (game.gameStatus !== GameStatus.SCHEDULED) word = statusWords(game, t).word;
-  else if (answer === GameAnswer.IN) word = t("game.answers.lists.in");
+  else if (isIn) word = t("game.answers.lists.in");
   else if (isInLine) word = t("game.answers.onWaitingList");
 
   return (
