@@ -3,9 +3,7 @@
 import { ChangeQuestion } from "@/components/playground/change-question";
 import { NameDialog } from "@/components/playground/name-dialog";
 import { pagePanelId } from "@/components/playground/page-tabs";
-import { RowMenu } from "@/components/playground/row-menu";
 import { Button } from "@/components/ui/button";
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { toast } from "@/components/ui/toast";
 import { TypographyMuted } from "@/components/ui/typography";
 import { useChange } from "@/hooks/use-change";
@@ -23,6 +21,7 @@ import {
   updateTeam,
 } from "./actions";
 import { DivisionTeams } from "./division-teams";
+import { EditMenu } from "./edit-menu";
 import type { LeaguePageQuery } from "./league-page.generated";
 import { NamesDialog } from "./names-dialog";
 import { NothingYet } from "./nothing-yet";
@@ -69,21 +68,13 @@ export function SeasonTeams({ leagueId, season, copyFrom, teams }: SeasonTeamsPr
     ({ division }) => !divisions.some(({ id }) => id === division?.id),
   );
 
-  const isChosenThere = {
-    season: true,
-    division: divisions.some(({ id }) => id === chosen.id),
-    team: teams.some(({ id }) => id === chosen.id),
-  }[chosen.kind];
-  const canGoOn =
-    isChosenThere &&
-    {
-      add: season.canAddTeams,
-      copy: season.canAddTeams,
-      divide: season.canUpdate,
-      rename: true,
-      remove: true,
-    }[asked ?? "remove"];
-  if (asked && !canGoOn) stopAsking();
+  const isChosenGone =
+    (chosen.kind === "division" && !divisions.some(({ id }) => id === chosen.id)) ||
+    (chosen.kind === "team" && !teams.some(({ id }) => id === chosen.id));
+  const mayNoLonger =
+    ((asked === "add" || asked === "copy") && !season.canAddTeams) ||
+    (asked === "divide" && !season.canUpdate);
+  if (asked && (isChosenGone || mayNoLonger)) stopAsking();
 
   useEffect(() => {
     if (!isSaving && isFocusLost()) document.getElementById(menuIdOf(chosen.id))?.focus();
@@ -125,7 +116,7 @@ export function SeasonTeams({ leagueId, season, copyFrom, teams }: SeasonTeamsPr
     return (
       <ul className="grid gap-2 sm:grid-cols-2">
         {shown.map((team) => {
-          const one: Chosen = { kind: "team", id: team.id, name: team.name };
+          const thisTeam: Chosen = { kind: "team", id: team.id, name: team.name };
           return (
             <TeamRow
               key={team.id}
@@ -134,9 +125,9 @@ export function SeasonTeams({ leagueId, season, copyFrom, teams }: SeasonTeamsPr
               divisions={divisions}
               menuId={menuIdOf(team.id)}
               isSaving={isSaving}
-              onRename={() => ask("rename", one)}
-              onMove={(divisionId) => move(one, divisionId)}
-              onRemove={() => ask("remove", one)}
+              onRename={() => ask("rename", thisTeam)}
+              onMove={(divisionId) => move(thisTeam, divisionId)}
+              onRemove={() => ask("remove", thisTeam)}
             />
           );
         })}
@@ -145,10 +136,7 @@ export function SeasonTeams({ leagueId, season, copyFrom, teams }: SeasonTeamsPr
   }
 
   const isSplit = divisions.length > 0;
-  const addTitle =
-    chosen.kind === "division"
-      ? t("leagues.divisions.addTeams", { division: chosen.name })
-      : t("leagues.teams.add");
+  const chosenDivision = chosen.kind === "division" ? chosen : null;
   const divideTitle = t(isSplit ? "leagues.divisions.add" : "leagues.divisions.split");
 
   return (
@@ -161,23 +149,15 @@ export function SeasonTeams({ leagueId, season, copyFrom, teams }: SeasonTeamsPr
             key={id}
             name={name}
             menu={
-              season.canUpdate || canDelete ? (
-                <RowMenu id={menuIdOf(id)} name={name} disabled={isSaving}>
-                  {season.canUpdate ? (
-                    <DropdownMenuItem onClick={() => ask("rename", division)}>
-                      {t("membership.changeName")}
-                    </DropdownMenuItem>
-                  ) : null}
-                  {canDelete ? (
-                    <DropdownMenuItem
-                      variant="destructive"
-                      onClick={() => ask("remove", division)}
-                    >
-                      {t("common.actions.remove")}
-                    </DropdownMenuItem>
-                  ) : null}
-                </RowMenu>
-              ) : null
+              <EditMenu
+                id={menuIdOf(id)}
+                name={name}
+                isSaving={isSaving}
+                canRename={season.canUpdate}
+                canRemove={canDelete}
+                onRename={() => ask("rename", division)}
+                onRemove={() => ask("remove", division)}
+              />
             }
           >
             {shown.length > 0 ? (
@@ -237,21 +217,16 @@ export function SeasonTeams({ leagueId, season, copyFrom, teams }: SeasonTeamsPr
 
       <NamesDialog
         open={asked === "add"}
-        title={addTitle}
+        title={
+          chosenDivision
+            ? t("leagues.divisions.addTeams", { division: chosenDivision.name })
+            : t("leagues.teams.add")
+        }
         description={t("leagues.names.onePerLine")}
         submitLabel={t("leagues.teams.add")}
-        namesThere={(chosen.kind === "division" ? teamsIn(chosen.id) : teams).map(
-          ({ name }) => name,
-        )}
+        namesThere={(chosenDivision ? teamsIn(chosenDivision.id) : teams).map(({ name }) => name)}
         add={(owner, names) =>
-          addTeams(
-            owner,
-            {
-              seasonId: season.id,
-              ...(chosen.kind === "division" ? { divisionId: chosen.id } : null),
-            },
-            names,
-          )
+          addTeams(owner, { seasonId: season.id, divisionId: chosenDivision?.id }, names)
         }
         onClose={stopAsking}
       />

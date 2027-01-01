@@ -1,5 +1,4 @@
 import { personName } from "@/components/playground/person";
-import { RowMenu } from "@/components/playground/row-menu";
 import {
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -10,6 +9,7 @@ import { TypographyMuted, TypographyP } from "@/components/ui/typography";
 import { ShareLink } from "@/features/membership/share-link";
 import { useTranslations } from "next-intl";
 import { CardLink } from "./card-link";
+import { EditMenu } from "./edit-menu";
 import type { SeasonTeamFragment } from "./season-teams.generated";
 import { TeamMark } from "./team-mark";
 
@@ -54,21 +54,19 @@ export function TeamRow({
         </CardLink>
       </div>
       {canInvite ? <ShareLink place={{ teamId: id }} team={name} /> : null}
-      {canUpdate || canDelete ? (
-        <RowMenu id={menuId} name={name} disabled={isSaving}>
-          {canUpdate ? (
-            <DropdownMenuItem onClick={onRename}>{t("membership.changeName")}</DropdownMenuItem>
-          ) : null}
-          {canUpdate && divisions.length > 0 ? (
-            <DivisionChoice team={team} divisions={divisions} onMove={onMove} />
-          ) : null}
-          {canDelete ? (
-            <DropdownMenuItem variant="destructive" onClick={onRemove}>
-              {t("common.actions.remove")}
-            </DropdownMenuItem>
-          ) : null}
-        </RowMenu>
-      ) : null}
+      <EditMenu
+        id={menuId}
+        name={name}
+        isSaving={isSaving}
+        canRename={canUpdate}
+        canRemove={canDelete}
+        onRename={onRename}
+        onRemove={onRemove}
+      >
+        {canUpdate && divisions.length > 0 ? (
+          <DivisionChoice team={team} divisions={divisions} onMove={onMove} />
+        ) : null}
+      </EditMenu>
     </li>
   );
 }
