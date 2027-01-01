@@ -20,7 +20,12 @@ type Overrides = Parameters<typeof mockWeeklyGame>[0];
 type Answered = React.ComponentProps<typeof WeeklyGame>["answered"];
 
 const shown = (overrides: Overrides, answered: Answered = {}) => (
-  <WeeklyGame weeklyGame={mockWeeklyGame(overrides)} answered={answered} today="2031-01-07" />
+  <WeeklyGame
+    groupId="group-1"
+    weeklyGame={mockWeeklyGame(overrides)}
+    answered={answered}
+    today="2031-01-07"
+  />
 );
 const show = (overrides: Overrides = {}) => renderWithMessages(shown(overrides));
 const alwaysIn = () => screen.getByRole("switch", { name: "Always in" });
@@ -168,6 +173,15 @@ it("keeps the keyboard's place when nobody is always in any more", async () => {
 
   await waitFor(() => expect(screen.queryByText("Who is always in")).not.toBeInTheDocument());
   await waitFor(() => expect(screen.getByRole("heading", { name: "Thursday run" })).toHaveFocus());
+});
+
+it("leads an organizer to the weekly game's own page", () => {
+  show({ canUpdate: true });
+
+  expect(screen.getByRole("link", { name: "Edit Thursday run" })).toHaveAttribute(
+    "href",
+    "/group/group-1/weekly-game/series-1",
+  );
 });
 
 it("shows a member none of that", () => {

@@ -33,6 +33,7 @@ export function ComingGames({ weeklyGames, today, ...dates }: ComingGamesProps) 
           {weeklyGames.map((weeklyGame) => (
             <WeeklyGame
               key={weeklyGame.id}
+              groupId={dates.list.groupId}
               weeklyGame={weeklyGame}
               answered={answered}
               today={today}

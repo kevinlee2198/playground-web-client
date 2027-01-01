@@ -4,8 +4,13 @@ vi.mock("@/lib/graphql/access-token", () => import("../../../helpers/accepted-to
 vi.mock("@/lib/env", () => ({ env: { API_SERVER_URL: "http://backend" } }));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
-import { createWeeklyGame, setAlwaysIn } from "@/features/group/weekly-game/actions";
 import {
+  changeWeeklyGame,
+  createWeeklyGame,
+  setAlwaysIn,
+} from "@/features/group/weekly-game/actions";
+import {
+  ChangeWeeklyGameDocument,
   CreateWeeklyGameDocument,
   SetAlwaysInDocument,
 } from "@/features/group/weekly-game/actions.generated";
@@ -30,6 +35,14 @@ describeChange("createWeeklyGame", {
   answer: { createGameSeries: { __typename: "CreateGameSeriesResponse" } },
   input: weeklyGame,
   checksInput: true,
+});
+
+const weeklyChange = { seriesId: "series-1", name: null, startTime: "20:30" };
+describeChange("changeWeeklyGame", {
+  call: (owner) => changeWeeklyGame(owner, weeklyChange),
+  document: ChangeWeeklyGameDocument,
+  answer: { updateGameSeries: { __typename: "UpdateGameSeriesResponse" } },
+  input: weeklyChange,
 });
 
 const variables = { seriesId: "series-1", alwaysIn: true };

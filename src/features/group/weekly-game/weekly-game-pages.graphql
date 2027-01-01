@@ -7,3 +7,43 @@ query NewWeeklyGamePage($groupId: ID!) {
     canUpdate: can(action: UPDATE)
   }
 }
+
+query WeeklyGamePage($groupId: ID!, $seriesId: ID!) {
+  group(id: $groupId) {
+    id
+    name
+    timezone
+    series(id: $seriesId) {
+      ...OpenedWeeklyGame
+      canUpdate: can(action: UPDATE)
+    }
+  }
+}
+
+fragment OpenedWeeklyGame on GameSeries {
+  id
+  ...WeeklyGameDetails
+  comingGames {
+    id
+    gameStatus
+    localStart
+    changedByHand
+  }
+}
+
+fragment WeeklyGameDetails on GameSeries {
+  name
+  sportType
+  everyWeeks
+  days
+  startTime
+  durationMinutes
+  places
+  place {
+    ...PlaceDetails
+  }
+  court
+  gameDefaults {
+    ...GameMetadata
+  }
+}
