@@ -36,12 +36,12 @@ async function typeTeams(text: string) {
   await press("Add teams");
   const dialog = await screen.findByRole("dialog", { name: "Add teams" });
   fireEvent.change(names(), { target: { value: text } });
-  send(dialog);
+  await send(dialog);
   return dialog;
 }
 
-function send(dialog: HTMLElement) {
-  fireEvent.click(within(dialog).getByRole("button", { name: "Add teams" }));
+async function send(dialog: HTMLElement) {
+  fireEvent.click(await within(dialog).findByRole("button", { name: "Add teams" }));
 }
 
 beforeEach(() => {
@@ -93,7 +93,7 @@ it.each([
   await typeTeams(typed);
 
   await waitFor(() => expect(names()).toHaveAccessibleDescription(sentence));
-  expect(names()).toHaveFocus();
+  await waitFor(() => expect(names()).toHaveFocus());
   expect(names()).toHaveValue(typed);
   expect(addTeams).not.toHaveBeenCalled();
 });
@@ -107,7 +107,7 @@ it("names the team that was not made, keeps it, and asks for the same one again"
   expect(names()).toHaveValue("Blues");
   await waitFor(() => expect(names()).toHaveFocus());
 
-  send(dialog);
+  await send(dialog);
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   const [[, , first], [, , second]] = vi.mocked(addTeams).mock.calls;
   expect(second).toEqual([first[1]]);
@@ -121,7 +121,7 @@ it("sends a team again that was made although its answer was lost", async () => 
   const teams = [mockSeasonTeam({ id: "1", name: "Reds" }), mockSeasonTeam({ id: "2", name: "Blues" })];
   rerender(<SeasonTeams leagueId="7" seasonId="71" teams={teams} canEdit />);
 
-  send(dialog);
+  await send(dialog);
 
   await waitFor(() => expect(addTeams).toHaveBeenCalledTimes(2));
 });
