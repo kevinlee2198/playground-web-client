@@ -38,7 +38,10 @@ async function renderNewWeeklyGame(params: PageProps["params"]) {
         <TypographyH1 className="text-left text-3xl">{t("one")}</TypographyH1>
         <TypographyMuted className="wrap-anywhere">{group.name}</TypographyMuted>
       </div>
-      <NewWeeklyGame group={group} />
+      <NewWeeklyGame
+        group={group}
+        today={Temporal.Now.plainDateISO(group.timezone).toString()}
+      />
     </div>
   );
 }

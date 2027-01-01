@@ -21,11 +21,20 @@ import { expect, test } from "../fixtures/test-fixtures";
 const GROUP = "/en/group/group-1";
 const ORGANIZER = { canUpdate: true, canLeave: false };
 
-function answerNewWeeklyGamePage(next: NextFixture, canUpdate = true) {
+function answerNewWeeklyGamePage(
+  next: NextFixture,
+  { canUpdate = true, timezone = "America/New_York" } = {},
+) {
   next.onFetch(
     answer(NewWeeklyGamePageDocument, () => ({
       data: {
-        group: { id: "group-1", name: "Tuesday Hoops", sportType: "BASKETBALL" as const, canUpdate },
+        group: {
+          id: "group-1",
+          name: "Tuesday Hoops",
+          sportType: "BASKETBALL" as const,
+          timezone,
+          canUpdate,
+        },
       },
     })),
   );
@@ -165,7 +174,7 @@ test("a member does not find the form for a weekly game", async ({
   authenticatedPage: page,
   next,
 }) => {
-  answerNewWeeklyGamePage(next, false);
+  answerNewWeeklyGamePage(next, { canUpdate: false });
   await page.goto(`${GROUP}/weekly-game`);
 
   await expect(page.getByText("Page not found")).toBeVisible();
@@ -246,4 +255,21 @@ test("a member is always in, then not, and sees the games it touches", async ({
 
   await first.getByRole("button", { name: "Can't make it" }).click();
   await expect(weekly).toContainText("You're still in on January 16.");
+});
+
+test.describe("on a device where it is still yesterday", () => {
+  test.use({ timezoneId: "Pacific/Pago_Pago" });
+
+  test("a weekly game begins on the day it is at the group", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const timeZone = "Pacific/Kiritimati";
+    answerNewWeeklyGamePage(next, { timezone: timeZone });
+    await page.goto(`${GROUP}/weekly-game`);
+
+    await expect(page.getByRole("button", { name: /^First day/ })).toContainText(
+      new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone }).format(new Date()),
+    );
+  });
 });

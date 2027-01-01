@@ -10,7 +10,6 @@ import {
   SportField,
 } from "@/features/game-page/form/game-form-fields";
 import { PlaceFields } from "@/features/game-page/form/place-fields";
-import { useToday } from "@/features/game-page/form/played-day-field";
 import type { GameRules } from "@/features/game/game-rules";
 import { type DayOfWeek, GameVisibility, type SportType } from "@/graphql/enums.generated";
 import type { Translator } from "@/i18n/translator";
@@ -70,14 +69,20 @@ function weeklyGameSchema(t: Translator) {
 
 interface WeeklyGameFormProps {
   opened: WeeklyGameValues;
+  today: string;
   isSaving: boolean;
   isInputRefused: boolean;
   onSave: (values: WeeklyGameValues) => void;
 }
 
-export function WeeklyGameForm({ opened, isSaving, isInputRefused, onSave }: WeeklyGameFormProps) {
+export function WeeklyGameForm({
+  opened,
+  today,
+  isSaving,
+  isInputRefused,
+  onSave,
+}: WeeklyGameFormProps) {
   const t = useTranslations();
-  const today = useToday();
   const formRef = useRef<HTMLFormElement>(null);
   const form = useForm({
     defaultValues: opened,

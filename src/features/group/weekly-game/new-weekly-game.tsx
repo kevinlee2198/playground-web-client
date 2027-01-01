@@ -1,7 +1,6 @@
 "use client";
 
 import { useMoveOn } from "@/components/playground/arrival";
-import { useToday } from "@/features/game-page/form/played-day-field";
 import { sportInput } from "@/features/game-page/form/sport-input";
 import { useChange } from "@/hooks/use-change";
 import { placeInputOf } from "@/lib/place";
@@ -12,11 +11,11 @@ import type { NewWeeklyGamePageQuery } from "./weekly-game-pages.generated";
 
 interface NewWeeklyGameProps {
   group: Pick<NonNullable<NewWeeklyGamePageQuery["group"]>, "id" | "sportType">;
+  today: string;
 }
 
-export function NewWeeklyGame({ group }: NewWeeklyGameProps) {
+export function NewWeeklyGame({ group, today }: NewWeeklyGameProps) {
   const moveOn = useMoveOn();
-  const today = useToday();
   const [isSaving, send] = useChange();
   const [requestId] = useState(() => crypto.randomUUID());
   const [isInputRefused, setIsInputRefused] = useState(false);
@@ -66,6 +65,7 @@ export function NewWeeklyGame({ group }: NewWeeklyGameProps) {
   return (
     <WeeklyGameForm
       opened={opened}
+      today={today}
       isSaving={isSaving}
       isInputRefused={isInputRefused}
       onSave={create}

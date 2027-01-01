@@ -3,6 +3,7 @@ query NewWeeklyGamePage($groupId: ID!) {
     id
     name
     sportType
+    timezone
     canUpdate: can(action: UPDATE)
   }
 }

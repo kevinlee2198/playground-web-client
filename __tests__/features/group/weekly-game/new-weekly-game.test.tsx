@@ -24,7 +24,9 @@ type Group = ComponentProps<typeof NewWeeklyGame>["group"];
 const TODAY = "2031-01-07";
 
 const open = (group: Partial<Group> = {}) =>
-  renderWithMessages(<NewWeeklyGame group={{ id: "7", sportType: "BASEBALL", ...group }} />);
+  renderWithMessages(
+    <NewWeeklyGame group={{ id: "7", sportType: "BASEBALL", ...group }} today={TODAY} />,
+  );
 const save = () => fireEvent.click(screen.getByRole("button", { name: "Save" }));
 const day = (name: string) => screen.getByRole("checkbox", { name });
 const pressSwitch = () => fireEvent.click(screen.getByRole("switch", { name: "Set a last day" }));
