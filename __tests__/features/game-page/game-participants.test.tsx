@@ -512,7 +512,7 @@ describe("GameParticipants moving a member", () => {
   });
 
   it.each([
-    { game: "a game with one team", answers: {}, sides: [bobsTeam] },
+    { game: "a game with one team", answers: { canManageSides: true }, sides: [bobsTeam] },
     {
       game: "a singles game",
       answers: { participationType: "INDIVIDUAL" as const },
