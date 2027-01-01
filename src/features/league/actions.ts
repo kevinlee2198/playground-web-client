@@ -45,14 +45,11 @@ async function addEach<TError extends ChangeError>(
   const notAdded: string[] = [];
   let problem: Exclude<Outcome<never, TError>, { kind: "worked" }> | null = null;
 
-  for (const [index, one] of names.entries()) {
+  for (const one of names) {
     const outcome = await add(one);
     if (outcome.kind === "worked") continue;
+    if (!isAboutOneName(outcome)) return outcome;
     problem = outcome;
-    if (!isAboutOneName(outcome)) {
-      notAdded.push(...names.slice(index).map(({ name }) => name));
-      break;
-    }
     notAdded.push(one.name);
   }
 

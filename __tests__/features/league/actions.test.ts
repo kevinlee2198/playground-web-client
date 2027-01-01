@@ -122,10 +122,17 @@ describe("addTeams", () => {
     expect(sentNames()).toEqual(["Reds", "Blues", "Greens"]);
   });
 
-  it("sends no more teams once one was refused, and names them all", async () => {
-    answerEachWith(made, refusedWith("RefusedError"));
+  it.each([
+    ["was refused", refusedWith("RefusedError"), { kind: "refused" }],
+    [
+      "needs a new sign-in",
+      { data: null, errors: [{ extensions: { classification: "UNAUTHORIZED" } }] },
+      { kind: "signIn" },
+    ],
+  ])("sends no more teams once one %s, and says so", async (_what, answer, outcome) => {
+    answerEachWith(made, answer);
 
-    expect(await add()).toStrictEqual({ kind: "worked", data: { notAdded: ["Blues", "Greens"] } });
+    expect(await add()).toMatchObject(outcome);
     expect(sentNames()).toEqual(["Reds", "Blues"]);
   });
 
