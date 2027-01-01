@@ -1,4 +1,4 @@
-# From the backend at 124e590d7cd016d463a39f0c90eb3da627c3609d
+# From the backend at bf1d96ce437e9ec89d3e93080feef3df6c60eda2
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -644,6 +644,16 @@ type Member implements Node {
   several, none in a Group or an Organization or when the season is not one of this League.
   """
   teams(seasonId: ID!): [LeagueTeam!]!
+  """
+  The name an administrator or a captain added them by, also after an account took it. Null for who came with an
+  account, and in a block.
+  """
+  typedName: String
+  """
+  The names of this League or Group that this member took with claimMember, as far as the viewer may give them back.
+  They are in no list of members any more.
+  """
+  takenNames: [Member!]!
   """Whether the viewer may do this right now."""
   can(action: MemberAction!): Boolean!
 }
@@ -662,6 +672,16 @@ enum MemberAction {
   member without an account, and in an Organization, where everybody is an administrator.
   """
   CHANGE_ROLE
+  """
+  Say "That's me" to a member without an account. For every member with one. False when both were in the same game that
+  was played, and once the League or Group is archived.
+  """
+  CLAIM
+  """
+  Give a name back that an account took. For that account, administrators, and the captain of a team the name was on.
+  False once the League or Group is archived.
+  """
+  RELEASE
 }
 
 """What a member may do in a League, a Group or an Organization."""
@@ -729,6 +749,16 @@ type RemoveMemberResponse {
   memberId: ID!
 }
 
+type ClaimMemberResponse {
+  """The name that was taken. It shows the viewer's account now."""
+  member: Member!
+}
+
+type ReleaseMemberResponse {
+  """The name, which has no account again."""
+  member: Member!
+}
+
 type LeaveCommunityResponse {
   """The id of the League, Group or Organization the viewer left."""
   communityId: ID!
@@ -741,6 +771,10 @@ union RenameMemberResult = RenameMemberResponse | InputError | RefusedError
 union ChangeMemberRoleResult = ChangeMemberRoleResponse | RefusedError
 
 union RemoveMemberResult = RemoveMemberResponse | RefusedError
+
+union ClaimMemberResult = ClaimMemberResponse | RefusedError
+
+union ReleaseMemberResult = ReleaseMemberResponse | RefusedError
 
 union LeaveCommunityResult = LeaveCommunityResponse | RefusedError
 
@@ -775,6 +809,24 @@ extend type Mutation {
   waited longest is in instead. The only administrator is refused, except in a League of an Organization.
   """
   removeMember(memberId: ID!): RemoveMemberResult!
+  """
+  "That's me": take a name without an account. Every member with an account may. All games played under it and their
+  statistics are the viewer's then. So are its teams of a Season that is not over, unless the viewer is on another team
+  of that Season, and its coming games. Where the viewer is in a coming or a cancelled game already, they keep one
+  place: their own if they said IN or OUT or play in it, otherwise the one of the name. The name leaves the list of
+  members. The captain of the name's team is told with a NameTakenNotification, or whoever runs the League or Group when
+  there is no captain. Refused when somebody else has it, when both were in the same game that was played, and once the
+  League or Group is archived. Taking it again changes nothing, and nobody is told.
+  """
+  claimMember(memberId: ID!): ClaimMemberResult!
+  """
+  "Not Sam?": give a name back that an account took with claimMember. The account that took it, administrators, and the
+  captain of a team the name was on. The name has its played games and statistics again, and is a member and on its
+  teams as before, except on a team of a Season that is over by then. The account stays where it is now, also in coming
+  games it came into by the name. Refused once the League or Group is archived. A name that has no account already
+  changes nothing.
+  """
+  releaseMember(memberId: ID!): ReleaseMemberResult!
   """
   Leave. In a League the viewer is then on no team of any season, and no longer the captain of one; games they are in
   keep them. In a Group the viewer is always in no longer, and out of its coming games together with their guests; who
@@ -4335,6 +4387,25 @@ type MemberRemovedNotification implements Notification & Node {
   communityName: String!
   """The admin who removed you. Null for a system-driven change. In a block, name and user are null."""
   removedBy: Person
+}
+
+"""
+A member said "That's me" and took a name without an account (see claimMember). You are captain of a team the name was
+on, or you run the League or Group and no captain could be told: the name was on no team, or on one without a captain.
+"""
+type NameTakenNotification implements Notification & Node {
+  id: ID!
+  isRead: Boolean!
+  createdDate: DateTime!
+  """Where. Null if it no longer exists."""
+  community: CommunityPreview
+  """
+  The name that was taken, as it is now, for releaseMember. Null if you can no longer see the members, or the name is
+  gone.
+  """
+  member: Member
+  """Who took it. In a block, name and user are null."""
+  by: Person!
 }
 
 """
