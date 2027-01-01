@@ -211,7 +211,10 @@ test("an organizer of a league invites somebody, and makes a member scorekeeper"
   const invited: unknown[] = [];
   answerLeague(next, { viewerMember: { id: ada.id }, canInvite: true });
   answerSeason(next);
-  answerLeagueMembers(next, () => [ada, { ...ben, role, canChangeRole: true }]);
+  answerLeagueMembers(next, () => [
+    { ...ada, canRemove: true, canChangeRole: true },
+    { ...ben, role, canRemove: true, canChangeRole: true },
+  ]);
   next.onFetch(
     answer(SearchUsersDocument, () => ({ data: { searchUsers: mockFoundUsers([bob]) } })),
   );
@@ -232,7 +235,14 @@ test("an organizer of a league invites somebody, and makes a member scorekeeper"
   await openPeople(page, LEAGUE);
   await expect(page.getByRole("button", { name: "Add a name" })).toHaveCount(0);
 
+  const options = page.getByRole("menuitem");
+  await page.getByRole("button", { name: "Options for Ada" }).click();
+  await expect(options).toHaveText(["Make scorekeeper", "Make member"]);
+  await page.keyboard.press("Escape");
+  await expect(options).toHaveCount(0);
+
   await page.getByRole("button", { name: "Options for Ben" }).click();
+  await expect(options).toHaveText(["Make organizer", "Make scorekeeper", "Remove"]);
   await page.getByRole("menuitem", { name: "Make scorekeeper" }).click();
   await expect(people(page)).toHaveText([/Ada\s*Organizer/, /Ben\s*Scorekeeper/]);
 
