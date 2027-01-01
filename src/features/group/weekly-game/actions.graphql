@@ -1,3 +1,15 @@
+mutation CreateWeeklyGame($input: CreateGameSeriesInput!) {
+  createGameSeries(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+    ... on InputError {
+      reference
+    }
+  }
+}
+
 mutation SetAlwaysIn($seriesId: ID!, $alwaysIn: Boolean!, $memberId: ID) {
   setAlwaysIn(seriesId: $seriesId, alwaysIn: $alwaysIn, memberId: $memberId) {
     __typename

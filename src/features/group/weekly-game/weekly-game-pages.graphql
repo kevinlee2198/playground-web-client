@@ -1,0 +1,8 @@
+query NewWeeklyGamePage($groupId: ID!) {
+  group(id: $groupId) {
+    id
+    name
+    sportType
+    canUpdate: can(action: UPDATE)
+  }
+}

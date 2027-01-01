@@ -40,9 +40,17 @@ export async function NextPart({ group, headingId }: GroupPartProps) {
     return (
       <NoGames title={t("profile.games.emptyTitle")}>
         {group.canUpdate ? (
-          <Link href={`/game?group=${group.id}`} className={buttonVariants()}>
-            {t("game.played.plan")}
-          </Link>
+          <div className="flex flex-wrap justify-center gap-3">
+            <Link href={`/group/${group.id}/weekly-game`} className={buttonVariants()}>
+              {t("groups.weekly.one")}
+            </Link>
+            <Link
+              href={`/game?group=${group.id}`}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              {t("game.played.plan")}
+            </Link>
+          </div>
         ) : null}
       </NoGames>
     );

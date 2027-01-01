@@ -1,0 +1,165 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type { ComponentProps } from "react";
+import { beforeEach, expect, it, vi } from "vitest";
+import { BOSTON_COMMON_LINE } from "../../../helpers/location-search";
+import { renderWithMessages } from "../../../helpers/render-with-messages";
+
+const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
+
+vi.mock("@/features/group/weekly-game/actions", () => ({ createWeeklyGame: vi.fn() }));
+vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
+vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
+vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ replace, refresh: vi.fn() }) }));
+vi.mock(
+  "@/components/location/use-location-search",
+  () => import("../../../helpers/location-search"),
+);
+
+import { toast } from "@/components/ui/toast";
+import { createWeeklyGame } from "@/features/group/weekly-game/actions";
+import { NewWeeklyGame } from "@/features/group/weekly-game/new-weekly-game";
+
+type Group = ComponentProps<typeof NewWeeklyGame>["group"];
+
+const TODAY = "2031-01-07";
+
+const open = (group: Partial<Group> = {}) =>
+  renderWithMessages(<NewWeeklyGame group={{ id: "7", sportType: "BASEBALL", ...group }} />);
+const save = () => fireEvent.click(screen.getByRole("button", { name: "Save" }));
+const day = (name: string) => screen.getByRole("checkbox", { name });
+const pressSwitch = () => fireEvent.click(screen.getByRole("switch", { name: "Set a last day" }));
+
+function type(label: RegExp, value: string) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+async function pick(placeholder: string, option: string) {
+  fireEvent.keyDown(screen.getByPlaceholderText(placeholder), { key: "ArrowDown" });
+  fireEvent.click(await screen.findByRole("option", { name: option }));
+}
+
+async function pickDay(label: RegExp, name: RegExp) {
+  fireEvent.click(screen.getByRole("button", { name: label }));
+  const calendar = await screen.findByRole("grid");
+  fireEvent.click(within(calendar).getByRole("button", { name }));
+}
+
+async function sentInput() {
+  save();
+  await waitFor(() => expect(createWeeklyGame).toHaveBeenCalledOnce());
+  const [owner, input] = vi.mocked(createWeeklyGame).mock.lastCall!;
+  expect(owner).toBe("alice");
+  return input;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${TODAY}T12:00:00Z`) });
+  vi.mocked(createWeeklyGame).mockResolvedValue({
+    kind: "worked",
+    data: { __typename: "CreateGameSeriesResponse" },
+  });
+  return () => vi.useRealTimers();
+});
+
+it("makes a game on the chosen days from today on, and opens the group", async () => {
+  open();
+  fireEvent.click(day("Thursday"));
+  fireEvent.click(day("Tuesday"));
+
+  expect(await sentInput()).toEqual({
+    requestId: expect.any(String),
+    groupId: "7",
+    everyWeeks: 1,
+    days: ["TUESDAY", "THURSDAY"],
+    firstDay: TODAY,
+    startTime: "19:00",
+    durationMinutes: 90,
+    gameDefaults: { baseball: {} },
+  });
+  await waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith("/group/7"));
+});
+
+it("sends everything a person may say about it", async () => {
+  open({ sportType: null });
+  type(/^Name/, " Thursday run ");
+  await pick("Select a sport", "Tennis");
+  await pick("Select a format", "Doubles");
+  expect(screen.getByLabelText(/Places/)).toHaveValue(4);
+  fireEvent.click(day("Thursday"));
+  fireEvent.click(screen.getByRole("radio", { name: "Every second week" }));
+  await pickDay(/^First day/, /January 9th/);
+  pressSwitch();
+  await pickDay(/^Last day/, /January 30th/);
+  type(/^Time/, "20:30");
+  type(/^Length/, "60");
+  type(/Places/, "6");
+  type(/Where/, "Boston");
+  fireEvent.mouseDown(screen.getByRole("option", { name: BOSTON_COMMON_LINE }));
+  type(/Court/, "Court 2");
+
+  expect(await sentInput()).toMatchObject({
+    name: "Thursday run",
+    everyWeeks: 2,
+    days: ["THURSDAY"],
+    firstDay: "2031-01-09",
+    lastDay: "2031-01-30",
+    startTime: "20:30",
+    durationMinutes: 60,
+    places: 6,
+    place: { own: { name: "Boston Common" } },
+    court: "Court 2",
+    gameDefaults: { tennis: { format: "DOUBLES" } },
+  });
+});
+
+it("asks for a day, a time and a length, and sends nothing", async () => {
+  open();
+  type(/^Time/, "");
+  type(/^Length/, "0");
+  save();
+
+  await waitFor(() => expect(day("Monday")).toHaveFocus());
+  expect(screen.getByRole("group", { name: /^Days/ })).toHaveAccessibleDescription(
+    "Choose at least one day.",
+  );
+  expect(screen.getByLabelText(/^Time/)).toHaveAccessibleDescription("Required");
+  expect(screen.getByLabelText(/^Length/)).toHaveAccessibleDescription(
+    "Enter a whole number, 1 or more.",
+  );
+  expect(createWeeklyGame).not.toHaveBeenCalled();
+});
+
+it("says that the last day is before the first, until it is taken away again", async () => {
+  open();
+  fireEvent.click(day("Thursday"));
+  pressSwitch();
+  await pickDay(/^First day/, /January 9th/);
+  save();
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: /^Last day/ })).toHaveAccessibleDescription(
+      "The last day can't be before the first.",
+    ),
+  );
+  expect(createWeeklyGame).not.toHaveBeenCalled();
+
+  pressSwitch();
+  expect(await sentInput()).not.toHaveProperty("lastDay", expect.anything());
+});
+
+it("keeps what was entered when the server wants something fixed", async () => {
+  vi.mocked(createWeeklyGame).mockResolvedValue({
+    kind: "refused",
+    error: { __typename: "InputError", reference: "r-1" },
+  });
+  open();
+  type(/^Name/, "Thursday run");
+  fireEvent.click(day("Thursday"));
+  save();
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("Check the days and the dates.");
+  expect(screen.getByLabelText(/^Name/)).toHaveValue("Thursday run");
+  expect(day("Thursday")).toBeChecked();
+  expect(replace).not.toHaveBeenCalled();
+  expect(toast.add).not.toHaveBeenCalled();
+});

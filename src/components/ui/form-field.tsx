@@ -59,7 +59,7 @@ function errorOf({ name, state: { meta } }: AnyFieldApi) {
   };
 }
 
-function RequiredMark() {
+export function RequiredMark() {
   const t = useTranslations("common.labels");
 
   return (

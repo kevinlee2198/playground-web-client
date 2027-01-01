@@ -96,7 +96,11 @@ it("adds the next dates when the end comes into view, with the same question", a
 });
 
 it.each([
-  ["an organizer, who can plan a game", true, ["/game?group=group-1"]],
+  [
+    "an organizer, who can make a weekly game or plan one game",
+    true,
+    ["/group/group-1/weekly-game", "/game?group=group-1"],
+  ],
   ["a member", false, []],
 ])("says that nothing is planned to %s", async (_who, canUpdate, offered) => {
   reads.loadGroupGames.mockResolvedValue(loaded(mockGameList([])));

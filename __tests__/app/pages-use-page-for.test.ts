@@ -17,6 +17,7 @@ const PAGES: Record<string, Needs | { neither: string }> = {
   "[locale]/game/[id]/page.tsx": "anyone",
   "[locale]/games/page.tsx": "person",
   "[locale]/group/[id]/page.tsx": "person",
+  "[locale]/group/[id]/weekly-game/page.tsx": "person",
   "[locale]/group/new/page.tsx": "person",
   "[locale]/join/[token]/page.tsx": "anyone",
   "[locale]/league/[id]/(public)/page.tsx": "anyone",
@@ -138,6 +139,7 @@ describe("the loading files of the app", () => {
       "[locale]/game/played/loading.tsx",
       "[locale]/games/loading.tsx",
       "[locale]/group/[id]/loading.tsx",
+      "[locale]/group/[id]/weekly-game/loading.tsx",
       "[locale]/group/new/loading.tsx",
       "[locale]/settings/loading.tsx",
     ]);
