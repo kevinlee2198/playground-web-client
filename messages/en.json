@@ -246,6 +246,23 @@
         "title": "Which team did not play?",
         "description": "That team loses, and everybody in the game is told.",
         "both": "Both Teams"
+      },
+      "changes": {
+        "title": "Changes",
+        "empty": "Nothing here yet.",
+        "someScore": "a score",
+        "line": {
+          "RESULT_SENT": "{hasName, select, yes {<who>{name}</who> sent {score}} other {Sent: {score}}}{hasBefore, select, yes { (before {before})} other {}}",
+          "RESULT_OBJECTED": "{hasName, select, yes {<who>{name}</who> said it's wrong} other {The score was called wrong}}",
+          "RESULT_TAKEN_BACK": "{hasName, select, yes {<who>{name}</who> took the score back} other {The score was taken back}}",
+          "RESULT_CONFIRMED": "{hasName, select, yes {<who>{name}</who> confirmed {score}} other {Confirmed. Nobody objected for 7 days.}}",
+          "RESULT_REOPENED": "{hasName, select, yes {<who>{name}</who> reopened the result} other {The result was reopened}}",
+          "SCORE_SET": "{hasName, select, yes {<who>{name}</who> set {score}} other {Set: {score}}}{hasBefore, select, yes { (before {before})} other {}}",
+          "WINNER_STATED": "{hasName, select, yes {<who>{name}</who> said {hasWinner, select, yes {{winner} won} other {nobody counted}}} other {{hasWinner, select, yes {{winner} won} other {Nobody counted}}}}{hasBefore, select, yes { (before {before})} other {}}",
+          "GAME_FORFEITED": "Forfeit{hasWinner, select, yes {: {winner} win} other {}}{hasName, select, yes {, by <who>{name}</who>} other {}}",
+          "KIND_CHANGED": "{hasName, select, yes {<who>{name}</who> changed what kind of game this is} other {The kind of game was changed}}",
+          "other": "{hasName, select, yes {<who>{name}</who> changed something} other {Something was changed}}"
+        }
       }
     },
     "yourTime": "{time} your time",

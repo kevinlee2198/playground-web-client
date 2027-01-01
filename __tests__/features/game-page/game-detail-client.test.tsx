@@ -136,6 +136,7 @@ function client(
       initialMedia={[]}
       initialMediaPageInfo={{ hasNextPage: false, endCursor: null }}
       initialStats={stats}
+      seesChanges={false}
       currentUserId={currentUserId}
     />
   );

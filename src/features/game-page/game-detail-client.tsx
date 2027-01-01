@@ -29,6 +29,7 @@ interface GameDetailClientProps {
   initialMedia: Edge<GameMediaFragment>[];
   initialMediaPageInfo: ForwardPageInfo;
   initialStats: GameStatsSnapshot | null;
+  seesChanges: boolean;
   currentUserId: string | null;
 }
 
@@ -37,8 +38,9 @@ export function GameDetailClient({
   initialMedia,
   initialMediaPageInfo,
   initialStats,
+  seesChanges,
   currentUserId,
-}: GameDetailClientProps) {
+}:GameDetailClientProps) {
   const t = useTranslations();
   const [game, setGame] = useState(pageGame);
   const [statsStore] = useState(() => createStatsStore(initialStats));
@@ -127,7 +129,7 @@ export function GameDetailClient({
     <StatsStoreProvider value={statsStore}>
       <NotLive state={liveState} isSignedIn={currentUserId !== null} />
 
-      <GameDetailHero game={game} hasNames={hasNames} />
+      <GameDetailHero game={game} hasNames={hasNames} seesChanges={seesChanges} />
 
       <AnswerPanel game={game} isComing={isComing} isSignedIn={currentUserId !== null} />
 

@@ -8,6 +8,7 @@ import { basketballGameList } from "../../helpers/basketball-game-card";
 import { APP_URL, createCookieJar, createSignedInJar, loadAuth, type CookieJar } from "../../helpers/keycloak-auth";
 import { runRouteHandler } from "../../helpers/next-request";
 import { buildConnection } from "../../../tests/fixtures/mock-data/connection";
+import { mockChange } from "../../../tests/fixtures/mock-data/game-changes";
 import { MADE_UP_TOKEN } from "../../../tests/fixtures/mock-data/games";
 import { mockMyGroups } from "../../../tests/fixtures/mock-data/group-page";
 import { mockGroupGamesOfDay, mockGroupPeople } from "../../../tests/fixtures/mock-data/groups";
@@ -69,6 +70,7 @@ it.each([
   ["decides-reports", () => import("@/app/api/read/decides-reports/route")],
   ["feed-games", () => import("@/app/api/read/feed-games/route")],
   ["follow-requests", () => import("@/app/api/read/follow-requests/route")],
+  ["game-changes", () => import("@/app/api/read/game-changes/route")],
   ["game-members", () => import("@/app/api/read/game-members/route")],
   ["group-dates", () => import("@/app/api/read/group-dates/route")],
   ["group-games", () => import("@/app/api/read/group-games/route")],
@@ -119,6 +121,7 @@ const notAnswered = {
   edges: [{ node: { id: "81", person: { name: "Ada", user: null } } }],
   pageInfo: { hasNextPage: false, endCursor: null },
 };
+const changes = buildConnection([mockChange()]);
 const members = {
   edges: [{ node: { id: "1", role: GameRole.OWNER, user: { id: "11", displayName: "Ada" } } }],
 };
@@ -225,6 +228,14 @@ it.each([
     data: { chatRooms },
     list: chatRooms,
     asksFor: "($after:String){chatRooms(first:20 after:$after){edges{node{",
+  },
+  {
+    path: "game-changes",
+    load: () => import("@/app/api/read/game-changes/route"),
+    variables: { gameId: "7", after: "cursor-20" },
+    data: { game: { changes } },
+    list: changes,
+    asksFor: "($gameId:ID!$after:String){game(id:$gameId){changes(first:20 after:$after){",
   },
   {
     path: "game-members",
