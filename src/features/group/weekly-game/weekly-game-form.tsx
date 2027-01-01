@@ -24,7 +24,7 @@ import { z } from "zod";
 import { DaysField } from "./days-field";
 import { daysFrom } from "./days-from";
 import { firstDayAfter } from "./first-day-after";
-import type { WeeklyGameDetailsFragment } from "./weekly-game-pages.generated";
+import type { OpenedWeeklyGameFragment } from "./weekly-game-pages.generated";
 
 export interface WeeklyGameValues {
   name: string;
@@ -77,7 +77,7 @@ const ABOUT_THE_DAYS = [
 interface WeeklyGameFormProps {
   opened: WeeklyGameValues;
   today: string;
-  changed?: Pick<WeeklyGameDetailsFragment, "firstDay" | "everyWeeks">;
+  existing?: Pick<OpenedWeeklyGameFragment, "firstDay" | "everyWeeks">;
   isSaving: boolean;
   isInputRefused: boolean;
   onEdit: () => void;
@@ -88,7 +88,7 @@ interface WeeklyGameFormProps {
 export function WeeklyGameForm({
   opened,
   today,
-  changed,
+  existing,
   isSaving,
   isInputRefused,
   onEdit,
@@ -117,19 +117,19 @@ export function WeeklyGameForm({
     court,
   } = useSelector(form.store, ({ values }) => values);
   const formats = sportType ? getFormats(sportType) : [];
-  const isSameOne = changed && !hasOtherDays;
+  const keepsDays = existing && !hasOtherDays;
 
   function suggestPlaces(format: SportFormat | undefined) {
-    if (changed || form.getFieldMeta("places")?.isDirty) return;
+    if (existing || form.getFieldMeta("places")?.isDirty) return;
     form.setFieldValue("places", getPlacesAtFirst(format), { dontUpdateMeta: true });
   }
 
   function suggestFirstDay() {
-    if (!changed || form.getFieldMeta("firstDay")?.isDirty) return;
+    if (!existing || form.getFieldMeta("firstDay")?.isDirty) return;
     const { oldLastDay, everyWeeks } = form.state.values;
-    const keepsRhythm = everyWeeks === changed.everyWeeks;
-    const next = firstDayAfter(oldLastDay, keepsRhythm ? changed : { ...changed, everyWeeks: 1 });
-    form.setFieldValue("firstDay", next, { dontUpdateMeta: true });
+    form.setFieldValue("firstDay", firstDayAfter(oldLastDay, existing, everyWeeks), {
+      dontUpdateMeta: true,
+    });
   }
 
   return (
@@ -153,7 +153,7 @@ export function WeeklyGameForm({
         )}
       </form.Field>
 
-      {changed ? null : (
+      {existing ? null : (
         <form.Field
           name="sportType"
           listeners={{
@@ -174,14 +174,14 @@ export function WeeklyGameForm({
             {(field) => <FormatField field={field} formats={formats} readOnly={isSaving} />}
           </form.Field>
           <Consequence>
-            {isSameOne && format && format !== opened.format
+            {keepsDays && format && format !== opened.format
               ? t("groups.weekly.change.teamsKeepFormat")
               : null}
           </Consequence>
         </div>
       ) : null}
 
-      {changed ? (
+      {existing ? (
         <form.Field
           name="hasOtherDays"
           listeners={{
@@ -200,7 +200,7 @@ export function WeeklyGameForm({
         </form.Field>
       ) : null}
 
-      {changed && hasOtherDays ? (
+      {hasOtherDays ? (
         <div>
           <form.Field name="oldLastDay" listeners={{ onChange: suggestFirstDay }}>
             {(field) => (
@@ -221,7 +221,7 @@ export function WeeklyGameForm({
         </div>
       ) : null}
 
-      {isSameOne ? null : (
+      {keepsDays ? null : (
         <>
           <form.Field name="days">
             {(field) => <DaysField field={field} readOnly={isSaving} />}

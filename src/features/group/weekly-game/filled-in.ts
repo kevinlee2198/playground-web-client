@@ -2,10 +2,10 @@ import { rulesOf } from "@/features/game/game-rules";
 import { getFormatFromMetadata } from "@/lib/constants";
 import { firstDayAfter } from "./first-day-after";
 import type { WeeklyGameValues } from "./weekly-game-form";
-import type { WeeklyGameDetailsFragment } from "./weekly-game-pages.generated";
+import type { OpenedWeeklyGameFragment } from "./weekly-game-pages.generated";
 
 export function filledInFrom(
-  weeklyGame: WeeklyGameDetailsFragment,
+  weeklyGame: OpenedWeeklyGameFragment,
   oldLastDay: string,
 ): WeeklyGameValues {
   const { gameDefaults } = weeklyGame;

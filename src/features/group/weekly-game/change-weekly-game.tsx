@@ -80,7 +80,7 @@ export function ChangeWeeklyGame({ groupId, weeklyGame, today }: ChangeWeeklyGam
       <WeeklyGameForm
         opened={opened}
         today={today}
-        changed={weeklyGame}
+        existing={weeklyGame}
         isSaving={isSaving}
         isInputRefused={isInputRefused}
         onEdit={() => {

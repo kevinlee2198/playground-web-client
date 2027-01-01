@@ -22,23 +22,13 @@ query WeeklyGamePage($groupId: ID!, $seriesId: ID!) {
 
 fragment OpenedWeeklyGame on GameSeries {
   id
-  ...WeeklyGameDetails
-  lastDay
-  skipDates
-  comingGames {
-    id
-    gameStatus
-    localStart
-    changedByHand
-  }
-}
-
-fragment WeeklyGameDetails on GameSeries {
   name
   sportType
   everyWeeks
   days
   firstDay
+  lastDay
+  skipDates
   startTime
   durationMinutes
   places
@@ -48,5 +38,11 @@ fragment WeeklyGameDetails on GameSeries {
   court
   gameDefaults {
     ...GameMetadata
+  }
+  comingGames {
+    id
+    gameStatus
+    localStart
+    changedByHand
   }
 }
