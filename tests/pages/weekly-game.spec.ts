@@ -40,27 +40,20 @@ function answerNewWeeklyGamePage(
   {
     canUpdate = true,
     timezone = "America/New_York",
-    ended,
-  }: { canUpdate?: boolean; timezone?: string; ended?: () => OpenedWeeklyGameFragment } = {},
+  }: { canUpdate?: boolean; timezone?: string } = {},
 ) {
   next.onFetch(
-    answer(NewWeeklyGamePageDocument, ({ endedId, hasEnded }) => {
-      expect({ endedId, hasEnded }).toEqual(
-        ended ? { endedId: ended().id, hasEnded: true } : { endedId: "", hasEnded: false },
-      );
-      return {
-        data: {
-          group: {
-            id: "group-1",
-            name: "Tuesday Hoops",
-            sportType: "BASKETBALL" as const,
-            timezone,
-            canUpdate,
-            ...(ended && { series: ended() }),
-          },
+    answer(NewWeeklyGamePageDocument, () => ({
+      data: {
+        group: {
+          id: "group-1",
+          name: "Tuesday Hoops",
+          sportType: "BASKETBALL" as const,
+          timezone,
+          canUpdate,
         },
-      };
-    }),
+      },
+    })),
   );
 }
 
@@ -322,42 +315,62 @@ test("an organizer changes a weekly game, skips one evening and takes it back, a
   );
 });
 
-test("an organizer changes the days: the old one ends, and the new one is filled in", async ({
+test("an organizer changes the days: nothing ends before the new one is saved", async ({
   authenticatedPage: page,
   next,
 }) => {
-  let opened = mockOpenedWeeklyGame();
+  const made: CreateGameSeriesInput[] = [];
+  const opened = mockOpenedWeeklyGame({ lastDay: "2031-01-30" });
+  answerGroup(next, ORGANIZER);
+  answerGroupGames(next, {
+    weeklyGames: () => [
+      ...made.map(({ name, days, firstDay }) =>
+        mockWeeklyGame({
+          id: "series-2",
+          name: `${name}, new`,
+          days,
+          firstDay,
+          canUpdate: true,
+          comingGames: [],
+        }),
+      ),
+      mockWeeklyGame({
+        lastDay: made[0]?.replaces?.lastDay ?? opened.lastDay,
+        canUpdate: true,
+      }),
+    ],
+  });
   answerWeeklyGamePage(next, () => opened);
-  answerNewWeeklyGamePage(next, { ended: () => opened });
   next.onFetch(
-    answer(EndWeeklyGameDocument, () => {
-      opened = { ...opened, lastDay: "2031-01-30" };
-      return { data: { endGameSeries: { __typename: "EndGameSeriesResponse" as const } } };
+    answer(CreateWeeklyGameDocument, ({ input }) => {
+      made.push(input);
+      return { data: { createGameSeries: { __typename: "CreateGameSeriesResponse" as const } } };
     }),
   );
-  await page.goto(`${GROUP}/weekly-game/series-1`);
-  const change = page.getByRole("button", { name: "Change the days" });
-  await waitUntilLive(change);
-  await change.click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Continue" }).click();
-
-  await expect(page).toHaveURL(new RegExp(`${GROUP}/weekly-game\\?after=series-1$`));
-  await expect(page.getByRole("checkbox", { name: "Thursday" })).toBeChecked();
-  await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue("Thursday run");
+  await page.goto(GROUP);
+  const weekly = page.getByRole("region", { name: "Weekly games" });
+  const edit = page.getByRole("link", { name: "Edit Thursday run" });
+  const otherDays = page.getByRole("switch", { name: "Change the days" });
+  await edit.click();
+  await waitUntilLive(otherDays);
+  await otherDays.click();
   await expect(page.getByRole("button", { name: /^First day/ })).toContainText("January 31, 2031");
-  await expect(page.getByRole("switch", { name: "Set a last day" })).not.toBeChecked();
-  await expect(page.getByRole("heading", { level: 1, name: "Weekly game" })).toBeFocused();
-});
+  await page.goBack();
+  await expect(weekly).toContainText("Every Thursday until January 30, 2031.");
+  expect(made).toHaveLength(0);
 
-test("a weekly game that goes on is not followed by a second one", async ({
-  authenticatedPage: page,
-  next,
-}) => {
-  answerNewWeeklyGamePage(next, { ended: () => mockOpenedWeeklyGame({ lastDay: null }) });
-  await page.goto(`${GROUP}/weekly-game?after=series-1`);
+  await edit.click();
+  await waitUntilLive(otherDays);
+  await otherDays.click();
+  await page.getByRole("checkbox", { name: "Thursday" }).click();
+  await page.getByRole("checkbox", { name: "Tuesday" }).click();
+  await page.getByRole("button", { name: "Save" }).click();
 
-  await expect(page.getByText("Page not found")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save" })).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`${GROUP}$`));
+  await expect(weekly).toContainText("Every Tuesday from January 31, 2031.");
+  await expect(weekly).toContainText("Every Thursday until January 30, 2031.");
+  expect(made).toHaveLength(1);
+  expect(made[0].replaces).toEqual({ seriesId: "series-1", lastDay: "2031-01-30" });
 });
 
 test("a member does not find a weekly game's own page", async ({

@@ -15,19 +15,24 @@ import type { GameRules } from "@/features/game/game-rules";
 import { type DayOfWeek, GameVisibility, type SportType } from "@/graphql/enums.generated";
 import type { Translator } from "@/i18n/translator";
 import { getFormats, getPlacesAtFirst, type SportFormat } from "@/lib/constants";
+import { formatCalendarDay } from "@/lib/game-date";
 import type { PickedPlace } from "@/lib/place";
 import { useForm, useSelector } from "@tanstack/react-form";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { type ReactNode, useRef } from "react";
 import { z } from "zod";
 import { DaysField } from "./days-field";
 import { daysFrom } from "./days-from";
+import { firstDayAfter } from "./first-day-after";
+import type { WeeklyGameDetailsFragment } from "./weekly-game-pages.generated";
 
 export interface WeeklyGameValues {
   name: string;
   sportType: SportType | null;
   format: SportFormat | undefined;
   rules: Partial<GameRules>;
+  hasOtherDays: boolean;
+  oldLastDay: string;
   days: DayOfWeek[];
   everyWeeks: number;
   firstDay: string;
@@ -60,12 +65,22 @@ function weeklyGameSchema(t: Translator) {
   );
 }
 
+const ABOUT_THE_DAYS = [
+  "oldLastDay",
+  "days",
+  "everyWeeks",
+  "firstDay",
+  "hasLastDay",
+  "lastDay",
+] as const;
+
 interface WeeklyGameFormProps {
   opened: WeeklyGameValues;
   today: string;
-  isChange?: boolean;
+  changed?: Pick<WeeklyGameDetailsFragment, "firstDay" | "everyWeeks">;
   isSaving: boolean;
-  isInputRefused?: boolean;
+  isInputRefused: boolean;
+  onEdit: () => void;
   onSave: (values: WeeklyGameValues) => void;
   children?: ReactNode;
 }
@@ -73,30 +88,48 @@ interface WeeklyGameFormProps {
 export function WeeklyGameForm({
   opened,
   today,
-  isChange = false,
+  changed,
   isSaving,
-  isInputRefused = false,
+  isInputRefused,
+  onEdit,
   onSave,
   children,
 }: WeeklyGameFormProps) {
   const t = useTranslations();
+  const dateFormat = useFormatter();
   const formRef = useRef<HTMLFormElement>(null);
   const form = useForm({
     defaultValues: opened,
     validators: { onSubmit: weeklyGameSchema(t) },
+    listeners: { onChange: onEdit },
     onSubmit: ({ value }) => onSave(value),
     onSubmitInvalid: () => showFirstComplaint(formRef.current),
   });
-  const { sportType, format, firstDay, hasLastDay, place, court } = useSelector(
-    form.store,
-    ({ values }) => values,
-  );
+  const {
+    sportType,
+    format,
+    hasOtherDays,
+    oldLastDay,
+    everyWeeks,
+    firstDay,
+    hasLastDay,
+    place,
+    court,
+  } = useSelector(form.store, ({ values }) => values);
   const formats = sportType ? getFormats(sportType) : [];
-  const isFilledIn = opened.days.length > 0;
+  const isSameOne = changed && !hasOtherDays;
 
   function suggestPlaces(format: SportFormat | undefined) {
-    if (isFilledIn || form.getFieldMeta("places")?.isDirty) return;
+    if (changed || form.getFieldMeta("places")?.isDirty) return;
     form.setFieldValue("places", getPlacesAtFirst(format), { dontUpdateMeta: true });
+  }
+
+  function suggestFirstDay() {
+    if (!changed || form.getFieldMeta("firstDay")?.isDirty) return;
+    const { oldLastDay, everyWeeks } = form.state.values;
+    const keepsRhythm = everyWeeks === changed.everyWeeks;
+    const next = firstDayAfter(oldLastDay, keepsRhythm ? changed : { ...changed, everyWeeks: 1 });
+    form.setFieldValue("firstDay", next, { dontUpdateMeta: true });
   }
 
   return (
@@ -120,7 +153,7 @@ export function WeeklyGameForm({
         )}
       </form.Field>
 
-      {isChange ? null : (
+      {changed ? null : (
         <form.Field
           name="sportType"
           listeners={{
@@ -141,20 +174,60 @@ export function WeeklyGameForm({
             {(field) => <FormatField field={field} formats={formats} readOnly={isSaving} />}
           </form.Field>
           <Consequence>
-            {isChange && format && format !== opened.format
+            {isSameOne && format && format !== opened.format
               ? t("groups.weekly.change.teamsKeepFormat")
               : null}
           </Consequence>
         </div>
       ) : null}
 
-      {isChange ? null : (
+      {changed ? (
+        <form.Field
+          name="hasOtherDays"
+          listeners={{
+            onChange: ({ value }) => {
+              if (!value) ABOUT_THE_DAYS.forEach(form.resetField);
+            },
+          }}
+        >
+          {(field) => (
+            <FormSwitchField
+              field={field}
+              label={t("groups.weekly.otherDays.action")}
+              readOnly={isSaving}
+            />
+          )}
+        </form.Field>
+      ) : null}
+
+      {changed && hasOtherDays ? (
+        <div>
+          <form.Field name="oldLastDay" listeners={{ onChange: suggestFirstDay }}>
+            {(field) => (
+              <FormDayField
+                field={field}
+                label={t("groups.weekly.otherDays.oldLastDay")}
+                required
+                readOnly={isSaving}
+                range={daysFrom(today)}
+              />
+            )}
+          </form.Field>
+          <Consequence>
+            {`${t("groups.weekly.otherDays.description", {
+              day: formatCalendarDay(dateFormat, oldLastDay),
+            })} ${t("groups.weekly.end.laterGames")}`}
+          </Consequence>
+        </div>
+      ) : null}
+
+      {isSameOne ? null : (
         <>
           <form.Field name="days">
             {(field) => <DaysField field={field} readOnly={isSaving} />}
           </form.Field>
 
-          <form.Field name="everyWeeks">
+          <form.Field name="everyWeeks" listeners={{ onChange: suggestFirstDay }}>
             {(field) => (
               <ChoiceCardRadioGroup
                 legend={t("groups.weekly.form.howOften")}
@@ -169,25 +242,30 @@ export function WeeklyGameForm({
             )}
           </form.Field>
 
-          <form.Field
-            name="firstDay"
-            listeners={{
-              onChange: ({ value }) => {
-                if (form.getFieldMeta("lastDay")?.isDirty) return;
-                form.setFieldValue("lastDay", value, { dontUpdateMeta: true });
-              },
-            }}
-          >
-            {(field) => (
-              <FormDayField
-                field={field}
-                label={t("groups.weekly.form.firstDay")}
-                required
-                readOnly={isSaving}
-                range={daysFrom(today)}
-              />
-            )}
-          </form.Field>
+          <div>
+            <form.Field
+              name="firstDay"
+              listeners={{
+                onChange: ({ value }) => {
+                  if (form.getFieldMeta("lastDay")?.isDirty) return;
+                  form.setFieldValue("lastDay", value, { dontUpdateMeta: true });
+                },
+              }}
+            >
+              {(field) => (
+                <FormDayField
+                  field={field}
+                  label={t("groups.weekly.form.firstDay")}
+                  required
+                  readOnly={isSaving}
+                  range={daysFrom(today)}
+                />
+              )}
+            </form.Field>
+            <Consequence>
+              {everyWeeks > 1 ? t("groups.weekly.form.weeksCount") : null}
+            </Consequence>
+          </div>
 
           <form.Field name="hasLastDay">
             {(field) => (
@@ -247,12 +325,18 @@ export function WeeklyGameForm({
         place={place}
         court={court}
         visibility={GameVisibility.PRIVATE}
-        onPlaceChange={(changed) => form.setFieldValue("place", changed)}
-        onCourtChange={(changed) => form.setFieldValue("court", changed)}
+        onPlaceChange={(changed) => {
+          form.setFieldValue("place", changed);
+          onEdit();
+        }}
+        onCourtChange={(changed) => {
+          form.setFieldValue("court", changed);
+          onEdit();
+        }}
         readOnly={isSaving}
       />
 
-      {children}
+      {hasOtherDays ? null : children}
 
       {isInputRefused ? (
         <InputRefused>{t("groups.weekly.form.checkDays")}</InputRefused>

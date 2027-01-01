@@ -1,7 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { mockOpenedWeeklyGame } from "../../../../tests/fixtures/mock-data/weekly-games";
 import { BOSTON_COMMON_LINE } from "../../../helpers/location-search";
 import { renderWithMessages } from "../../../helpers/render-with-messages";
 
@@ -29,7 +28,6 @@ const open = (group: Partial<Group> = {}) =>
     <NewWeeklyGame
       group={{ id: "7", sportType: "BASEBALL", ...group }}
       today={TODAY}
-      firstDay={TODAY}
     />,
   );
 const save = () => fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -117,36 +115,6 @@ it("sends everything a person may say about it", async () => {
     place: { own: { name: "Boston Common" } },
     court: "Court 2",
     gameDefaults: { tennis: { format: "DOUBLES" } },
-  });
-});
-
-it("opens filled in like the one that ended, without its last day", async () => {
-  renderWithMessages(
-    <NewWeeklyGame
-      group={{ id: "7", sportType: null }}
-      ended={mockOpenedWeeklyGame({ everyWeeks: 2, lastDay: "2031-01-16", startTime: "20:30" })}
-      today={TODAY}
-      firstDay="2031-01-17"
-    />,
-  );
-  expect(day("Thursday")).toBeChecked();
-  expect(screen.getByRole("switch", { name: "Set a last day" })).not.toBeChecked();
-  fireEvent.click(day("Thursday"));
-  fireEvent.click(day("Tuesday"));
-  await pickDay(/^First day/, /January 21st/);
-
-  const input = await sentInput();
-  expect(input).toEqual({
-    requestId: expect.any(String),
-    groupId: "7",
-    name: "Thursday run",
-    everyWeeks: 2,
-    days: ["TUESDAY"],
-    firstDay: "2031-01-21",
-    startTime: "20:30",
-    durationMinutes: 90,
-    places: 10,
-    gameDefaults: { basketball: { format: "FIVE_ON_FIVE", periods: 4 } },
   });
 });
 

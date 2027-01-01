@@ -1137,6 +1137,7 @@
         "everyWeek": "Every week",
         "everySecondWeek": "Every second week",
         "firstDay": "First day",
+        "weeksCount": "Every second week counts from the week of the first day.",
         "hasLastDay": "Set a last day",
         "lastDay": "Last day",
         "lastBeforeFirst": "The last day can't be before the first.",
@@ -1147,6 +1148,7 @@
       "change": {
         "touches": "{count, plural, one {{games} changes too, and the people in it} other {{games} change too, and the people in them}} are told of a new time or place.",
         "leaves": "What was changed by hand on {games} stays.",
+        "todaysTime": "Today's game keeps its time if the new one has passed already.",
         "teamsKeepFormat": "A game that has teams keeps its format."
       },
       "skip": {
@@ -1159,13 +1161,14 @@
         "action": "End the weekly game",
         "title": "End this weekly game?",
         "laterGames": "Later games that somebody is in are cancelled, and the people in them are told. The other later games are removed.",
+        "unsaved": "The changes you haven't saved are lost.",
         "confirm": "End",
         "checkDay": "Choose today or a later day."
       },
       "otherDays": {
         "action": "Change the days",
-        "title": "Change the days?",
-        "description": "This weekly game ends when you continue, even if you don't save the new one. The form for the new one is filled in already. Nobody is always in the new one yet."
+        "oldLastDay": "Last day of the old weekly game",
+        "description": "When you save, this weekly game ends on {day} and the new one begins. Nobody is always in the new one yet."
       },
       "then": "{weeks, plural, =1 {Then every {days}} other {Then every second week on {days}}}. Answers open two weeks before.",
       "every": "{weeks, plural, =1 {Every {days}} other {Every second week on {days}}}. Answers open two weeks before.",

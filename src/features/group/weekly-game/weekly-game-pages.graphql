@@ -1,14 +1,10 @@
-query NewWeeklyGamePage($groupId: ID!, $endedId: ID!, $hasEnded: Boolean!) {
+query NewWeeklyGamePage($groupId: ID!) {
   group(id: $groupId) {
     id
     name
     sportType
     timezone
     canUpdate: can(action: UPDATE)
-    series(id: $endedId) @include(if: $hasEnded) {
-      ...WeeklyGameDetails
-      lastDay
-    }
   }
 }
 
@@ -42,6 +38,7 @@ fragment WeeklyGameDetails on GameSeries {
   sportType
   everyWeeks
   days
+  firstDay
   startTime
   durationMinutes
   places
