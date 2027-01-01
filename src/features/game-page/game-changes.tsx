@@ -169,7 +169,11 @@ function ChangeEntry({ change, game }: GameChangesProps & { change: GameChangeFr
       case GameChangeKind.WINNER_STATED:
         return tLine.rich(action, { ...person, ...won, ...earlier });
       case GameChangeKind.GAME_FORFEITED:
-        return tLine.rich(action, { ...person, ...won });
+        return tLine.rich(action, {
+          ...person,
+          ...won,
+          participationType: game.participationType,
+        });
       case GameChangeKind.RESULT_OBJECTED:
       case GameChangeKind.RESULT_TAKEN_BACK:
       case GameChangeKind.RESULT_REOPENED:

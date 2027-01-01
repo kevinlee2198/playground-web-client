@@ -6,7 +6,7 @@ vi.mock("@/features/game-page/reads/read-game-changes", () => ({ readGameChanges
 
 import { GameChanges } from "@/features/game-page/game-changes";
 import { readGameChanges } from "@/features/game-page/reads/read-game-changes";
-import { GameChangeKind } from "@/graphql/enums.generated";
+import { GameChangeKind, ParticipationType } from "@/graphql/enums.generated";
 import { type MockChange, mockChange } from "../../../tests/fixtures/mock-data/game-changes";
 import { mockGame, mockTeam } from "../../../tests/fixtures/mock-data/games";
 
@@ -24,8 +24,8 @@ const pageOf = (changes: MockChange[], endCursor: string | null = null) => ({
   },
 });
 
-function open() {
-  const shown = renderWithMessages(<GameChanges game={game} />);
+function open(shownGame = game) {
+  const shown = renderWithMessages(<GameChanges game={shownGame} />);
   fireEvent.click(screen.getByRole("button", { name: "Changes" }));
   return shown;
 }
@@ -121,6 +121,17 @@ describe("one line for each action", () => {
 
   it("names no score before when it is the same one, as when a score typed during the game is sent", async () => {
     expect(await lineOf({ scoreBefore: [21, 18], scoreAfter: [21, 18] })).toBe("Ann sent 21–18");
+  });
+
+  it("says that one person wins by forfeit in a game of singles", async () => {
+    const change = mockChange({
+      action: GameChangeKind.GAME_FORFEITED,
+      winnerSide: { id: "reds" },
+      scoreAfter: null,
+    });
+    vi.mocked(readGameChanges).mockResolvedValue(pageOf([change]));
+    open({ ...game, participationType: ParticipationType.INDIVIDUAL });
+    expect(await (await list()).findByText(/Forfeit: Reds wins, by/)).toBeInTheDocument();
   });
 
   it.each([null, [21, null]])("prints no numbers for the score %o", async (scoreAfter) => {

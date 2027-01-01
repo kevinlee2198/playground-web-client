@@ -259,7 +259,7 @@
           "RESULT_REOPENED": "{hasName, select, yes {<who>{name}</who> reopened the result} other {The result was reopened}}",
           "SCORE_SET": "{hasName, select, yes {<who>{name}</who> set {score}} other {Set: {score}}}{hasBefore, select, yes { (before {before})} other {}}",
           "WINNER_STATED": "{hasName, select, yes {<who>{name}</who> said {hasWinner, select, yes {{winner} won} other {nobody counted}}} other {{hasWinner, select, yes {{winner} won} other {Nobody counted}}}}{hasBefore, select, yes { (before {before})} other {}}",
-          "GAME_FORFEITED": "Forfeit{hasWinner, select, yes {: {winner} win} other {}}{hasName, select, yes {, by <who>{name}</who>} other {}}",
+          "GAME_FORFEITED": "Forfeit{hasWinner, select, yes {: {winner} {participationType, select, INDIVIDUAL {wins} other {win}}} other {}}{hasName, select, yes {, by <who>{name}</who>} other {}}",
           "KIND_CHANGED": "{hasName, select, yes {<who>{name}</who> changed what kind of game this is} other {The kind of game was changed}}",
           "other": "{hasName, select, yes {<who>{name}</who> changed something} other {Something was changed}}"
         }
