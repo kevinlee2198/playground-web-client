@@ -50,6 +50,10 @@ export function playerSearch(viewerId: string, groupId: string | undefined) {
           athlete: { userId: node.id },
         })),
     ];
-    return { kind: "loaded" as const, data: { edges: found.map((node) => ({ node })) } };
+    const hasNextPage = [members, guests, users].some((read) => read?.data.pageInfo.hasNextPage);
+    return {
+      kind: "loaded" as const,
+      data: { edges: found.map((node) => ({ node })), pageInfo: { hasNextPage } },
+    };
   };
 }

@@ -40,7 +40,8 @@ export function AnswerLists({ game, isComing, currentUserId, hasNumbers }: Answe
   const isTeamBased = game.participationType === ParticipationType.TEAM;
   const teams = isTeamBased ? sides : [];
   const canPutIn = canAddParticipants && !isFull(game);
-  const rowProps = { gameId: game.id, isComing, currentUserId, hasNumbers, change };
+  const isLogged = game.recording !== null;
+  const rowProps = { gameId: game.id, isComing, isLogged, currentUserId, hasNumbers, change };
 
   const [isPending, send] = change;
   const ownPlace = ownAthlete([{ athletes: answers.withoutSide }], currentUserId);

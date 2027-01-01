@@ -3,7 +3,6 @@
 import { distinctNames } from "@/features/game/distinct-names";
 import { removeAthletes, removeSide } from "@/features/game-page/participant-actions";
 import { useAddAthlete } from "@/features/game-page/use-add-athlete";
-import type { GameLink } from "@/features/game/game-link";
 import { ownAthlete } from "@/features/game/own-athlete";
 import { sideName } from "@/features/game/score/side-name";
 import type { HasNumbers } from "@/features/stats/stats-grid/use-stats-store";
@@ -11,19 +10,20 @@ import { ChangeQuestion } from "@/components/playground/change-question";
 import { Person } from "@/components/playground/person";
 import { Button } from "@/components/ui/button";
 import { ParticipationType } from "@/graphql/enums.generated";
-import type { GameSideFragment } from "@/features/game/game-detail.generated";
+import type { GameDetailFragment, GameSideFragment } from "@/features/game/game-detail.generated";
 import { useChange } from "@/hooks/use-change";
 import { cn } from "@/lib/utils";
 import { UserPlus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
+import { AddSomebody } from "./add-somebody";
 import { leaveQuestion } from "./leave-question";
 import { participantsTitle } from "./participants-title";
 
 const NOBODY = { name: null, user: null };
 
 interface SinglesListProps {
-  game: GameLink;
+  game: GameDetailFragment;
   sides: GameSideFragment[];
   currentUserId: string | null;
   isComing: boolean;
@@ -35,7 +35,7 @@ interface SinglesListProps {
 }
 
 export function SinglesList({
-  game: { id: gameId, shareToken: token },
+  game,
   sides,
   currentUserId,
   isComing,
@@ -45,6 +45,7 @@ export function SinglesList({
   isLogged,
   hasNumbers,
 }: SinglesListProps) {
+  const { id: gameId, shareToken: token } = game;
   const t = useTranslations();
   const [isPending, send] = useChange();
   const addAthlete = useAddAthlete(send);
@@ -154,7 +155,7 @@ export function SinglesList({
                 key={side.id}
                 className={cn(
                   "relative bg-card rounded-xl shadow-card p-4",
-                  "flex items-center gap-3",
+                  "flex flex-wrap content-start items-center gap-3",
                   "focus-within:ring-2 focus-within:ring-ring",
                   person.user &&
                     "motion-safe:hover:shadow-card-hover motion-safe:hover:-translate-y-0.5 transition-[transform,box-shadow]",
@@ -191,11 +192,22 @@ export function SinglesList({
                     <X className="h-4 w-4" />
                   </Button>
                 )}
+
+                {currentUserId !== null ? (
+                  <AddSomebody
+                    game={game}
+                    side={side}
+                    viewerId={currentUserId}
+                    className="basis-full justify-start"
+                  />
+                ) : null}
               </div>
             );
           })}
         </div>
       ) : null}
+
+      {currentUserId !== null ? <AddSomebody game={game} viewerId={currentUserId} /> : null}
 
       <ChangeQuestion
         open={isAskingToLeave}

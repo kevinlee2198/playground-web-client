@@ -37,6 +37,7 @@ async function renderCreateGame(searchParams: PageProps["searchParams"]) {
         venue={venue.data}
         groups={groupsRead}
         openedFrom={groupsRead?.find(({ id }) => id === groupId)}
+        askedGroupId={typeof groupId === "string" ? groupId : undefined}
       />
     </NewGamePage>
   );

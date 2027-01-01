@@ -18,6 +18,7 @@ import {
   mockTeam,
   mockUserRef,
   nothingAllowed,
+  tennisScore,
   type MockGame,
   type MockPerson,
 } from "../fixtures/mock-data/games";
@@ -177,6 +178,95 @@ test("the organizer adds a forgotten friend with the keyboard, and the team show
     },
     sent[0],
   ]);
+});
+
+function singlesWithScore(second: MockPerson | null, overrides: Partial<MockGame> = {}) {
+  return mockLoggedGame({
+    sides: [
+      mockSingles(dev, { id: "side-dev", score: tennisScore(2, [6, 7]) }),
+      mockSingles(second, { id: "side-two", score: tennisScore(0, [3, 5]) }),
+    ],
+    ...overrides,
+  });
+}
+
+test("the organizer puts a friend in the place somebody left, and the score stays", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  const sent: AddAthleteInput[] = [];
+  answerGamePage(next, singlesWithScore(null));
+  next.onFetch(
+    answer(GuestsDocument, () => ({
+      data: { me: { guests: { edges: [], pageInfo: { hasNextPage: false, endCursor: null } } } },
+    })),
+  );
+  next.onFetch(answer(SearchUsersDocument, () => ({ data: { searchUsers: mockFoundUsers([]) } })));
+  next.onFetch(
+    answer(AddAthleteDocument, ({ input }) => {
+      sent.push(input);
+      if (sent.length === 1) {
+        return { data: { addAthlete: { __typename: "RefusedError" as const, reference: "r-1" } } };
+      }
+      answerGamePage(next, singlesWithScore(mockGuest("Jamie"), { revision: 2 }));
+      return { data: { addAthlete: { __typename: "AddAthleteResponse" as const } } };
+    }),
+  );
+  await page.goto("/en/game/game-logged-1");
+  const main = page.getByRole("main");
+  const sets = [main.getByText("6-3", { exact: true }), main.getByText("7-5", { exact: true })];
+  for (const set of sets) await expect(set).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove member Athlete" })).toBeVisible();
+  const opener = page.getByRole("button", { name: /^Add somebody/ });
+  await waitUntilLive(opener);
+  await opener.click();
+  const picker = page.getByRole("dialog", { name: "Add somebody to Side 2" });
+  await picker.getByLabel("Add Players").fill("Jamie");
+  const add = picker.getByRole("button", { name: "Add “Jamie”" });
+  await add.click();
+  await expect(
+    page.getByText("That's no longer possible. This page now shows the latest."),
+  ).toBeVisible();
+  await add.click();
+
+  await expect(picker).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Remove member Jamie" })).toBeVisible();
+  await expect(opener).toHaveCount(0);
+  await expect(page.locator("#participants-title")).toBeFocused();
+  for (const set of sets) await expect(set).toBeVisible();
+  expect(sent).toEqual([
+    {
+      requestId: expect.any(String),
+      gameId: "game-logged-1",
+      sideId: "side-two",
+      athlete: { guestName: "Jamie" },
+    },
+    sent[0],
+  ]);
+});
+
+test.describe("Add somebody for a missing side, on a phone", () => {
+  test.use({ viewport: { width: 360, height: 800 }, hasTouch: true });
+
+  test("stands clear of the card above it, and a tap opens the dialog without the phone's keyboard", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    answerGamePage(next, mockLoggedGame({ sides: [mockSingles(dev, { id: "side-dev" })] }));
+    await page.goto("/en/game/game-logged-1");
+    const opener = page.getByRole("button", { name: "Add somebody", exact: true });
+    await waitUntilLive(opener);
+    const card = await box(
+      page.locator("div.shadow-card", { has: page.getByRole("link", { name: "Dev", exact: true }) }),
+    );
+    expect((await box(opener)).y - (card.y + card.height)).toBeGreaterThanOrEqual(8);
+
+    await opener.tap();
+    const picker = page.getByRole("dialog", { name: "Add somebody" });
+    await expect(picker).toBeFocused();
+    await picker.getByLabel("Add Players").tap();
+    await expect(picker.getByLabel("Add Players")).toBeFocused();
+  });
 });
 
 test("leaving asks first with the keyboard, also without numbers, and can be cancelled", async ({

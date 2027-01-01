@@ -9,6 +9,7 @@ const DELAY_MS = 300;
 export interface SearchResults<TFound> {
   debouncedValue: string;
   results: { node: TFound }[];
+  hasMore: boolean;
   failure: "signIn" | "failed" | null;
   isPending: boolean;
   searchAgain: () => void;
@@ -18,14 +19,20 @@ interface SearchAnswer<TFound> {
   query: string;
   attempt: number;
   edges: { node: TFound }[];
+  hasMore: boolean;
   failure: SearchResults<TFound>["failure"];
+}
+
+interface FoundPage<TFound> {
+  edges: { node: TFound }[];
+  pageInfo: { hasNextPage: boolean };
 }
 
 type Search<TFound> = (
   query: string,
   limit: number,
   signal: AbortSignal,
-) => Promise<ReadResult<{ edges: { node: TFound }[] }>>;
+) => Promise<ReadResult<FoundPage<TFound>>>;
 
 export const searchUsers: Search<UserSearchResultFragment> = (query, limit, signal) =>
   readSearchUsers({ input: { query }, first: limit }, signal);
@@ -54,10 +61,11 @@ export function useSearch<TFound>(
       if (signal.aborted) return;
       const answered = { query: debouncedValue, attempt };
       if (result.kind === "loaded") {
-        setAnswer({ ...answered, edges: result.data.edges, failure: null });
+        const { edges, pageInfo } = result.data;
+        setAnswer({ ...answered, edges, hasMore: pageInfo.hasNextPage, failure: null });
       } else {
         const failure = result.kind === "signIn" ? "signIn" : "failed";
-        setAnswer({ ...answered, edges: [], failure });
+        setAnswer({ ...answered, edges: [], hasMore: false, failure });
       }
     });
 
@@ -69,6 +77,7 @@ export function useSearch<TFound>(
   return {
     debouncedValue,
     results: currentAnswer?.edges ?? [],
+    hasMore: currentAnswer?.hasMore ?? false,
     failure: currentAnswer?.failure ?? null,
     isPending: debouncedValue !== "" && currentAnswer?.attempt !== attempt,
     searchAgain: () => setAttempt((count) => count + 1),
