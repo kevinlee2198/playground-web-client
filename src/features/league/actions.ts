@@ -11,6 +11,7 @@ import type {
 import { change, type ChangeError, type Outcome, type Owner } from "@/lib/graphql/change";
 import { refresh } from "next/cache";
 import {
+  CopyTeamsDocument,
   CreateLeagueDocument,
   CreateSeasonDocument,
   CreateTeamDocument,
@@ -18,6 +19,7 @@ import {
   UpdateLeagueDocument,
   UpdateSeasonDocument,
   UpdateTeamDocument,
+  type CopyTeamsMutationVariables,
 } from "./actions.generated";
 
 export interface NewName {
@@ -80,6 +82,10 @@ export async function addTeams(
   names: NewName[],
 ) {
   return addEach(names, (one) => change(owner, CreateTeamDocument, { input: { ...place, ...one } }));
+}
+
+export async function copyTeams(owner: Owner, seasons: CopyTeamsMutationVariables) {
+  return refreshAfter(change(owner, CopyTeamsDocument, seasons));
 }
 
 export async function updateTeam(owner: Owner, input: UpdateLeagueTeamInput) {

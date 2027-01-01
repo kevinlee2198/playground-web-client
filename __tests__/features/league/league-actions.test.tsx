@@ -32,10 +32,16 @@ const ME = { id: "member-me" };
 const pushState = vi.spyOn(window.history, "pushState");
 const press = async (name: string) => fireEvent.click(await screen.findByRole("button", { name }));
 
-async function openMenu(overrides: Parameters<typeof mockLeague>[0]) {
+async function openMenu(
+  overrides: Parameters<typeof mockLeague>[0],
+  canRenameSeason = overrides?.canUpdate ?? false,
+) {
   renderWithMessages(
     <LatestParamsProvider>
-      <LeagueActions league={mockLeague(overrides)} season={{ id: "71", name: "Season 1" }} />
+      <LeagueActions
+        league={mockLeague(overrides)}
+        season={{ id: "71", name: "Season 1", canUpdate: canRenameSeason }}
+      />
     </LatestParamsProvider>,
   );
   await press("More options");
@@ -93,6 +99,10 @@ it.each([
   ],
 ])("offers %s what they may do, and nothing else", async (_who, league, items) => {
   expect(await openMenu(league)).toEqual(items);
+});
+
+it("offers to rename the season by what the season itself allows", async () => {
+  expect(await openMenu({ canUpdate: true }, false)).toEqual(["New season", "Rename the league"]);
 });
 
 it("starts a new season once, also after a failure, and opens its teams", async () => {

@@ -137,10 +137,12 @@ describe("generated documents", () => {
     const withoutAScreenYet = [
       "GameAction.REPORT_CANNOT_PLAY",
       "LeagueTeamAction.ADD_PLAYER",
-      "LeagueTeamAction.INVITE",
       "LeagueTeamAction.MOVE",
       "MemberAction.CLAIM",
       "MemberAction.RELEASE",
+      "SeasonAction.DELETE",
+      "SeasonAction.PUBLISH_SCHEDULE",
+      "SeasonAction.TAKE_BACK_SCHEDULE",
     ];
     const asked = new Set(
       questions.map(({ about, action }) => `${actionsAbout(about).name}.${action}`),

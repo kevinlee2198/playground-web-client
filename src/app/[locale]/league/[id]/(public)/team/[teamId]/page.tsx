@@ -3,6 +3,7 @@ import { SeasonPartSkeleton } from "@/features/league/season-part-skeleton";
 import { TeamMark } from "@/features/league/team-mark";
 import { TeamPageDocument, TeamRecordsDocument } from "@/features/league/team-page.generated";
 import { TeamRecord } from "@/features/league/team-record";
+import { FocusOnArrival } from "@/components/playground/arrival";
 import { pageFor } from "@/components/playground/page-for";
 import { PageLoadError } from "@/components/playground/page-load-error";
 import { PageNotLoaded } from "@/components/playground/page-not-loaded";
@@ -61,6 +62,7 @@ async function renderTeam(params: PageProps["params"], viewer: Viewer | null) {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
+      <FocusOnArrival />
       <div className="flex items-center gap-3">
         <TeamMark color={team.color} />
         <TypographyH1 id={HEADING_ID} className="min-w-0 text-left text-3xl wrap-anywhere">

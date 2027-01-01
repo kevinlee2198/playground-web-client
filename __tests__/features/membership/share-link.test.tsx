@@ -29,7 +29,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function openLink() {
+async function openLink(of: React.ComponentProps<typeof ShareLink> = { place: GROUP }) {
   vi.mocked(shareInviteLink).mockResolvedValue({
     kind: "worked",
     data: {
@@ -38,8 +38,8 @@ async function openLink() {
       token: MADE_UP_TOKEN,
     },
   });
-  renderWithMessages(<ShareLink community={GROUP} />);
-  await press("Share link");
+  renderWithMessages(<ShareLink {...of} />);
+  await press(of.team ? `Share the link of ${of.team}` : "Share link");
   return screen.findByRole("dialog", { name: "Share link" });
 }
 
@@ -56,9 +56,34 @@ it("asks for the one link, and copies the address of its page", async () => {
   expect(shareInviteLink).toHaveBeenCalledExactlyOnceWith("alice", GROUP);
 });
 
+it("copies the address alone, also where the device can share", async () => {
+  const share = vi.fn();
+  vi.stubGlobal("navigator", { clipboard: { writeText }, share });
+  const dialog = await openLink();
+
+  fireEvent.click(within(dialog).getByRole("button", { name: "Copy link" }));
+
+  await waitFor(() => expect(toast.add).toHaveBeenCalledOnce());
+  expect(writeText).toHaveBeenCalledExactlyOnceWith(
+    `http://localhost:3000/en/join/${MADE_UP_TOKEN}`,
+  );
+  expect(share).not.toHaveBeenCalled();
+});
+
+it("says which team the link is for, in the dialog and in the shared text", async () => {
+  const dialog = await openLink({ place: { teamId: "9" }, team: "Reds" });
+  expect(shareInviteLink).toHaveBeenCalledExactlyOnceWith("alice", { teamId: "9" });
+  expect(dialog).toHaveTextContent("Anyone with this link can join Reds for the next 30 days.");
+
+  fireEvent.click(within(dialog).getByRole("button", { name: "Share" }));
+
+  await waitFor(() => expect(writeText).toHaveBeenCalledOnce());
+  expect(writeText.mock.lastCall![0]).toMatch(/^Join Reds on Playground http/);
+});
+
 it("opens nothing when the server gives no link", async () => {
   vi.mocked(shareInviteLink).mockResolvedValue({ kind: "failed" });
-  renderWithMessages(<ShareLink community={GROUP} />);
+  renderWithMessages(<ShareLink place={GROUP} />);
 
   await press("Share link");
 

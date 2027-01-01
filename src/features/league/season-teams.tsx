@@ -4,38 +4,52 @@ import { ChangeQuestion } from "@/components/playground/change-question";
 import { NameDialog } from "@/components/playground/name-dialog";
 import { pagePanelId } from "@/components/playground/page-tabs";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
 import { useChange } from "@/hooks/use-change";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
-import { addTeams, removeTeam, updateTeam } from "./actions";
+import { useRef, useState } from "react";
+import { addTeams, copyTeams, removeTeam, updateTeam } from "./actions";
 import { NamesDialog } from "./names-dialog";
 import { NothingYet } from "./nothing-yet";
 import type { SeasonTeamFragment } from "./season-teams.generated";
 import { teamMenuId, TeamRow } from "./team-row";
 
-interface SeasonTeamsProps {
+export interface SeasonTeamsProps {
   leagueId: string;
-  seasonId: string;
+  season: { id: string; canAddTeams: boolean };
+  copyFrom?: { id: string; name: string };
   teams: SeasonTeamFragment[];
-  canEdit: boolean;
 }
 
-export function SeasonTeams({ leagueId, seasonId, teams, canEdit }: SeasonTeamsProps) {
+export function SeasonTeams({ leagueId, season, copyFrom, teams }: SeasonTeamsProps) {
   const t = useTranslations();
   const change = useChange();
   const [isSaving, send] = change;
-  const [asked, setAsked] = useState<"add" | "rename" | "remove" | null>(null);
+  const [asked, setAsked] = useState<"add" | "copy" | "rename" | "remove" | null>(null);
+  const copyRef = useRef<HTMLButtonElement>(null);
   const [chosen, setChosen] = useState({ id: "", name: "" });
   const stopAsking = () => setAsked(null);
   const menuOrTeams = () =>
     document.getElementById(teamMenuId(chosen.id)) ?? document.getElementById(pagePanelId("teams"));
 
-  const canGoOn = asked === "add" ? canEdit : teams.some(({ id }) => id === chosen.id);
+  const canGoOn =
+    asked === "add" || asked === "copy"
+      ? season.canAddTeams
+      : teams.some(({ id }) => id === chosen.id);
   if (asked && !canGoOn) stopAsking();
 
   function ask(question: "rename" | "remove", { id, name }: SeasonTeamFragment) {
     setChosen({ id, name });
     setAsked(question);
+  }
+
+  function copy(fromSeasonId: string) {
+    send((owner) => copyTeams(owner, { fromSeasonId, toSeasonId: season.id }), {
+      worked: ({ teams: copied }) => {
+        stopAsking();
+        if (copied.length === 0) toast.add({ title: t("leagues.teams.nothingToCopy") });
+      },
+    });
   }
 
   return (
@@ -57,10 +71,22 @@ export function SeasonTeams({ leagueId, seasonId, teams, canEdit }: SeasonTeamsP
         <NothingYet missing="teams.none" />
       )}
 
-      {canEdit ? (
-        <Button className="min-h-11" onClick={() => setAsked("add")}>
-          {t("leagues.teams.add")}
-        </Button>
+      {season.canAddTeams ? (
+        <div className="flex flex-wrap gap-2">
+          <Button className="min-h-11" onClick={() => setAsked("add")}>
+            {t("leagues.teams.add")}
+          </Button>
+          {copyFrom ? (
+            <Button
+              ref={copyRef}
+              variant="outline"
+              className="h-auto min-h-11 max-w-full shrink py-2 whitespace-normal wrap-anywhere"
+              onClick={() => setAsked("copy")}
+            >
+              {t("leagues.teams.copy", { season: copyFrom.name })}
+            </Button>
+          ) : null}
+        </div>
       ) : null}
 
       <NamesDialog
@@ -69,9 +95,22 @@ export function SeasonTeams({ leagueId, seasonId, teams, canEdit }: SeasonTeamsP
         description={t("leagues.names.onePerLine")}
         submitLabel={t("leagues.teams.add")}
         namesThere={teams.map(({ name }) => name)}
-        add={(owner, names) => addTeams(owner, { seasonId }, names)}
+        add={(owner, names) => addTeams(owner, { seasonId: season.id }, names)}
         onClose={stopAsking}
       />
+
+      {copyFrom ? (
+        <ChangeQuestion
+          open={asked === "copy"}
+          onOpenChange={stopAsking}
+          title={t("leagues.teams.copy", { season: copyFrom.name })}
+          description={t("leagues.teams.copyDescription")}
+          confirmLabel={t("leagues.teams.copyAction")}
+          onConfirm={() => copy(copyFrom.id)}
+          isSending={isSaving}
+          finalFocus={() => copyRef.current}
+        />
+      ) : null}
 
       <NameDialog
         open={asked === "rename"}

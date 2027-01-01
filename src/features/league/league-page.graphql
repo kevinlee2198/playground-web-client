@@ -19,7 +19,8 @@ query LeaguePage($id: ID!) {
         node {
           id
           name
-          status
+          canUpdate: can(action: UPDATE)
+          canAddTeams: can(action: ADD_TEAMS)
         }
       }
     }

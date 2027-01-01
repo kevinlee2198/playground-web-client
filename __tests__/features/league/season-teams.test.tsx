@@ -3,9 +3,11 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("@/features/league/actions", () => ({
   addTeams: vi.fn(),
+  copyTeams: vi.fn(),
   removeTeam: vi.fn(),
   updateTeam: vi.fn(),
 }));
+vi.mock("@/features/membership/actions", () => ({}));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 vi.mock("@/i18n/navigation", () => ({
@@ -13,17 +15,21 @@ vi.mock("@/i18n/navigation", () => ({
 }));
 
 import { toast } from "@/components/ui/toast";
-import { addTeams, removeTeam, updateTeam } from "@/features/league/actions";
+import { addTeams, copyTeams, removeTeam, updateTeam } from "@/features/league/actions";
 import { SeasonTeams } from "@/features/league/season-teams";
-import { mockSeasonTeam } from "../../../tests/fixtures/mock-data/league";
+import { mockSeason, mockSeasonTeam } from "../../../tests/fixtures/mock-data/league";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
-const ORGANIZED = { canUpdate: true, canDelete: true };
+const ORGANIZED = { canUpdate: true, canDelete: true, canInvite: true };
+const OPEN_SEASON = mockSeason({ canUpdate: true, canAddTeams: true });
 
-function show(props: Partial<React.ComponentProps<typeof SeasonTeams>> = {}) {
-  return renderWithMessages(<SeasonTeams leagueId="7" seasonId="71" teams={[]} canEdit {...props} />);
+function seasonTeams(props: Partial<React.ComponentProps<typeof SeasonTeams>> = {}) {
+  return <SeasonTeams leagueId="7" season={OPEN_SEASON} teams={[]} {...props} />;
 }
 
+const show = (...props: Parameters<typeof seasonTeams>) => renderWithMessages(seasonTeams(...props));
+
+const SPRING = { id: "70", name: "Spring 2026" };
 const press = async (name: string) => fireEvent.click(await screen.findByRole("button", { name }));
 const names = () => screen.getByRole("textbox", { name: "Names" });
 
@@ -63,7 +69,8 @@ it.each([
 });
 
 it("leads to a team's page, and offers a visitor nothing to change", () => {
-  show({ teams: [mockSeasonTeam({ id: "9", name: "Reds" })], canEdit: false });
+  const { id, name, color } = mockSeasonTeam({ id: "9", name: "Reds" });
+  show({ teams: [{ id, name, color }], season: mockSeason(), copyFrom: SPRING });
 
   expect(screen.getByRole("link", { name: /Reds/ })).toHaveAttribute("href", "/league/7/team/9");
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
@@ -119,7 +126,7 @@ it("sends a team again that was made although its answer was lost", async () => 
   const dialog = await typeTeams("Reds\nBlues");
   await waitFor(() => expect(names()).toHaveValue("Blues"));
   const teams = [mockSeasonTeam({ id: "1", name: "Reds" }), mockSeasonTeam({ id: "2", name: "Blues" })];
-  rerender(<SeasonTeams leagueId="7" seasonId="71" teams={teams} canEdit />);
+  rerender(seasonTeams({ teams }));
 
   await send(dialog);
 
@@ -146,7 +153,7 @@ it("says that a team made a moment ago is there when its name is typed again", a
   const dialog = await typeTeams("Reds\nBlues");
   await waitFor(() => expect(names()).toHaveValue("Blues"));
   const teams = [mockSeasonTeam({ name: "Reds" })];
-  rerender(<SeasonTeams leagueId="7" seasonId="71" teams={teams} canEdit />);
+  rerender(seasonTeams({ teams }));
 
   fireEvent.change(names(), { target: { value: "Reds" } });
   await send(dialog);
@@ -162,6 +169,48 @@ it("keeps every name when nothing was made", async () => {
 
   await waitFor(() => expect(toast.add).toHaveBeenCalledOnce());
   expect(names()).toHaveValue("Reds\nBlues");
+});
+
+const captainOf = (name: string | null) => ({ captain: { person: { name } } });
+
+it.each([
+  ["the captain", { ...ORGANIZED, ...captainOf("Ada") }, "RedsCaptain: Ada", 1],
+  ["a captain whose name is hidden", { ...ORGANIZED, ...captainOf(null) }, "RedsCaptain: Athlete", 1],
+  ["that an organizer still has to find one", ORGANIZED, "RedsNo captain yet", 1],
+  ["a member who the captain is", captainOf("Ada"), "RedsCaptain: Ada", 0],
+  ["a member nothing of a missing one", {}, "Reds", 0],
+])("tells %s, and offers the team's link where the server lets it be shared", (_what, team, text, links) => {
+  show({ teams: [mockSeasonTeam({ name: "Reds", ...team })] });
+
+  expect(screen.getByRole("link")).toHaveTextContent(new RegExp(`^${text}$`));
+  expect(screen.queryAllByRole("button", { name: "Share the link of Reds" })).toHaveLength(links);
+});
+
+it.each([
+  ["no message when teams came", [{ id: "9" }], 0],
+  ["a sentence when every team was there", [], 1],
+])("copies the teams of the season before only after the question, with %s", async (_what, teams, messages) => {
+  vi.mocked(copyTeams).mockResolvedValue({
+    kind: "worked",
+    data: { __typename: "CopyTeamsResponse", teams },
+  });
+  show({ copyFrom: SPRING });
+  await press("Copy teams from Spring 2026");
+  const question = await screen.findByRole("alertdialog", { name: "Copy teams from Spring 2026" });
+  expect(question).toHaveTextContent("players and its captain");
+  expect(copyTeams).not.toHaveBeenCalled();
+
+  fireEvent.click(within(question).getByRole("button", { name: "Copy teams" }));
+
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+  expect(copyTeams).toHaveBeenCalledExactlyOnceWith("alice", { fromSeasonId: "70", toSeasonId: "71" });
+  expect(toast.add).toHaveBeenCalledTimes(messages);
+});
+
+it("offers no copy in the league's first season", () => {
+  show();
+
+  expect(screen.getAllByRole("button").map(({ textContent }) => textContent)).toEqual(["Add teams"]);
 });
 
 it("changes the name of a team", async () => {

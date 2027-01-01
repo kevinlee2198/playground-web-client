@@ -68,6 +68,20 @@ mutation CreateTeam($input: CreateLeagueTeamInput!) {
   }
 }
 
+mutation CopyTeams($fromSeasonId: ID!, $toSeasonId: ID!) {
+  copyTeams(fromSeasonId: $fromSeasonId, toSeasonId: $toSeasonId) {
+    __typename
+    ... on CopyTeamsResponse {
+      teams {
+        id
+      }
+    }
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
 mutation UpdateTeam($input: UpdateLeagueTeamInput!) {
   updateLeagueTeam(input: $input) {
     __typename

@@ -17,7 +17,7 @@ interface LeagueActionsProps {
     NonNullable<LeaguePageQuery["league"]>,
     "id" | "name" | "viewerMember" | "canLeave" | "canUpdate"
   >;
-  season?: { id: string; name: string };
+  season?: { id: string; name: string; canUpdate: boolean };
 }
 
 export function LeagueActions({ league, season }: LeagueActionsProps) {
@@ -29,7 +29,9 @@ export function LeagueActions({ league, season }: LeagueActionsProps) {
   const stopAsking = () => setAsked(null);
   const menuRef = useRef<HTMLButtonElement>(null);
   const menu = () => menuRef.current;
-  if (asked && asked !== "leave" && !league.canUpdate) stopAsking();
+  const canGoOn =
+    asked === "leave" || (asked === "renameSeason" ? season?.canUpdate : league.canUpdate);
+  if (asked && !canGoOn) stopAsking();
 
   return (
     <>
@@ -44,13 +46,13 @@ export function LeagueActions({ league, season }: LeagueActionsProps) {
               <Pencil aria-hidden="true" />
               {t("leagues.rename")}
             </DropdownMenuItem>
-            {season ? (
-              <DropdownMenuItem onClick={() => setAsked("renameSeason")}>
-                <Pencil aria-hidden="true" />
-                {t("leagues.renameSeason")}
-              </DropdownMenuItem>
-            ) : null}
           </>
+        ) : null}
+        {season?.canUpdate ? (
+          <DropdownMenuItem onClick={() => setAsked("renameSeason")}>
+            <Pencil aria-hidden="true" />
+            {t("leagues.renameSeason")}
+          </DropdownMenuItem>
         ) : null}
         {league.viewerMember ? (
           <DropdownMenuItem variant="destructive" onClick={() => setAsked("leave")}>

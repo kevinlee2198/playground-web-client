@@ -7,6 +7,7 @@ vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
 import {
   addTeams,
+  copyTeams,
   createLeague,
   createSeason,
   removeTeam,
@@ -15,6 +16,7 @@ import {
   updateTeam,
 } from "@/features/league/actions";
 import {
+  CopyTeamsDocument,
   CreateLeagueDocument,
   CreateSeasonDocument,
   CreateTeamDocument,
@@ -74,6 +76,14 @@ describeChange("updateTeam", {
   answer: { updateLeagueTeam: { __typename: "UpdateLeagueTeamResponse" } },
   input: { teamId: "1", name: "Golds" },
   checksInput: true,
+});
+
+const seasons = { fromSeasonId: "71", toSeasonId: "72" };
+describeChange("copyTeams", {
+  call: (owner) => copyTeams(owner, seasons),
+  document: CopyTeamsDocument,
+  answer: { copyTeams: { __typename: "CopyTeamsResponse", teams: [{ id: "9" }] } },
+  variables: seasons,
 });
 
 describeChange("removeTeam", {

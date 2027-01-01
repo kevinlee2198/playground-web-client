@@ -36,7 +36,7 @@ export function mockLeague(
 type Season = NonNullable<LeaguePageQuery["league"]>["seasons"]["edges"][number]["node"];
 
 export function mockSeason(overrides: Partial<Season> = {}): Season {
-  return { id: "71", name: "Autumn 2026", status: "ACTIVE", ...overrides };
+  return { id: "71", name: "Autumn 2026", canUpdate: false, canAddTeams: false, ...overrides };
 }
 
 export function mockSeasonTeam(overrides: Partial<SeasonTeamFragment> = {}): SeasonTeamFragment {
@@ -44,8 +44,10 @@ export function mockSeasonTeam(overrides: Partial<SeasonTeamFragment> = {}): Sea
     id: "1",
     name: "Reds",
     color: null,
+    captain: null,
     canUpdate: false,
     canDelete: false,
+    canInvite: false,
     ...overrides,
   };
 }

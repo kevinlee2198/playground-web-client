@@ -97,7 +97,7 @@ export function InvitationAnswer({ notification, readAgain }: InvitationAnswerPr
           }}
         >
           <span className="truncate">
-            {t("notifications.templates.invitation.goTo", { name: community.name })}
+            {t("common.actions.goTo", { name: community.name })}
           </span>
         </Link>
       ) : null}

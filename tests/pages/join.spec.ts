@@ -5,15 +5,19 @@ import {
   RevokeInviteLinkDocument,
   ShareInviteLinkDocument,
 } from "@/features/membership/actions.generated";
-import {
-  AlreadyInDocument,
-  JoinPageDocument,
-  type JoinPageQuery,
-} from "@/features/membership/join-page.generated";
+import { JoinPageDocument, type JoinPageQuery } from "@/features/membership/join-page.generated";
+import { NotificationsDocument } from "@/features/notifications/reads/notifications.generated";
 import { answer } from "../fixtures/graphql-mock";
 import { answerGroup, answerGroupGames } from "../fixtures/group-answers";
-import { answerLeague, answerSeason } from "../fixtures/league-answers";
+import {
+  answerLeague,
+  answerRecord,
+  answerSeason,
+  answerSeasonGames,
+  answerTeam,
+} from "../fixtures/league-answers";
 import { waitUntilLive } from "../fixtures/live-control";
+import { emptyConnection } from "../fixtures/mock-data/connection";
 import { MADE_UP_TOKEN } from "../fixtures/mock-data/games";
 import { scrollsSideways } from "../fixtures/scrolls-sideways";
 import { letKeycloakAnswer, signIn } from "../fixtures/sign-in";
@@ -24,16 +28,20 @@ type Invitation = NonNullable<JoinPageQuery["inviteLink"]>;
 const ADDRESS = `/en/join/${MADE_UP_TOKEN}`;
 const GONE = "This link doesn't work any more. Ask for a new one.";
 
+const notInYet = { viewerIsIn: false, team: null, viewerTeam: null, canBeCaptain: false };
 const group: Invitation = {
+  ...notInYet,
   community: { id: "group-1", kind: "GROUP", name: "Tuesday Hoops" },
   sport: "BASKETBALL",
   namesArePublic: false,
 };
 const league: Invitation = {
+  ...notInYet,
   community: { id: "7", kind: "LEAGUE", name: "Autumn League" },
   sport: "SOCCER",
   namesArePublic: true,
 };
+const reds: Invitation = { ...league, team: { name: "Reds" }, canBeCaptain: true };
 
 function answerLink(next: NextFixture, inviteLink: Invitation | null) {
   next.onFetch(
@@ -43,19 +51,18 @@ function answerLink(next: NextFixture, inviteLink: Invitation | null) {
   );
 }
 
-function answerMembership(next: NextFixture, { community }: Invitation, isIn: boolean) {
-  const mine = isIn ? { viewerMember: { id: "member-me" } } : null;
+function answerJoin(next: NextFixture, team: { id: string } | null, isAskedAsCaptain = false) {
   next.onFetch(
-    answer(AlreadyInDocument, (variables) => {
-      const isGroup = community.kind === "GROUP";
-      expect(variables).toEqual({ id: community.id, isGroup });
-      return { data: isGroup ? { group: mine } : { league: mine ?? { viewerMember: null } } };
+    answer(JoinByLinkDocument, (variables) => {
+      expect(variables).toEqual({ token: MADE_UP_TOKEN, asCaptain: isAskedAsCaptain });
+      return { data: { joinByLink: { __typename: "JoinByLinkResponse" as const, team } } };
     }),
   );
 }
 
 const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name });
 const joinButton = (page: Page) => page.getByRole("button", { name: "Join", exact: true });
+const captainButton = (page: Page) => page.getByRole("button", { name: "Join as captain" });
 
 test("somebody signed out sees what it is, signs in, and comes back to the same link", async ({
   unauthenticatedPage: page,
@@ -79,7 +86,6 @@ test("somebody signed out sees what it is, signs in, and comes back to the same 
   await expect(page).toHaveTitle("Invitation | Playground");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex");
 
-  answerMembership(next, group, false);
   await waitUntilLive(main.getByRole("button", { name: "Sign in to join" }));
   await signIn(page, main);
 
@@ -94,7 +100,6 @@ test("Join pressed twice joins once, and the keyboard is at the name of the grou
   next,
 }) => {
   answerLink(next, group);
-  answerMembership(next, group, false);
   answerGroup(next);
   answerGroupGames(next);
   const sent: unknown[] = [];
@@ -103,7 +108,7 @@ test("Join pressed twice joins once, and the keyboard is at the name of the grou
     answer(JoinByLinkDocument, async (variables) => {
       sent.push(variables);
       await pressedTwice.promise;
-      return { data: { joinByLink: { __typename: "JoinByLinkResponse" as const } } };
+      return { data: { joinByLink: { __typename: "JoinByLinkResponse" as const, team: null } } };
     }),
   );
   await page.goto(ADDRESS);
@@ -119,7 +124,7 @@ test("Join pressed twice joins once, and the keyboard is at the name of the grou
   await expect(page).toHaveURL("/en/group/group-1");
   await expect(heading(page, "Tuesday Hoops")).toBeFocused();
   await expect(page.getByText("No games yet")).toBeVisible();
-  expect(sent).toEqual([{ token: MADE_UP_TOKEN }]);
+  expect(sent).toEqual([{ token: MADE_UP_TOKEN, asCaptain: false }]);
 });
 
 test("who joins a public league learns that it is public, and comes to its page", async ({
@@ -127,13 +132,8 @@ test("who joins a public league learns that it is public, and comes to its page"
   next,
 }) => {
   answerLink(next, league);
-  answerMembership(next, league, false);
   answerLeague(next, { viewerMember: { id: "member-me" }, currentSeason: null, seasons: { edges: [] } });
-  next.onFetch(
-    answer(JoinByLinkDocument, () => ({
-      data: { joinByLink: { __typename: "JoinByLinkResponse" as const } },
-    })),
-  );
+  answerJoin(next, null);
   await page.goto(ADDRESS);
   await expect(page.getByText("Everyone can see who is in it.")).toBeVisible();
   await waitUntilLive(joinButton(page));
@@ -149,16 +149,14 @@ test("somebody who is in already goes straight on, to a group and to a league", 
   authenticatedPage: page,
   next,
 }) => {
-  answerLink(next, group);
-  answerMembership(next, group, true);
+  answerLink(next, { ...group, viewerIsIn: true });
   answerGroup(next);
   answerGroupGames(next);
   await page.goto(ADDRESS);
   await expect(page).toHaveURL("/en/group/group-1");
   await expect(page.getByText("No games yet")).toBeVisible();
 
-  answerLink(next, league);
-  answerMembership(next, league, true);
+  answerLink(next, { ...league, viewerIsIn: true });
   answerLeague(next);
   answerSeason(next);
   await page.goto(ADDRESS);
@@ -189,7 +187,6 @@ test("a link that ends before Join is pressed says so, with the keyboard at the 
   next,
 }) => {
   answerLink(next, group);
-  answerMembership(next, group, false);
   next.onFetch(
     answer(JoinByLinkDocument, () => {
       answerLink(next, null);
@@ -204,6 +201,127 @@ test("a link that ends before Join is pressed says so, with the keyboard at the 
   await joinButton(page).press("Enter");
 
   await expect(heading(page, GONE)).toBeFocused();
+});
+
+test("a team's link says which team it is, also to somebody signed out", async ({
+  unauthenticatedPage: page,
+  next,
+}) => {
+  answerLink(next, reds);
+  await page.goto(ADDRESS);
+
+  await expect(heading(page, "Reds")).toBeVisible();
+  const main = page.getByRole("main");
+  await expect(main.getByText("Autumn League", { exact: true })).toBeVisible();
+  await expect(main.getByText("Everyone can see that you play for the Reds.")).toBeVisible();
+  await expect(main.getByRole("button")).toHaveText(["Sign in to join"]);
+});
+
+test("the first captain comes to the page of the team, with the keyboard at its name", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  answerLink(next, reds);
+  answerJoin(next, { id: "9" }, true);
+  answerTeam(next);
+  answerRecord(next);
+  answerSeasonGames(next);
+  await page.goto(ADDRESS);
+  await waitUntilLive(captainButton(page));
+  await expect(page.getByRole("main").getByRole("button")).toHaveText(["Join as captain", "Join"]);
+
+  await captainButton(page).press("Enter");
+
+  await expect(page).toHaveURL("/en/league/7/team/9");
+  await expect(heading(page, "Reds")).toBeFocused();
+  await expect(page.getByText("2nd · 3 wins, 1 loss")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Reds Blues/ })).toBeVisible();
+});
+
+test("a team that has a captain is joined as a player", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  answerLink(next, { ...reds, canBeCaptain: false });
+  await page.goto(ADDRESS);
+
+  await expect(joinButton(page)).toBeVisible();
+  await expect(captainButton(page)).toHaveCount(0);
+});
+
+test("somebody who is on the team is told so, and can still become its captain", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  const main = page.getByRole("main");
+  for (const canBeCaptain of [false, true]) {
+    answerLink(next, { ...reds, viewerIsIn: true, canBeCaptain });
+    await page.goto(ADDRESS);
+
+    await expect(main.getByText("You are on this team already.")).toBeVisible();
+    await expect(main.getByRole("link", { name: "Go to Autumn League" })).toHaveAttribute(
+      "href",
+      "/en/league/7?tab=teams",
+    );
+    await expect(main.getByRole("button")).toHaveText(canBeCaptain ? ["Join as captain"] : []);
+  }
+});
+
+test("who came to another team meanwhile reads it in place of Join, with the keyboard at the name", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  answerLink(next, reds);
+  next.onFetch(
+    answer(JoinByLinkDocument, () => {
+      answerLink(next, { ...reds, viewerTeam: { name: "Blues" }, canBeCaptain: false });
+      return {
+        data: { joinByLink: { __typename: "RefusedError" as const, reference: "reference-1" } },
+      };
+    }),
+  );
+  await page.goto(ADDRESS);
+  await waitUntilLive(joinButton(page));
+
+  await joinButton(page).press("Enter");
+
+  const main = page.getByRole("main");
+  await expect(
+    main.getByText(
+      "You already play for the Blues this season. Only an organizer can put you on a second team.",
+    ),
+  ).toBeVisible();
+  await expect(main.getByRole("button")).toHaveCount(0);
+  await expect(heading(page, "Reds")).toBeFocused();
+});
+
+test("after a Join that was refused and is still offered, the bell keeps the keyboard's place", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  answerLink(next, reds);
+  next.onFetch(
+    answer(JoinByLinkDocument, () => ({
+      data: { joinByLink: { __typename: "RefusedError" as const, reference: "reference-1" } },
+    })),
+  );
+  await page.goto(ADDRESS);
+  await waitUntilLive(joinButton(page));
+  await joinButton(page).press("Enter");
+  await expect(page.getByText("That's no longer possible.", { exact: false })).toBeVisible();
+  await expect(joinButton(page)).toBeEnabled();
+
+  next.onFetch(
+    answer(NotificationsDocument, () => ({ data: { notifications: emptyConnection() } })),
+  );
+  const bell = page.getByRole("button", { name: /^Notifications/ });
+  await bell.press("Enter");
+  const panel = page.getByText("All caught up.");
+  await expect(panel).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await expect(panel).toHaveCount(0);
+  await expect(bell).toBeFocused();
 });
 
 test("an organizer shares the link of a group, and ends it", async ({
@@ -258,9 +376,12 @@ test("the page of a link fits on a phone of 320 pixels, also with a long name", 
 }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   const name = "Donaudampfschifffahrtsgesellschaftskapitän ".repeat(2).trim();
-  answerLink(next, { ...league, community: { ...league.community, name } });
-  await page.goto(ADDRESS);
-  await expect(heading(page, name)).toBeVisible();
+  const community = { ...league.community, name };
+  for (const invitation of [{ ...league, community }, { ...reds, community, viewerTeam: { name } }]) {
+    answerLink(next, invitation);
+    await page.goto(ADDRESS);
+    await expect(heading(page, invitation.team?.name ?? name)).toBeVisible();
 
-  expect(await scrollsSideways(page)).toBe(false);
+    expect(await scrollsSideways(page)).toBe(false);
+  }
 });

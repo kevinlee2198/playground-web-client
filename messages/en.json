@@ -18,6 +18,8 @@
       "returnHome": "Return Home",
       "send": "Send",
       "share": "Share",
+      "copyLink": "Copy link",
+      "goTo": "Go to {name}",
       "continue": "Continue",
       "ok": "OK"
     },
@@ -1044,6 +1046,12 @@
     "teams": {
       "none": "No teams yet",
       "add": "Add teams",
+      "captain": "Captain: {name}",
+      "noCaptain": "No captain yet",
+      "copy": "Copy teams from {season}",
+      "copyAction": "Copy teams",
+      "copyDescription": "Each team comes with its players and its captain, and they are told. A team that is here already is left out.",
+      "nothingToCopy": "There was no new team to copy.",
       "removeDescription": "Its played games stay in the table. Coming games are not cancelled."
     },
     "start": {
@@ -1200,6 +1208,9 @@
       "share": "Share link",
       "description": "Anyone with this link can join for the next 30 days.",
       "text": "Join us on Playground",
+      "shareTeam": "Share the link of {team}",
+      "teamDescription": "Anyone with this link can join {team} for the next 30 days.",
+      "teamText": "Join {team} on Playground",
       "end": "End this link",
       "endTitle": "End this link?",
       "endDescription": "Nobody can join with it any more. People who joined stay."
@@ -1210,6 +1221,10 @@
       "signIn": "Sign in to join",
       "needsAccount": "You need an account. It takes a minute.",
       "namesArePublic": "Everyone can see who is in it.",
+      "asCaptain": "Join as captain",
+      "playingIsPublic": "Everyone can see that you play for the {team}.",
+      "onTheTeam": "You are on this team already.",
+      "onAnotherTeam": "You already play for the {team} this season. Only an organizer can put you on a second team.",
       "gone": "This link doesn't work any more. Ask for a new one."
     }
   },
@@ -1590,8 +1605,7 @@
       },
       "invitation": {
         "join": "Join {name}",
-        "joined": "You joined",
-        "goTo": "Go to {name}"
+        "joined": "You joined"
       },
       "answerNow": "{answer, select, IN {You're in} WAITING {You're waiting} other {You're not in}}",
       "unknown": "You have a new notification"

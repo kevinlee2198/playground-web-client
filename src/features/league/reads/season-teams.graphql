@@ -1,4 +1,4 @@
-query SeasonTeams($leagueId: ID!, $seasonId: ID!, $after: String) {
+query SeasonTeams($leagueId: ID!, $seasonId: ID!, $forMembers: Boolean!, $after: String) {
   league(idOrSlug: $leagueId) {
     season(id: $seasonId) {
       teams(first: 100, after: $after) {

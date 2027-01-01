@@ -1,22 +1,34 @@
 import type { Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 import {
+  CopyTeamsDocument,
   CreateLeagueDocument,
   CreateSeasonDocument,
   CreateTeamDocument,
 } from "@/features/league/actions.generated";
 import { SeasonTeamsDocument } from "@/features/league/reads/season-teams.generated";
+import type { SeasonTeamFragment } from "@/features/league/season-teams.generated";
+import { ShareInviteLinkDocument } from "@/features/membership/actions.generated";
 import { answer } from "../fixtures/graphql-mock";
-import { answerLeague, answerSeason } from "../fixtures/league-answers";
+import { answerLeague, answerSeason, answerSeasonTeams } from "../fixtures/league-answers";
 import { waitUntilLive } from "../fixtures/live-control";
 import { answerLeagueMembers } from "../fixtures/member-answers";
+import { MADE_UP_TOKEN } from "../fixtures/mock-data/games";
 import { mockSeason, mockSeasonTeam, mockSeasonTeams } from "../fixtures/mock-data/league";
 import { mockMember } from "../fixtures/mock-data/members";
 import { scrollsSideways } from "../fixtures/scrolls-sideways";
 import { openWithoutSession } from "../fixtures/sign-in-state";
 import { expect, test } from "../fixtures/test-fixtures";
 
-const ORGANIZER = { viewerMember: { id: "member-me" }, canUpdate: true };
+const openSeason = (overrides: Parameters<typeof mockSeason>[0] = {}) => ({
+  node: mockSeason({ canUpdate: true, canAddTeams: true, ...overrides }),
+});
+const ORGANIZER = {
+  viewerMember: { id: "member-me" },
+  canUpdate: true,
+  seasons: { edges: [openSeason()] },
+};
+const RUN_BY_VIEWER = { canUpdate: true, canDelete: true, canInvite: true };
 
 const startButton = (page: Page) => page.getByRole("button", { name: "Start the league" });
 const teamsPanel = (page: Page) => page.getByRole("tabpanel", { name: "Teams" });
@@ -35,13 +47,8 @@ async function pick(page: Page, label: RegExp, option: string) {
 function answerTeams(next: NextFixture, teamsOf: (seasonId: string) => string[]) {
   answerSeason(next, { games: [] }, "teams");
   answerLeagueMembers(next, () => [mockMember({ id: "member-me", role: "ADMIN" })]);
-  next.onFetch(
-    answer(SeasonTeamsDocument, ({ seasonId }) => {
-      const teams = teamsOf(seasonId).map((name) =>
-        mockSeasonTeam({ id: name, name, canUpdate: true, canDelete: true }),
-      );
-      return { data: { league: { season: mockSeasonTeams(teams) } } };
-    }),
+  answerSeasonTeams(next, (seasonId) =>
+    teamsOf(seasonId).map((name) => mockSeasonTeam({ id: name, name, ...RUN_BY_VIEWER })),
   );
 }
 
@@ -56,7 +63,7 @@ test("only who runs the league is offered to add teams, and only while the seaso
   next,
 }) => {
   const add = teamsPanel(page).getByRole("button", { name: "Add teams" });
-  const isOver = { seasons: { edges: [{ node: mockSeason({ status: "COMPLETED" }) }] } };
+  const isOver = { seasons: { edges: [openSeason({ canAddTeams: false })] } };
   answerTeams(next, () => ["Reds"]);
 
   for (const [league, offered] of [
@@ -66,9 +73,102 @@ test("only who runs the league is offered to add teams, and only while the seaso
   ] as const) {
     answerLeague(next, league);
     await page.goto("/en/league/7?tab=teams");
-    await expect(teamsPanel(page).getByRole("listitem")).toHaveText(["Reds"]);
+    await expect(teamsPanel(page).getByRole("listitem")).toHaveText(["RedsNo captain yet"]);
     await expect(add).toHaveCount(offered);
   }
+});
+
+test("a visitor sees the teams without asking for their captains", async ({
+  unauthenticatedPage: page,
+  next,
+}) => {
+  answerLeague(next);
+  answerSeason(next, { games: [] }, "teams");
+  next.onFetch(
+    answer(SeasonTeamsDocument, ({ forMembers }) => {
+      expect(forMembers).toBe(false);
+      const team = { id: "9", name: "Reds", color: null };
+      return { data: { league: { season: mockSeasonTeams([team]) } } };
+    }),
+  );
+  await page.goto("/en/league/7?tab=teams");
+
+  await expect(teamsPanel(page).getByRole("listitem")).toHaveText(["Reds"]);
+  await expect(teamsPanel(page).getByRole("button")).toHaveCount(0);
+});
+
+test("an organizer copies the address of a team's link", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  answerLeague(next, ORGANIZER);
+  answerTeams(next, () => ["Reds"]);
+  next.onFetch(
+    answer(ShareInviteLinkDocument, (variables) => {
+      expect(variables).toEqual({ in: { teamId: "Reds" } });
+      return {
+        data: {
+          shareInviteLink: {
+            __typename: "ShareInviteLinkResponse" as const,
+            inviteLink: { id: "link-1" },
+            token: MADE_UP_TOKEN,
+          },
+        },
+      };
+    }),
+  );
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = async (text) => {
+      document.documentElement.dataset.copied = text;
+    };
+  });
+  await page.goto("/en/league/7?tab=teams");
+  const share = teamsPanel(page).getByRole("button", { name: "Share the link of Reds" });
+  await waitUntilLive(share);
+  await share.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Share link" });
+  await expect(dialog).toContainText("Anyone with this link can join Reds for the next 30 days.");
+
+  await dialog.getByRole("button", { name: "Copy link" }).click();
+
+  await expect(page.getByText("Link copied", { exact: false })).toBeVisible();
+  const isAddress = await page.evaluate(
+    (path) => document.documentElement.dataset.copied === window.location.origin + path,
+    `/en/join/${MADE_UP_TOKEN}`,
+  );
+  expect(isAddress).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(share).toBeFocused();
+});
+
+test("the teams of the season before come into the new one, with their captains", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  const edges = [openSeason(), openSeason({ id: "70", name: "Spring 2026", canAddTeams: false })];
+  answerLeague(next, { ...ORGANIZER, seasons: { edges } });
+  answerSeason(next, { games: [] }, "teams");
+  answerLeagueMembers(next, () => []);
+  const teams: SeasonTeamFragment[] = [];
+  answerSeasonTeams(next, () => teams);
+  next.onFetch(
+    answer(CopyTeamsDocument, (variables) => {
+      expect(variables).toEqual({ fromSeasonId: "70", toSeasonId: "71" });
+      teams.push(mockSeasonTeam({ captain: { person: { name: "Ada" } }, ...RUN_BY_VIEWER }));
+      return {
+        data: { copyTeams: { __typename: "CopyTeamsResponse" as const, teams: [{ id: "1" }] } },
+      };
+    }),
+  );
+  await page.goto("/en/league/7?tab=teams");
+  const copy = teamsPanel(page).getByRole("button", { name: "Copy teams from Spring 2026" });
+  await waitUntilLive(copy);
+  await copy.press("Enter");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Copy teams" }).click();
+
+  await expect(teamsPanel(page).getByRole("listitem")).toHaveText(["RedsCaptain: Ada"]);
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(copy).toBeFocused();
 });
 
 test("the league is there after the first step, and its teams are typed on its page", async ({
@@ -123,7 +223,7 @@ test("the league is there after the first step, and its teams are typed on its p
   breaksAt = "";
   await dialog.getByRole("button", { name: "Add teams" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(teamsPanel(page).getByRole("listitem")).toHaveText(["Reds", "Golds", "Blues"]);
+  await expect(teamsPanel(page).getByRole("link")).toHaveText([/^Reds/, /^Golds/, /^Blues/]);
   await expect(add).toBeFocused();
 });
 
@@ -131,12 +231,12 @@ test("a new season opens with its teams, and the other one is still there", asyn
   authenticatedPage: page,
   next,
 }) => {
-  const seasons = [{ node: mockSeason({ name: "Season 1" }) }];
+  const seasons = [openSeason({ name: "Season 1" })];
   answerLeague(next, { ...ORGANIZER, seasons: { edges: seasons } });
   answerTeams(next, (seasonId) => (seasonId === "71" ? ["Reds"] : []));
   next.onFetch(
     answer(CreateSeasonDocument, ({ input }) => {
-      seasons.unshift({ node: mockSeason({ id: "72", name: input.name }) });
+      seasons.unshift(openSeason({ id: "72", name: input.name }));
       return {
         data: {
           createSeason: { __typename: "CreateSeasonResponse" as const, season: { id: "72" } },
@@ -145,7 +245,7 @@ test("a new season opens with its teams, and the other one is still there", asyn
     }),
   );
   await page.goto("/en/league/7?tab=teams");
-  await expect(teamsPanel(page).getByRole("listitem")).toHaveText(["Reds"]);
+  await expect(teamsPanel(page).getByRole("link")).toHaveText([/^Reds/]);
   const menu = page.getByRole("button", { name: "More options" });
   await waitUntilLive(menu);
   await menu.click();
@@ -170,7 +270,7 @@ test("who runs a league without a season can start one, and nobody else is offer
   await expect(page.getByText("The schedule is not out yet")).toBeVisible();
   await expect(page.getByRole("button", { name: "New season" })).toHaveCount(0);
 
-  answerLeague(next, { ...noSeason, ...ORGANIZER });
+  answerLeague(next, { ...ORGANIZER, ...noSeason });
   await page.goto("/en/league/7");
   const start = page.getByRole("button", { name: "New season" });
   await waitUntilLive(start);
@@ -178,7 +278,7 @@ test("who runs a league without a season can start one, and nobody else is offer
   const dialog = page.getByRole("dialog", { name: "New season" });
   await dialog.getByRole("textbox", { name: /^Name/ }).fill("Season 1");
 
-  const seasons = { edges: [{ node: mockSeason({ name: "Season 1" }) }] };
+  const seasons = { edges: [openSeason({ name: "Season 1" })] };
   answerLeague(next, { ...ORGANIZER, seasons });
   answerTeams(next, () => []);
   next.onFetch(
@@ -203,7 +303,8 @@ test("the form and the teams of an organizer fit on a phone of 320 pixels", asyn
   await openForm(page);
   expect(await scrollsSideways(page)).toBe(false);
 
-  answerLeague(next, ORGANIZER);
+  const before = openSeason({ id: "70", name: "Donaudampfschifffahrtsgesellschaftskapitän" });
+  answerLeague(next, { ...ORGANIZER, seasons: { edges: [openSeason(), before] } });
   answerTeams(next, () => ["Donaudampfschifffahrtsgesellschaft"]);
   await page.goto("/en/league/7?tab=teams");
   await expect(teamsPanel(page).getByRole("button", { name: /^Options for/ })).toBeInViewport({

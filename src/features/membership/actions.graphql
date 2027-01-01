@@ -82,9 +82,14 @@ mutation RevokeInviteLink($linkId: ID!) {
   }
 }
 
-mutation JoinByLink($token: String!) {
-  joinByLink(token: $token) {
+mutation JoinByLink($token: String!, $asCaptain: Boolean!) {
+  joinByLink(token: $token, asCaptain: $asCaptain) {
     __typename
+    ... on JoinByLinkResponse {
+      team {
+        id
+      }
+    }
     ... on RefusedError {
       reference
     }
