@@ -4,6 +4,8 @@ import { DiscoverFeed } from "@/features/find-games/discover-feed";
 import { discoverSearchOf } from "@/features/find-games/discover-search";
 import { ActivityFeed } from "@/features/home/activity-feed";
 import { IntegratedHero } from "@/features/home/integrated-hero";
+import { loadNextGames } from "@/features/home/load-next-games";
+import { WhatIsNext } from "@/features/home/what-is-next";
 import { pageFor } from "@/components/playground/page-for";
 import { PageNotLoaded } from "@/components/playground/page-not-loaded";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -32,11 +34,12 @@ export default function HomePage({ searchParams }: HomePageProps) {
 
 async function renderFeed() {
   const t = await getTranslations();
-  const feed = await loadFeedGames({});
+  const [next, feed] = await Promise.all([loadNextGames(), loadFeedGames({})]);
 
   if (feed.kind !== "loaded") {
     return (
       <div className="mx-auto max-w-2xl px-4 py-8">
+        <WhatIsNext read={next} />
         <div className="rounded-lg border border-destructive bg-destructive/10 p-6 text-center">
           <TypographyP className="text-lg font-semibold text-destructive">
             {t("feed.error")}
@@ -54,6 +57,7 @@ async function renderFeed() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">
+      <WhatIsNext read={next} />
       <div className="mb-6">
         <TypographyH1 className="text-3xl">{t("feed.title")}</TypographyH1>
       </div>

@@ -1,0 +1,18 @@
+fragment CardAnswer on Game {
+  ...AnswerableGame
+  viewerAthlete {
+    id
+  }
+  sides {
+    name
+    athletes {
+      id
+    }
+    cannot {
+      id
+    }
+    answers {
+      in
+    }
+  }
+}

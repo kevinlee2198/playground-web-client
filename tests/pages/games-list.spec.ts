@@ -103,6 +103,7 @@ test.describe("Games List Page", () => {
                     id: "game-asked",
                     ...startInNewYork(new Date(Date.now() + 86_400_000).toISOString()),
                     viewerAthlete: {
+                      id: "my-place",
                       answer: null,
                       waitingPosition: null,
                       invitedBy: { name: "Bob Example" },

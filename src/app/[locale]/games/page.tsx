@@ -169,6 +169,9 @@ async function renderMyGames(queryParams: QueryParams) {
   } else if (myGamesFilter === "managing") {
     input.organizedByMe = true;
     delete input.myGames;
+  } else if (myGamesFilter === "scoreWaits") {
+    input.resultWaitsForMe = true;
+    delete input.myGames;
   }
 
   const games = await loadMyGames({ input, sort: [sort] });

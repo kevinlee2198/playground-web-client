@@ -1,0 +1,19 @@
+fragment WaitingScoreGame on Game {
+  id
+  shareToken
+  gameStatus
+  sportType
+  kind
+  ...GameTime
+  group {
+    name
+  }
+  sides {
+    ...SideName
+  }
+  result {
+    waiting {
+      __typename
+    }
+  }
+}

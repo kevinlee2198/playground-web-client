@@ -1,10 +1,9 @@
 import type { NextFixture } from "next/experimental/testmode/playwright";
 import { AnswerGameDocument } from "@/features/game/answers/answer-game.generated";
 import { GamePageDocument } from "@/features/game-page/game-page.generated";
-import { withStats } from "../fixtures/game-answers";
+import { mockSavedAnswer, withStats } from "../fixtures/game-answers";
 import { answer } from "../fixtures/graphql-mock";
 import { waitUntilLive } from "../fixtures/live-control";
-import { mockGameCard } from "../fixtures/mock-data/game-cards";
 import {
   MADE_UP_TOKEN,
   mockAnswers,
@@ -95,12 +94,7 @@ test("somebody opens a shared link, signs in, comes back to it and joins", async
     answer(AnswerGameDocument, ({ input }) => {
       expect(input).toEqual({ gameId: "game-1", answer: "IN", token: MADE_UP_TOKEN });
       answerByToken(next, joined);
-      const card = { ...mockGameCard({ id: "game-1" }), answers: mockAnswers() };
-      return {
-        data: {
-          answerGame: { __typename: "AnswerGameResponse" as const, game: { ...card, ...joined } },
-        },
-      };
+      return { data: { answerGame: mockSavedAnswer(joined) } };
     }),
   );
   const coming = panel.getByRole("button", { name: "I'm in" });

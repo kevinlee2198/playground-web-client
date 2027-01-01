@@ -62,6 +62,7 @@ it.each([
   { search: "myGames=true", chosen: "All" },
   { search: "myGames=true&myGamesFilter=managing", chosen: "Managing" },
   { search: "myGames=true&myGamesFilter=notAnswered", chosen: "Not answered" },
+  { search: "myGames=true&myGamesFilter=scoreWaits", chosen: "Score waits for you" },
 ])("says that $chosen of my games is chosen", ({ search, chosen }) => {
   openAt(search);
 

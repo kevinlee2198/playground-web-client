@@ -12,6 +12,11 @@ export function enteredNameOf({ name, athletes }: SideNameFragment): string | nu
   return others === 0 ? shown.join(" & ") : `${shown.join(", ")} +${others}`;
 }
 
+export function namesOfTwoSides(sides: SideNameFragment[]): string[] | null {
+  const names = sides.flatMap((side) => enteredNameOf(side) ?? []);
+  return names.length === 2 ? names : null;
+}
+
 export function sideName(
   side: SideNameFragment,
   participationType: ParticipationType,

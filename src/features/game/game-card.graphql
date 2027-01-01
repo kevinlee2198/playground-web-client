@@ -1,7 +1,7 @@
 fragment GameCard on Game {
   id
   ...GameTime
-  ...AnswerableGame
+  ...CardAnswer
   sportType
   gameStatus
   ...GameResult
@@ -20,6 +20,7 @@ fragment GameCard on Game {
       state
     }
   }
+  court
   participationType
   sides {
     id

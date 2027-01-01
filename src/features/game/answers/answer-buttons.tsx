@@ -12,17 +12,19 @@ import { useFormatter, useTranslations } from "next-intl";
 import { type ReactNode, type Ref, useRef, useState } from "react";
 import { answerGame } from "./answer-game";
 import type { AnswerGameMutation } from "./answer-game.generated";
-import { isAsked, isFull } from "./answerable-game";
+import { isAsked, isFull, isOnWaitingList } from "./answerable-game";
 import type { AnswerableGameFragment } from "./answerable-game.generated";
 
-export type AnsweredGame = Extract<
+type SavedGame = Extract<
   AnswerGameMutation["answerGame"],
   { __typename: "AnswerGameResponse" }
 >["game"];
 
+export type AnsweredGame = AnswerableGameFragment & Pick<SavedGame, "answers">;
+
 interface AnswerButtonsProps {
   game: AnswerableGameFragment;
-  onAnswered: (game: AnsweredGame) => void;
+  onAnswered: (game: SavedGame) => void;
 }
 
 export function AnswerButtons({ game, onAnswered }: AnswerButtonsProps) {
@@ -33,7 +35,7 @@ export function AnswerButtons({ game, onAnswered }: AnswerButtonsProps) {
 
   const answer = game.viewerAthlete?.answer ?? null;
   const isIn = answer === GameAnswer.IN;
-  const isOnWaitingList = answer === GameAnswer.WAITING && isFull(game);
+  const isInLine = isOnWaitingList(game);
   const isOut = answer === GameAnswer.OUT;
   const { waitingCount } = game.answers;
   const isPlaceWanted = isIn && waitingCount > 0;
@@ -53,7 +55,7 @@ export function AnswerButtons({ game, onAnswered }: AnswerButtonsProps) {
   }
 
   function comingLabel() {
-    if (isOnWaitingList) return t("onWaitingList");
+    if (isInLine) return t("onWaitingList");
     return t(isFull(game) && !isIn ? "joinWaitingList" : "in");
   }
 
@@ -61,7 +63,7 @@ export function AnswerButtons({ game, onAnswered }: AnswerButtonsProps) {
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
         <AnswerButton
-          isMarked={isIn || isOnWaitingList}
+          isMarked={isIn || isInLine}
           isPending={isPending}
           onPress={() => say(GameAnswer.IN)}
         >
