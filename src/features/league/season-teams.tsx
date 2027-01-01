@@ -50,6 +50,10 @@ function menuIdOf({ kind, id }: Chosen) {
   return `${kind}-menu-${id}`;
 }
 
+function menuOrTeams(menuId: string) {
+  return document.getElementById(menuId) ?? document.getElementById(pagePanelId("teams"));
+}
+
 export function SeasonTeams({
   leagueId,
   season,
@@ -70,8 +74,6 @@ export function SeasonTeams({
   const [chosen, setChosen] = useState(wholeSeason);
   const stopAsking = () => setAsked(null);
   const chosenMenuId = menuIdOf(chosen);
-  const menuOrTeams = () =>
-    document.getElementById(chosenMenuId) ?? document.getElementById(pagePanelId("teams"));
 
   const { divisions } = season;
   const isWholeSeason = !divisionId;
@@ -84,7 +86,8 @@ export function SeasonTeams({
   );
 
   const chosenNow = (chosen.kind === "team" ? teams : divisions).find(({ id }) => id === chosen.id);
-  const isChosenGone = chosen.kind !== "season" && !chosenNow;
+  const isAboutSeason = chosen.kind === "season";
+  const isChosenGone = !isAboutSeason && !chosenNow;
   const mayNoLonger =
     ((asked === "add" || asked === "copy") && !season.canAddTeams) ||
     (asked === "divide" && !season.canAddDivisions) ||
@@ -93,11 +96,8 @@ export function SeasonTeams({
     setAsked(asked === "add" && !mayNoLonger ? "lost" : null);
   }
 
-  const isAboutSeason = chosen.kind === "season";
   useEffect(() => {
-    if (isSaving || isAboutSeason || !isFocusLost()) return;
-    const menu = document.getElementById(chosenMenuId);
-    (menu ?? document.getElementById(pagePanelId("teams")))?.focus();
+    if (!isSaving && !isAboutSeason && isFocusLost()) menuOrTeams(chosenMenuId)?.focus();
   }, [isSaving, isAboutSeason, chosenMenuId]);
 
   useEffect(() => {
@@ -294,7 +294,7 @@ export function SeasonTeams({
             : renameDivision(owner, chosen.id, name)
         }
         onClose={stopAsking}
-        finalFocus={menuOrTeams}
+        finalFocus={() => menuOrTeams(chosenMenuId)}
       />
 
       <ChangeQuestion
@@ -310,7 +310,7 @@ export function SeasonTeams({
         confirmVariant="destructive"
         onConfirm={remove}
         isSending={isSaving}
-        finalFocus={menuOrTeams}
+        finalFocus={() => menuOrTeams(chosenMenuId)}
       />
     </div>
   );
