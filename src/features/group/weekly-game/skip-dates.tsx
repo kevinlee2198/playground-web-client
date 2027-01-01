@@ -103,7 +103,7 @@ export function SkipDates({
             focusableWhenDisabled
             className="min-h-11 w-full sm:w-auto"
           >
-            {t("groups.weekly.skip.add")}
+            {t("common.actions.add")}
           </Button>
         </div>
       </form>

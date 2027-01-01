@@ -244,7 +244,7 @@ export function AddLinkDialog({
                 {t("addLinkDialog.adding")}
               </>
             ) : (
-              t("addLinkDialog.confirm")
+              tCommon("actions.add")
             )}
           </Button>
         </DialogFooter>

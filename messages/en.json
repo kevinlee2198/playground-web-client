@@ -3,6 +3,7 @@
     "title": "Playground",
     "actions": {
       "save": "Save",
+      "add": "Add",
       "cancel": "Cancel",
       "edit": "Edit",
       "delete": "Delete",
@@ -999,7 +1000,6 @@
       "invalidUrl": "Please enter a valid URL",
       "resolve": "Preview",
       "resolving": "Resolving link…",
-      "confirm": "Add",
       "adding": "Adding…",
       "previewTitle": "Preview",
       "previewImage": "Link preview"
@@ -1150,7 +1150,6 @@
       "skip": {
         "title": "No game on",
         "date": "Date",
-        "add": "Add",
         "cancelInstead": "For a game that is already there, cancel the game.",
         "chooseAnother": "There would be no game on that date anyway. Choose another one."
       },
