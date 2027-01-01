@@ -1,10 +1,16 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 
+vi.mock("@/features/game-page/actions", () => ({}));
+vi.mock("@/features/game-page/delete-game-dialog", () => ({ DeleteGameDialog: () => null }));
+vi.mock("@/features/game-page/invite-users-dialog", () => ({ InviteUsersDialog: () => null }));
+vi.mock("@/features/game-page/manage-editors-dialog", () => ({ ManageEditorsDialog: () => null }));
+vi.mock("@/features/report/report-dialog", () => ({ ReportDialog: () => null }));
 vi.mock("@/features/game-page/score-actions", () => ({
   confirmGameResult: vi.fn(),
   disputeGameResult: vi.fn(),
+  forfeitGame: vi.fn(),
   recordGameWithoutScore: vi.fn(),
   reopenGameResult: vi.fn(),
   reportGameResult: vi.fn(),
@@ -15,10 +21,12 @@ vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" 
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 
 import * as actions from "@/features/game-page/score-actions";
+import { GameDetailActions } from "@/features/game-page/game-detail-actions";
 import { GameScoreBlock } from "@/features/game-page/game-score-block";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { GameKind, GameResultState, GameStatus } from "@/graphql/enums.generated";
 import {
+  belongsToGroup,
   type MockResult,
   mockResult,
   pointsScore,
@@ -161,6 +169,30 @@ describe("what a person may do with a result", () => {
     show({ ...game, ...can });
 
     expect(buttons()).toEqual(names);
+  });
+
+  it("offers no score in a closed group game, but its runner can open it again", () => {
+    const page = (can: Game) => {
+      const game = basketballGameDetail({
+        ...belongsToGroup,
+        gameStatus: GameStatus.COMPLETE,
+        sides: scored,
+        ...can,
+      });
+      return (
+        <WithMessages>
+          <GameScoreBlock game={game} statusPill={null} />
+          <GameDetailActions isSignedIn game={game} />
+        </WithMessages>
+      );
+    };
+    const { rerender } = render(page({ canEnterResult: true, canFinalizeResults: true }));
+    expect(buttons()).toContain("Change Result");
+
+    rerender(page({ canEnterResult: false, canUnfinalizeResults: true }));
+    expect(buttons()).not.toContain("Change Result");
+    fireEvent.click(screen.getByRole("button", { name: "More options" }));
+    expect(screen.getByRole("menuitem", { name: "Open for Players" })).toBeInTheDocument();
   });
 
   it("shows before the game only what may be done, not the teams or a score again", () => {
