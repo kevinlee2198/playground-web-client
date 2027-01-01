@@ -1,38 +1,103 @@
 "use client";
 
+import { NameDialog } from "@/components/playground/name-dialog";
 import { PageMenu } from "@/components/playground/page-menu";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { LeaveQuestion } from "@/features/membership/leave-question";
-import { LogOut } from "lucide-react";
+import { useChange } from "@/hooks/use-change";
+import { CalendarPlus, LogOut, Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
+import { updateLeague, updateSeason } from "./actions";
+import type { LeaguePageQuery } from "./league-page.generated";
+import { NewSeasonDialog } from "./new-season";
 
 interface LeagueActionsProps {
-  leagueId: string;
-  canLeave: boolean;
+  league: Pick<
+    NonNullable<LeaguePageQuery["league"]>,
+    "id" | "name" | "viewerMember" | "canLeave" | "canUpdate"
+  >;
+  season?: { id: string; name: string };
 }
 
-export function LeagueActions({ leagueId, canLeave }: LeagueActionsProps) {
+export function LeagueActions({ league, season }: LeagueActionsProps) {
   const t = useTranslations();
-  const [isAsking, setIsAsking] = useState(false);
+  const change = useChange();
+  const [asked, setAsked] = useState<
+    "newSeason" | "renameLeague" | "renameSeason" | "leave" | null
+  >(null);
+  const stopAsking = () => setAsked(null);
   const menuRef = useRef<HTMLButtonElement>(null);
+  const menu = () => menuRef.current;
+  if (asked && asked !== "leave" && !league.canUpdate) stopAsking();
 
   return (
     <>
       <PageMenu ref={menuRef}>
-        <DropdownMenuItem variant="destructive" onClick={() => setIsAsking(true)}>
-          <LogOut aria-hidden="true" />
-          {t("leagues.leave.action")}
-        </DropdownMenuItem>
+        {league.canUpdate ? (
+          <>
+            <DropdownMenuItem onClick={() => setAsked("newSeason")}>
+              <CalendarPlus aria-hidden="true" />
+              {t("leagues.newSeason")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setAsked("renameLeague")}>
+              <Pencil aria-hidden="true" />
+              {t("leagues.rename")}
+            </DropdownMenuItem>
+            {season ? (
+              <DropdownMenuItem onClick={() => setAsked("renameSeason")}>
+                <Pencil aria-hidden="true" />
+                {t("leagues.renameSeason")}
+              </DropdownMenuItem>
+            ) : null}
+          </>
+        ) : null}
+        {league.viewerMember ? (
+          <DropdownMenuItem variant="destructive" onClick={() => setAsked("leave")}>
+            <LogOut aria-hidden="true" />
+            {t("leagues.leave.action")}
+          </DropdownMenuItem>
+        ) : null}
       </PageMenu>
 
+      <NewSeasonDialog
+        leagueId={league.id}
+        open={asked === "newSeason"}
+        onClose={stopAsking}
+        finalFocus={menu}
+      />
+
+      <NameDialog
+        open={asked === "renameLeague"}
+        title={t("leagues.rename")}
+        change={change}
+        name={league.name}
+        submitLabel={t("common.actions.save")}
+        save={(owner, name) => updateLeague(owner, { leagueId: league.id, name })}
+        onClose={stopAsking}
+        finalFocus={menu}
+      />
+
+      {season ? (
+        <NameDialog
+          open={asked === "renameSeason"}
+          title={t("leagues.renameSeason")}
+          change={change}
+          name={season.name}
+          submitLabel={t("common.actions.save")}
+          save={(owner, name) => updateSeason(owner, { seasonId: season.id, name })}
+          onClose={stopAsking}
+          finalFocus={menu}
+        />
+      ) : null}
+
       <LeaveQuestion
-        of={{ leagueId }}
-        canLeave={canLeave}
+        of={{ leagueId: league.id }}
+        canLeave={league.canLeave}
         canClose={false}
-        open={isAsking}
-        onClose={() => setIsAsking(false)}
-        finalFocus={() => menuRef.current}
+        open={asked === "leave"}
+        onClose={stopAsking}
+        finalFocus={menu}
       />
     </>
   );

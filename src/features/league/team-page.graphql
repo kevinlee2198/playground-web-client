@@ -4,7 +4,9 @@ query TeamPage($leagueId: ID!, $teamId: ID!) {
     name
     timezone
     team(id: $teamId) {
-      ...SeasonTeam
+      id
+      name
+      color
       season {
         id
         name

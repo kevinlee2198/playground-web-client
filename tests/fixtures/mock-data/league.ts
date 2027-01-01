@@ -2,7 +2,9 @@ import type { LeaguePageQuery } from "@/features/league/league-page.generated";
 import type { LeagueRowFragment } from "@/features/league/my-leagues.generated";
 import type { MyLeaguesQuery } from "@/features/league/reads/my-leagues.generated";
 import type { SeasonGamesQuery } from "@/features/league/reads/season-games.generated";
+import type { SeasonTeamsQuery } from "@/features/league/reads/season-teams.generated";
 import type { SeasonGameFragment } from "@/features/league/season-games.generated";
+import type { SeasonTeamFragment } from "@/features/league/season-teams.generated";
 import type { StandingsRowFragment } from "@/features/league/standings-table.generated";
 import type { TeamPageQuery } from "@/features/league/team-page.generated";
 import { mockEnd, startInNewYork } from "./games";
@@ -21,12 +23,42 @@ export function mockLeague(
     sportType: "SOCCER",
     timezone: "America/New_York",
     viewerMember: null,
+    canUpdate: false,
     canLeave: false,
     canInvite: false,
     canAddMember: false,
     currentSeason: { id: "71" },
-    seasons: { edges: [{ node: { id: "71", name: "Autumn 2026" } }] },
+    seasons: { edges: [{ node: mockSeason() }] },
     ...overrides,
+  };
+}
+
+type Season = NonNullable<LeaguePageQuery["league"]>["seasons"]["edges"][number]["node"];
+
+export function mockSeason(overrides: Partial<Season> = {}): Season {
+  return { id: "71", name: "Autumn 2026", status: "ACTIVE", ...overrides };
+}
+
+export function mockSeasonTeam(overrides: Partial<SeasonTeamFragment> = {}): SeasonTeamFragment {
+  return {
+    id: "1",
+    name: "Reds",
+    color: null,
+    canUpdate: false,
+    canDelete: false,
+    ...overrides,
+  };
+}
+
+export function mockSeasonTeams(
+  teams: SeasonTeamFragment[],
+  endCursor: string | null = null,
+): NonNullable<NonNullable<SeasonTeamsQuery["league"]>["season"]> {
+  return {
+    teams: {
+      edges: teams.map((node) => ({ node })),
+      pageInfo: { hasNextPage: endCursor !== null, endCursor },
+    },
   };
 }
 

@@ -2,4 +2,6 @@ fragment SeasonTeam on LeagueTeam {
   id
   name
   color
+  canUpdate: can(action: UPDATE)
+  canDelete: can(action: DELETE)
 }

@@ -456,12 +456,18 @@ test.describe("Games List Page", () => {
       "href",
       "/en/group/group-1",
     );
-    await expect(page.getByRole("link", { name: "Start a group" })).toHaveAttribute(
+    await expect(page).toHaveURL(/\/en\/games\?tab=groups$/);
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+
+    await page.getByRole("button", { name: "Start", exact: true }).click();
+    await expect(page.getByRole("menuitem", { name: "A group" })).toHaveAttribute(
       "href",
       "/en/group/new",
     );
-    await expect(page).toHaveURL(/\/en\/games\?tab=groups$/);
-    await expect(tab).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("menuitem", { name: "A league" })).toHaveAttribute(
+      "href",
+      "/en/league/new",
+    );
   });
 
   test("authenticated: somebody without a group or a league is told so", async ({

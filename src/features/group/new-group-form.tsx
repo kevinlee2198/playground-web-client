@@ -1,9 +1,9 @@
 "use client";
 
 import { useMoveOn } from "@/components/playground/arrival";
-import { nameRefused, nameSchema } from "@/components/playground/name-form";
+import { NameField, nameRefused, nameSchema } from "@/components/playground/name-form";
 import { Button } from "@/components/ui/button";
-import { FormComboboxField, FormTextField } from "@/components/ui/form-field";
+import { FormComboboxField } from "@/components/ui/form-field";
 import { SportType } from "@/graphql/enums.generated";
 import { useChange } from "@/hooks/use-change";
 import { deviceTimeZone } from "@/hooks/use-viewer-time-zone";
@@ -53,15 +53,7 @@ export function NewGroupForm() {
       className="space-y-4"
     >
       <form.Field name="name" validators={{ onSubmit: nameSchema(t) }}>
-        {(field) => (
-          <FormTextField
-            field={field}
-            label={t("game.answers.bring.name")}
-            required
-            readOnly={isSaving}
-            autoComplete="off"
-          />
-        )}
+        {(field) => <NameField field={field} readOnly={isSaving} />}
       </form.Field>
 
       <form.Field name="sportType">
