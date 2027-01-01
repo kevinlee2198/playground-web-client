@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
-import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { SportType } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
 import { found, foundPeople } from "../../../helpers/found-users";
@@ -149,6 +149,12 @@ async function expectComplaints(...sentences: string[]) {
   expect(logGame).not.toHaveBeenCalled();
 }
 
+beforeAll(async function drawTheFormOnceBecauseTheFirstTimeIsSlow() {
+  const { unmount } = renderForm();
+  await choose("Select a sport", "Basketball");
+  unmount();
+});
+
 beforeEach(() => {
   logGame.mockReset().mockResolvedValue({
     kind: "worked",
@@ -174,29 +180,40 @@ beforeEach(() => {
 });
 
 describe("the game that is sent", () => {
-  it("has both teams with accounts and typed names, the score and the day without a time", async () => {
+  it("has both teams with accounts and typed names, and the score under those names", async () => {
+    renderForm({ sportType: SportType.BASKETBALL, format: SportFormat.FIVE_ON_FIVE });
+    await addPriya("Team 1");
+    await addTyped("Team 2", "Jamie");
+    score("You & Priya Shah", "21");
+    score("Jamie", "0");
+
+    expect((await savedInput()).sides).toEqual([
+      {
+        name: undefined,
+        athletes: [{ userId: "me" }, { userId: "priya-id" }],
+        score: { points: 21 },
+      },
+      { name: undefined, athletes: [{ newGuestName: "Jamie" }], score: { points: 0 } },
+    ]);
+  });
+
+  it("has the chosen sport and format, the team's name and today without a time, and is opened once it is saved", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-31T03:00:00Z") });
     onTestFinished(() => {
       vi.useRealTimers();
     });
     await open("Basketball", "5v5");
-    await addPriya("Team 1");
-    await addTyped("Team 2", "Jamie");
-    fireEvent.change(side("Team 2").getByLabelText("Team Name"), { target: { value: " Reds " } });
-    score("You & Priya Shah", "21");
-    score("Reds", "0");
+    fireEvent.change(side("Team 1").getByLabelText("Team Name"), { target: { value: " Reds " } });
+    score("Reds", "21");
+    score("Team 2", "0");
 
     expect(await savedInput()).toEqual({
       requestId: expect.any(String),
       sport: { basketball: { format: "FIVE_ON_FIVE" } },
       start: { date: "2026-12-30", timeZone: "America/New_York" },
       sides: [
-        {
-          name: undefined,
-          athletes: [{ userId: "me" }, { userId: "priya-id" }],
-          score: { points: 21 },
-        },
-        { name: "Reds", athletes: [{ newGuestName: "Jamie" }], score: { points: 0 } },
+        { name: "Reds", athletes: [{ userId: "me" }], score: { points: 21 } },
+        { name: "Team 2", athletes: [], score: { points: 0 } },
       ],
       visibility: "LINK",
     });
