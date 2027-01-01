@@ -56,6 +56,16 @@ it("says that a date gets no game, and where a game that is there is cancelled",
   );
   expect(toast.add).not.toHaveBeenCalled();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  await waitFor(() => expect(day()).toHaveTextContent("Pick a date"));
+});
+
+it("asks for a date first, and sends nothing without one", async () => {
+  renderWithMessages(shown());
+  expect(day()).toHaveTextContent("Pick a date");
+  add();
+
+  await waitFor(() => expect(day()).toHaveAccessibleDescription("Required"));
+  expect(addSkipDate).not.toHaveBeenCalled();
 });
 
 it("lists the dates to come, and takes one back without losing the keyboard's place", async () => {
@@ -83,6 +93,7 @@ it("says that it can't be done for a date that has its game", async () => {
     error: { __typename: "RefusedError", reference: "r-1" },
   });
   renderWithMessages(shown());
+  await pickDay(/January 9th/);
   add();
 
   await waitFor(() =>
@@ -110,9 +121,9 @@ it("asks for another date when there would be no game anyway, and keeps the one 
   expect(toast.add).not.toHaveBeenCalled();
 
   await pickDay(/January 30th/);
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   add();
   await waitFor(() => expect(addSkipDate).toHaveBeenCalledTimes(2));
-  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
 it("offers only the group's today and later days, up to the last one", async () => {

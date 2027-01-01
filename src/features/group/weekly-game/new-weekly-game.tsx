@@ -1,70 +1,47 @@
 "use client";
 
 import { useMoveOn } from "@/components/playground/arrival";
-import { sportInput } from "@/features/game-page/form/sport-input";
-import type { SportType } from "@/graphql/enums.generated";
 import { useChange } from "@/hooks/use-change";
-import { placeInputOf } from "@/lib/place";
 import { useState } from "react";
 import { createWeeklyGame } from "./actions";
-import { filledInFrom } from "./filled-in";
+import { newWeeklyGameInput } from "./new-weekly-game-input";
 import { WeeklyGameForm, type WeeklyGameValues } from "./weekly-game-form";
-import type { NewWeeklyGamePageQuery, WeeklyGameDetailsFragment } from "./weekly-game-pages.generated";
+import type { NewWeeklyGamePageQuery } from "./weekly-game-pages.generated";
 
 interface NewWeeklyGameProps {
   group: Pick<NonNullable<NewWeeklyGamePageQuery["group"]>, "id" | "sportType">;
-  ended?: WeeklyGameDetailsFragment | null;
   today: string;
-  firstDay: string;
 }
 
-function emptyValues(sportType: SportType | null, firstDay: string): WeeklyGameValues {
-  return {
+export function NewWeeklyGame({ group, today }: NewWeeklyGameProps) {
+  const moveOn = useMoveOn();
+  const [isSaving, send] = useChange();
+  const [requestId] = useState(() => crypto.randomUUID());
+  const [isInputRefused, setIsInputRefused] = useState(false);
+  const [opened] = useState<WeeklyGameValues>(() => ({
     name: "",
-    sportType,
+    sportType: group.sportType,
     format: undefined,
     rules: {},
+    hasOtherDays: false,
+    oldLastDay: today,
     days: [],
     everyWeeks: 1,
-    firstDay,
+    firstDay: today,
     hasLastDay: false,
-    lastDay: firstDay,
+    lastDay: today,
     startTime: "19:00",
     durationMinutes: 90,
     places: undefined,
     place: null,
     court: "",
-  };
-}
-
-export function NewWeeklyGame({ group, ended, today, firstDay }: NewWeeklyGameProps) {
-  const moveOn = useMoveOn();
-  const [isSaving, send] = useChange();
-  const [requestId] = useState(() => crypto.randomUUID());
-  const [isInputRefused, setIsInputRefused] = useState(false);
-  const [opened] = useState(() =>
-    ended ? filledInFrom(ended, firstDay) : emptyValues(group.sportType, firstDay),
-  );
+  }));
 
   function create(values: WeeklyGameValues) {
     setIsInputRefused(false);
     send(
       (owner) =>
-        createWeeklyGame(owner, {
-          requestId,
-          groupId: group.id,
-          name: values.name.trim() || undefined,
-          everyWeeks: values.everyWeeks,
-          days: values.days,
-          firstDay: values.firstDay,
-          lastDay: values.hasLastDay ? values.lastDay : undefined,
-          startTime: values.startTime,
-          durationMinutes: values.durationMinutes!,
-          places: values.places,
-          place: values.place ? placeInputOf(values.place) : undefined,
-          court: values.court || undefined,
-          gameDefaults: sportInput(values.sportType!, values.format, values.rules),
-        }),
+        createWeeklyGame(owner, { requestId, groupId: group.id, ...newWeeklyGameInput(values) }),
       {
         worked: () => moveOn(`/group/${group.id}`),
         input: () => setIsInputRefused(true),
@@ -78,6 +55,7 @@ export function NewWeeklyGame({ group, ended, today, firstDay }: NewWeeklyGamePr
       today={today}
       isSaving={isSaving}
       isInputRefused={isInputRefused}
+      onEdit={() => setIsInputRefused(false)}
       onSave={create}
     />
   );

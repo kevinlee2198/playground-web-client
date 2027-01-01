@@ -339,7 +339,7 @@ function CalendarField({
   const format = useFormatter();
   const isInBrowser = useViewerTimeZone() !== null;
   const [isOpen, setIsOpen] = useState(false);
-  const shownDay = new Date(`${day}T12:00`);
+  const shownDay = day ? new Date(`${day}T12:00`) : undefined;
   const error = errorOf(field);
 
   return (
@@ -357,7 +357,10 @@ function CalendarField({
               variant="outline"
               disabled={readOnly}
               focusableWhenDisabled
-              className="w-full justify-start text-left font-normal"
+              className={cn(
+                "w-full justify-start text-left font-normal",
+                !day && "text-muted-foreground",
+              )}
               {...error.controlProps}
             />
           }
@@ -371,7 +374,7 @@ function CalendarField({
           <Calendar
             mode="single"
             selected={shownDay}
-            defaultMonth={shownDay}
+            defaultMonth={shownDay ?? range?.earliest}
             startMonth={range?.earliest}
             endMonth={range?.latest}
             onSelect={(date) => {
@@ -487,6 +490,7 @@ export function FormOptionalTimeField({
 }
 
 export function FormDayField(props: DateFieldProps & { range: DayRange }) {
+  const t = useTranslations("common.labels");
   const { field } = props;
   const day: string = field.state.value;
 
@@ -494,7 +498,7 @@ export function FormDayField(props: DateFieldProps & { range: DayRange }) {
     <CalendarField
       {...props}
       day={day}
-      shownValue={(format) => formatCalendarDay(format, day)}
+      shownValue={(format) => (day ? formatCalendarDay(format, day) : t("pickDate"))}
       onDayPick={field.handleChange}
     />
   );

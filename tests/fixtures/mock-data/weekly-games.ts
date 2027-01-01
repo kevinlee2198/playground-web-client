@@ -63,6 +63,7 @@ export function mockOpenedWeeklyGame(
     sportType: "BASKETBALL",
     everyWeeks: 1,
     days: ["THURSDAY"],
+    firstDay: "2031-01-02",
     startTime: "19:00",
     durationMinutes: 90,
     places: 10,
