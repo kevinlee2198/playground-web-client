@@ -1,6 +1,7 @@
 "use client";
 
 import { BreathingDot } from "@/features/game/breathing-dot";
+import type { AnsweredGame } from "@/features/game/answers/answer-buttons";
 import { isComing, unansweredInviter } from "@/features/game/answers/answerable-game";
 import { CardAnswer } from "@/features/game/answers/card-answer";
 import { FollowingAvatars } from "@/features/game/following-avatars";
@@ -31,7 +32,7 @@ import { formatDistance } from "@/lib/location-detection";
 import { cn } from "@/lib/utils";
 import { Calendar, MapPin } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import type { ComponentProps, ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { GameCardFragment } from "./game-card.generated";
 
 interface GameCardProps {
@@ -40,7 +41,7 @@ interface GameCardProps {
   showFollowing?: boolean;
   viewerPlayed?: boolean;
   showPlace?: boolean;
-  onAnswered?: ComponentProps<typeof CardAnswer>["onAnswered"];
+  onAnswered?: (game: AnsweredGame) => void;
 }
 
 const DOT = "\u00a0·\u00a0";

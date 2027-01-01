@@ -13,9 +13,9 @@ import type { WaitingScoreGameFragment } from "./waiting-scores.generated";
 
 const HEADING_ID = "waiting-scores";
 
-function nextStep({ kind, result }: WaitingScoreGameFragment) {
-  if (!isLeagueGame({ kind })) return "enter";
-  return result?.waiting ? "confirm" : "send";
+function nextStep(game: WaitingScoreGameFragment) {
+  if (!isLeagueGame(game)) return "enter";
+  return game.result?.waiting ? "confirm" : "send";
 }
 
 export function WaitingScores({ scores }: { scores: NextGamesQuery["waitingScores"] }) {
