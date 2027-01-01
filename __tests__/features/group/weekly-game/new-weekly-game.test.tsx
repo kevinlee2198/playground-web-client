@@ -187,4 +187,7 @@ it("keeps what was entered when the server wants something fixed", async () => {
   expect(day("Thursday")).toBeChecked();
   expect(replace).not.toHaveBeenCalled();
   expect(toast.add).not.toHaveBeenCalled();
+
+  fireEvent.click(day("Tuesday"));
+  await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
 });

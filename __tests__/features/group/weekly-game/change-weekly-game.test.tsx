@@ -324,6 +324,22 @@ it("keeps what was entered when the days must be fixed, and complains until some
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
+it("sends the same again when no answer came, so that only one new one is made", async () => {
+  vi.mocked(createWeeklyGame).mockResolvedValueOnce({ kind: "failed" });
+  open();
+  pressOtherDays();
+  save();
+  await waitFor(() => expect(toast.add).toHaveBeenCalledOnce());
+  await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
+  expect(screen.getByRole("switch", { name: "Change the days" })).toBeChecked();
+  expect(replace).not.toHaveBeenCalled();
+
+  save();
+  await waitFor(() => expect(replace).toHaveBeenCalledOnce());
+  const [[, first], [, second]] = vi.mocked(createWeeklyGame).mock.calls;
+  expect(second).toEqual(first);
+});
+
 it("says that it can't be done when somebody else ended the old one meanwhile", async () => {
   vi.mocked(createWeeklyGame).mockResolvedValue({
     kind: "refused",

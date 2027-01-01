@@ -21,6 +21,10 @@ it.each([
   expect(firstDayAfter(lastDay, { firstDay: THURSDAY, everyWeeks: 2 })).toBe(firstDay);
 });
 
+it("begins the day after when every week becomes every second week", () => {
+  expect(firstDayAfter("2031-01-07", { firstDay: THURSDAY, everyWeeks: 1 }, 2)).toBe("2031-01-08");
+});
+
 it("begins when the old one would have, if that one ends before its first game", () => {
   expect(firstDayAfter("2031-01-07", { firstDay: "2031-01-30", everyWeeks: 2 })).toBe("2031-01-30");
 });
