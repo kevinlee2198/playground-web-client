@@ -18,6 +18,7 @@ fragment GameDetail on Game {
   canInvite: can(action: INVITE)
   canAddParticipants: can(action: ADD_PARTICIPANTS)
   canAddTeam: can(action: ADD_TEAM)
+  canEnterResult: can(action: ENTER_RESULT)
   canEnterStats: can(action: ENTER_STATS)
   canEnterOwnStats: can(action: ENTER_OWN_STATS)
   canAddMedia: can(action: ADD_MEDIA)

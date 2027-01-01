@@ -34,7 +34,7 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
   const hasTwoSides = sides.length === 2;
   const isLive = game.gameStatus === GameStatus.IN_PROGRESS;
   const canEdit =
-    game.canUpdate &&
+    game.canEnterResult &&
     hasTwoSides &&
     isKnownSport(game.sportType) &&
     (game.gameStatus === GameStatus.IN_PROGRESS ||
