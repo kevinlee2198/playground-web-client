@@ -7,25 +7,17 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { TypographyMuted } from "@/components/ui/typography";
-import { AheadBy, type SportType } from "@/graphql/enums.generated";
+import { AheadBy } from "@/graphql/enums.generated";
 import { cn } from "@/lib/utils";
 import { useFormatter, useTranslations } from "next-intl";
 import type { StandingsRowFragment } from "./standings-table.generated";
 
 const NUMBER_CELL = "px-1.5 text-right tabular-nums sm:px-3";
-export const WIDE_SCREEN_ONLY = "hidden sm:table-cell";
+const WIDE_SCREEN_ONLY = "hidden sm:table-cell";
 const COUNTS = ["gamesPlayed", "wins", "ties", "losses"] as const;
 const TOTALS = ["for", "against", "difference"] as const;
 
-export const TOTALS_OF = {
-  BASEBALL: "runs",
-  BASKETBALL: "points",
-  FOOTBALL: "points",
-  PICKLEBALL: "sets",
-  SOCCER: "goals",
-  TENNIS: "sets",
-  VOLLEYBALL: "sets",
-} as const satisfies Record<SportType, string>;
+export type ScoreUnit = "goals" | "points" | "runs" | "sets";
 
 interface NumberHeadProps {
   short: string;
@@ -42,7 +34,7 @@ function NumberHead({ short, full, className }: NumberHeadProps) {
   );
 }
 
-function AheadMark({ aheadBy, sportType }: { aheadBy: AheadBy; sportType: SportType }) {
+function AheadMark({ aheadBy, scoreUnit }: { aheadBy: AheadBy; scoreUnit: ScoreUnit }) {
   const t = useTranslations("leagues.table");
 
   return (
@@ -50,7 +42,7 @@ function AheadMark({ aheadBy, sportType }: { aheadBy: AheadBy; sportType: SportT
       <span className="sr-only">{t("aboveNext")}</span>{" "}
       {aheadBy === AheadBy.HEAD_TO_HEAD
         ? t("gamesBetween")
-        : t(`totals.${TOTALS_OF[sportType]}.difference`)}
+        : t(`totals.${scoreUnit}.difference`)}
     </TypographyMuted>
   );
 }
@@ -58,14 +50,14 @@ function AheadMark({ aheadBy, sportType }: { aheadBy: AheadBy; sportType: SportT
 interface StandingsTableProps {
   name?: string;
   rows: StandingsRowFragment[];
-  sportType: SportType;
+  goesBy: "points" | "winPct";
+  scoreUnit: ScoreUnit;
   ownTeamIds: string[];
 }
 
-export function StandingsTable({ name, rows, sportType, ownTeamIds }: StandingsTableProps) {
+export function StandingsTable({ name, rows, goesBy, scoreUnit, ownTeamIds }: StandingsTableProps) {
   const t = useTranslations("leagues.table");
   const format = useFormatter();
-  const goesBy = rows.some(({ points }) => points !== null) ? "points" : "winPct";
 
   function totalsOf({ scoreFor, scoreAgainst }: StandingsRowFragment) {
     return {
@@ -93,7 +85,7 @@ export function StandingsTable({ name, rows, sportType, ownTeamIds }: StandingsT
             <NumberHead
               key={total}
               short={t(`short.${total}`)}
-              full={t(`totals.${TOTALS_OF[sportType]}.${total}`)}
+              full={t(`totals.${scoreUnit}.${total}`)}
               className={WIDE_SCREEN_ONLY}
             />
           ))}
@@ -112,7 +104,7 @@ export function StandingsTable({ name, rows, sportType, ownTeamIds }: StandingsT
                 {isOwn ? (
                   <TypographyMuted className="text-xs font-normal">{t("ownTeam")}</TypographyMuted>
                 ) : null}
-                {row.aheadBy ? <AheadMark aheadBy={row.aheadBy} sportType={sportType} /> : null}
+                {row.aheadBy ? <AheadMark aheadBy={row.aheadBy} scoreUnit={scoreUnit} /> : null}
               </TableHead>
               {COUNTS.map((count) => (
                 <TableCell key={count} className={NUMBER_CELL}>

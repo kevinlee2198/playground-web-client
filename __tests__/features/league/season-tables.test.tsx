@@ -5,15 +5,15 @@ import { AheadBy, SportType } from "@/graphql/enums.generated";
 import { mockSeasonTable, mockStandingsRow } from "../../../tests/fixtures/mock-data/league";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
-type Tables = Partial<React.ComponentProps<typeof SeasonTables>>;
+type Props = Partial<React.ComponentProps<typeof SeasonTables>>;
 
-function show(props: Tables) {
+function show(props: Props) {
   renderWithMessages(
     <SeasonTables sportType={SportType.SOCCER} tables={[]} ownTeams={[]} {...props} />,
   );
 }
 
-const showRows = (rows: ReturnType<typeof mockStandingsRow>[], props: Tables = {}) =>
+const showRows = (rows: ReturnType<typeof mockStandingsRow>[], props: Props = {}) =>
   show({ tables: [mockSeasonTable(rows)], ...props });
 
 function shownRows() {
