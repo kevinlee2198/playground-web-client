@@ -1,4 +1,4 @@
-# From the backend at 2d5de97d6396b8abde807e83e7287580fcdc6064
+# From the backend at 5bbfb01514f0778d75a79f79d3a5fb6d347d9937
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -842,11 +842,6 @@ type GameNotFoundError implements Error {
   gameId: ID!
 }
 
-type InvalidGameStatusTransitionError implements Error {
-  message: String!
-  currentStatus: GameStatus!
-}
-
 type FollowRequest implements Node {
     id: ID!
     """The user who sent the follow request."""
@@ -1080,6 +1075,164 @@ union ConfirmGameMediaUploadResult =
     ConfirmGameMediaUploadResponse
   | RefusedError
   | InputError
+
+extend type Game {
+  """
+  How the game ended. Null while it is not over, and for a cancelled game. As visible as the game itself; its score is on
+  its sides.
+  """
+  result: GameResult
+  """
+  The side that won: the one that was stated, otherwise the one with the higher score. Null while the game is not over,
+  for a tie, when nobody won or nobody said who did, and when both teams forfeited.
+  """
+  winnerSide: GameSide
+}
+
+type GameResult {
+  state: GameResultState!
+  """Nobody counted: who won, or that a team forfeited, was stated without a score."""
+  isStated: Boolean!
+}
+
+enum GameResultState {
+  """A league game that is over and whose result nobody has confirmed. It does not count in the table."""
+  NOT_CONFIRMED
+  FINAL
+  """One team, or both, did not play. In a League only."""
+  FORFEIT
+}
+
+extend type Mutation {
+  """
+  Sends the score of a league game that has begun, and ends the game (GameAction.REPORT_RESULT). From somebody who may
+  SETTLE_RESULT it counts at once, also in place of a confirmed one. From anybody else it waits for the other team, in
+  place of the score that waited: the same score again changes nothing, and the same score from the captain of the other
+  team confirms it.
+  Sets already entered stay when the totals are the same, and are removed otherwise.
+  Refused when the game is gone, has not begun, is cancelled or was forfeited, the caller may not report it, the totals
+  are not of its two teams, or its League is archived. Not accepted when a total cannot be used.
+  """
+  reportGameResult(input: ReportGameResultInput!): ReportGameResultResult!
+  """
+  Confirms the score that waits (GameAction.CONFIRM_RESULT), which then counts in the table.
+  Refused when no score waits any more, another one waits than the caller saw, the caller may not confirm it, or its
+  League is archived.
+  """
+  confirmGameResult(input: ConfirmGameResultInput!): ConfirmGameResultResult!
+  """
+  Says that the score the other team sent is wrong, without sending another one (GameAction.DISPUTE_RESULT). The score is
+  taken away, and whoever sent it, their captain and the League's admins are told.
+  Refused when no score waits, the caller may not object to it, or its League is archived.
+  """
+  disputeGameResult(input: DisputeGameResultInput!): DisputeGameResultResult!
+  """
+  Takes back the score that waits (GameAction.WITHDRAW_RESULT).
+  Refused when no score waits, the caller may not take it back, or its League is archived.
+  """
+  withdrawGameResult(input: WithdrawGameResultInput!): WithdrawGameResultResult!
+  """
+  Takes a waiting or confirmed score, or a forfeit, away (GameAction.REOPEN_RESULT), so that the game can get a new
+  result. Both captains are told the reason.
+  Refused when the game has no result, the caller may not reopen it, or its League is archived.
+  """
+  reopenGameResult(input: ReopenGameResultInput!): ReopenGameResultResult!
+  """
+  Ends a league game that one team, or both, did not play (GameAction.FORFEIT). A score that was entered is removed.
+  Refused when the game is gone or cancelled, has a confirmed result or was forfeited already, the caller may not do
+  this, the winner is not one of its teams, or its League is archived.
+  """
+  forfeitGame(input: ForfeitGameInput!): ForfeitGameResult!
+  """
+  Says who won a game of no League without a score, or that nobody counted (GameAction.RECORD_WITHOUT_SCORE). A score that
+  was entered is removed. The game is then over, unless it is being played.
+  Refused when the game is gone, has not begun, is cancelled or belongs to a League, the caller may not do this, the
+  winner is not one of its sides, or its Group is archived.
+  """
+  recordGameWithoutScore(input: RecordGameWithoutScoreInput!): RecordGameWithoutScoreResult!
+}
+
+input ReportGameResultInput {
+  gameId: ID!
+  """The final totals of both teams."""
+  totals: [SideTotalInput!]!
+}
+
+input SideTotalInput {
+  sideId: ID!
+  """Points, 0 to 999, or sets won, 0 to 25, by the kind of score of the sport."""
+  total: Int!
+}
+
+input ConfirmGameResultInput {
+  gameId: ID!
+  """The totals the caller saw. Another score may have been sent since."""
+  totals: [SideTotalInput!]!
+}
+
+input DisputeGameResultInput {
+  gameId: ID!
+  """At most 1000 characters. For the captains and the League's admins."""
+  note: String
+}
+
+input WithdrawGameResultInput {
+  gameId: ID!
+}
+
+input ReopenGameResultInput {
+  gameId: ID!
+  """1 to 1000 characters. Shown to both captains."""
+  reason: String!
+}
+
+input ForfeitGameInput {
+  gameId: ID!
+  """Null when both teams forfeit: both then lose."""
+  winnerSideId: ID
+}
+
+input RecordGameWithoutScoreInput {
+  gameId: ID!
+  """Null when nobody says who won."""
+  winnerSideId: ID
+}
+
+type ReportGameResultResponse {
+  game: Game!
+}
+
+type ConfirmGameResultResponse {
+  game: Game!
+}
+
+type DisputeGameResultResponse {
+  game: Game!
+}
+
+type WithdrawGameResultResponse {
+  game: Game!
+}
+
+type ReopenGameResultResponse {
+  game: Game!
+}
+
+type ForfeitGameResponse {
+  game: Game!
+}
+
+type RecordGameWithoutScoreResponse {
+  game: Game!
+}
+
+union ReportGameResultResult = ReportGameResultResponse | RefusedError | InputError | RateLimitedError
+union ConfirmGameResultResult = ConfirmGameResultResponse | RefusedError
+union DisputeGameResultResult = DisputeGameResultResponse | RefusedError | RateLimitedError
+union WithdrawGameResultResult = WithdrawGameResultResponse | RefusedError
+union ReopenGameResultResult = ReopenGameResultResponse | RefusedError
+union ForfeitGameResult = ForfeitGameResponse | RefusedError
+union RecordGameWithoutScoreResult = RecordGameWithoutScoreResponse | RefusedError
 
 """
 Management roles for a game, independent from being a participant.
@@ -1719,24 +1872,43 @@ enum GameAction {
   CANCEL
   """Put a cancelled game on after all, with resumeGame, while its start is ahead. For whoever may cancel it."""
   RESUME
+  """Close a finished game for its players, with finalizeGameResults. Always false in a League's game."""
   FINALIZE_RESULTS
+  """Open it for them again, with unfinalizeGameResults. Always false in a League's game."""
   UNFINALIZE_RESULTS
   """
-  Report the result of a league game that has none confirmed, with reportGameResult: again too, while one waits. For
-  whoever is on the roster of one of its teams, and for the League's admins and scorekeepers. The five actions on a result
-  are always false in a game of no League.
+  Enter the score, with saveGameScore, from the start on. For whoever may UPDATE the game, in a Group for everybody who
+  plays in it, and in a League for its admins and scorekeepers, there only while the game is being played.
+  """
+  ENTER_RESULT
+  """Say who won without a score, with recordGameWithoutScore. For whoever may ENTER_RESULT, never in a League's game."""
+  RECORD_WITHOUT_SCORE
+  """
+  Send the score of a league game that has begun, with reportGameResult: again too, while one waits. For whoever is on
+  the roster of one of its teams, and for the League's admins and scorekeepers; once it is confirmed only for the admins.
+  This action and the six after it are always false in a game of no League.
   """
   REPORT_RESULT
   """
-  Confirm the result that waits, with confirmGameResult. For the captain of the team that did not report it, and for the
-  League's admins and scorekeepers who play for neither team.
+  Whether a score the viewer sends counts at once, without waiting for the other team. For the League's admins, also when
+  they play, and until the result is confirmed for its scorekeepers who play for neither team.
+  """
+  SETTLE_RESULT
+  """
+  Confirm the result that waits, with confirmGameResult. For the captain of the team that did not report it, for the
+  League's admins, also when they play, and for its scorekeepers who play for neither team.
   """
   CONFIRM_RESULT
-  """Take the waiting result away, with disputeGameResult. For both captains, and for the League's admins."""
+  """Say that the score that waits is wrong, with disputeGameResult. For everybody on the roster of the other team."""
   DISPUTE_RESULT
-  """Take a confirmed result away, with voidGameResult. For the League's admins. False after a forfeit."""
+  """Take the score that waits back, with withdrawGameResult. For whoever sent it, and for their team's captain."""
+  WITHDRAW_RESULT
+  """Take a waiting or confirmed score, or a forfeit, away, with reopenGameResult. For the League's admins."""
   REOPEN_RESULT
-  """End a league game without a result by naming the winner, with forfeitGame. For the League's admins."""
+  """
+  End a league game that one team or both did not play, with forfeitGame, also before its start. For the League's admins,
+  until a result is confirmed.
+  """
   FORFEIT
   """
   Name editors and pass the ownership on. For the owner, and for a Group's admins while the game has no owner. For nobody
@@ -3455,220 +3627,6 @@ extend type Mutation {
   reportGameIssue(input: ReportGameIssueInput!): ReportGameIssueResult!
 }
 
-type GameResult implements Node {
-  id: ID!
-  reportedBy: User
-  reportedAt: DateTime!
-  confirmedBy: User
-  confirmedAt: DateTime
-  """The side that won: the forfeit winner for forfeits, otherwise read from the current scores.
-  Null for a tie, and while a side's score is missing. A game with a missing score is left out of the standings."""
-  winnerSide: GameSide
-}
-
-extend type Game {
-  """
-  Reported or confirmed result, or null when none is recorded or the viewer cannot read the league (C4). Disputes and voids clear it.
-  """
-  result: GameResult
-  """
-  Coarse state of the Game's result derived from `gameStatus`, the optional
-  `GameResult` row, and sport-specific score presence. See `GameOutcome` for
-  the state machine. Never persisted.
-  """
-  outcome: GameOutcome!
-}
-
-"""
-Coarse state of a Game's result, used by clients to drive UI states such as
-"needs score entered", "awaiting confirmation", or "final".
-"""
-enum GameOutcome {
-  """No GameResult row, and a side's score is missing."""
-  NOT_REPORTED
-  """Both sides have a score, a tie included, but no GameResult row has been recorded yet."""
-  SCORE_ENTERED
-  """GameResult row exists with confirmedAt = null."""
-  REPORTED_AWAITING_CONFIRM
-  """
-  Result confirmed; Game.gameStatus is FINALIZED. A manager may still correct the scores.
-  Unfinalizing returns the outcome to REPORTED_AWAITING_CONFIRM.
-  """
-  CONFIRMED
-  """Game.gameStatus = FORFEITED — the winner is GameResult.winnerSide."""
-  FORFEITED
-  """Game.gameStatus = CANCELLED — while it is, the game cannot be reported, confirmed, or won."""
-  CANCELLED
-}
-
-extend type Mutation {
-  """
-  Reports the result of a league game, a win or a tie, read from its score.
-  With `totals` the score is saved first: sets already entered stay when the totals are the same, and are removed otherwise.
-  For whoever is on the roster of one of its two teams, and for the League's admins and scorekeepers. Reporting again replaces a result that is not confirmed yet.
-  Refused when the game is gone, cancelled, forfeited or finalized, its result is confirmed, the caller may not report it,
-  the totals are not of its two teams, no totals are given and a score is missing, or its League is archived.
-  Not accepted when a total cannot be used.
-  """
-  reportGameResult(input: ReportGameResultInput!): ReportGameResultResult!
-
-  """
-  Confirms a previously reported result, a win or a tie. Only the captain of the team that did not report it, or a league
-  admin or scorekeeper who plays for neither team, may; such an admin or scorekeeper also confirms their own report,
-  unless they were on one of the teams, or stood in for it, when they sent it.
-  The reporter who may not gets `SelfConfirmBlockedError`; anyone else who may not, the captain of the team that reported
-  included, gets `InsufficientLeagueRoleError`.
-  The result is read from the current scores, so a missing score returns `ScoreNotEnteredError`.
-  Moves the game to FINALIZED.
-  Returns LeagueArchivedError once the League is archived.
-  """
-  confirmGameResult(input: ConfirmGameResultInput!): ConfirmGameResultResult!
-
-  """
-  Reject an UNCONFIRMED report. Captains of either team or league admins. Clears the report so it can be re-reported; notifies the reporter and admins with the note (≤ 1000 characters).
-  Returns LeagueArchivedError once the League is archived.
-  """
-  disputeGameResult(input: DisputeGameResultInput!): DisputeGameResultResult!
-
-  """
-  League admin only. Voids a CONFIRMED, non-forfeit result: audit row, clears the result, moves the game FINALIZED → COMPLETE (scores become editable again), notifies both captains.
-  Returns LeagueArchivedError once the League is archived.
-  """
-  voidGameResult(input: VoidGameResultInput!): VoidGameResultResult!
-}
-
-input ReportGameResultInput {
-  gameId: ID!
-  """The final totals of both teams. Omit to report the score already entered."""
-  totals: [SideTotalInput!]
-}
-
-input SideTotalInput {
-  sideId: ID!
-  """Points, 0 to 999, or sets won, 0 to 25, by the kind of score of the sport."""
-  total: Int!
-}
-
-input ConfirmGameResultInput {
-  gameId: ID!
-}
-
-input DisputeGameResultInput {
-  gameId: ID!
-  """Optional. At most 1000 characters."""
-  note: String
-}
-
-input VoidGameResultInput {
-  gameId: ID!
-  """Required, 1-1000 characters. Shown to both captains."""
-  reason: String!
-}
-
-type ReportGameResultResponse {
-  result: GameResult!
-}
-
-type ConfirmGameResultResponse {
-  result: GameResult!
-  """The game, now FINALIZED, so callers can refresh its status, its outcome and Game.can in one round trip."""
-  game: Game!
-}
-
-type DisputeGameResultResponse {
-  """The game, with its result cleared, so callers can refresh its status, its outcome and Game.can in one round trip."""
-  game: Game!
-}
-
-"""
-A side of the Game has no score, so there is no result to confirm. Enter it with `saveGameScore` first.
-"""
-type ScoreNotEnteredError implements Error {
-  message: String!
-  gameId: ID!
-}
-
-"""
-The Game has no recorded result yet — `reportGameResult` must run first.
-"""
-type GameResultNotReportedError implements Error {
-  message: String!
-  gameId: ID!
-}
-
-type VoidGameResultResponse {
-  """The game, back in COMPLETE with its result cleared, so callers can refresh its status, its outcome and Game.can in one round trip."""
-  game: Game!
-}
-
-"""
-The Game's result has not been confirmed, so there is nothing to void. Dispute an unconfirmed report instead.
-"""
-type GameResultNotConfirmedError implements Error {
-  message: String!
-  gameId: ID!
-}
-
-"""
-The Game's result has already been confirmed, so it can no longer be confirmed or disputed.
-"""
-type GameResultAlreadyConfirmedError implements Error {
-  message: String!
-  gameId: ID!
-}
-
-"""
-The viewer reported the result, so they cannot confirm it. The captain of the other team, or a league admin or
-scorekeeper who plays for neither team, must confirm.
-"""
-type SelfConfirmBlockedError implements Error {
-  message: String!
-  gameId: ID!
-  userId: ID!
-}
-
-"""
-The game's status (e.g. CANCELLED) does not allow its result to be confirmed, disputed or voided.
-Clients should not offer the refused action for a game in this state.
-"""
-type GameNotReportableError implements Error {
-  message: String!
-  gameId: ID!
-  gameStatus: GameStatus!
-}
-
-union ReportGameResultResult = ReportGameResultResponse | RefusedError | InputError
-
-union ConfirmGameResultResult =
-    ConfirmGameResultResponse
-  | GameNotFoundError
-  | LeagueArchivedError
-  | GameResultNotReportedError
-  | GameResultAlreadyConfirmedError
-  | SelfConfirmBlockedError
-  | ScoreNotEnteredError
-  | GameNotReportableError
-  | InsufficientLeagueRoleError
-
-union DisputeGameResultResult =
-    DisputeGameResultResponse
-  | GameNotFoundError
-  | LeagueArchivedError
-  | GameResultNotReportedError
-  | GameResultAlreadyConfirmedError
-  | GameNotReportableError
-  | InsufficientLeagueRoleError
-  | RateLimitError
-
-union VoidGameResultResult =
-    VoidGameResultResponse
-  | GameNotFoundError
-  | LeagueArchivedError
-  | GameResultNotReportedError
-  | GameResultNotConfirmedError
-  | GameNotReportableError
-  | InsufficientLeagueRoleError
-
 """Somebody who is on a LeagueTeam."""
 type LeagueTeamPlayer implements Node {
   id: ID!
@@ -4074,13 +4032,12 @@ type LeagueArchivePreview {
   """Upcoming games that archiving cancels (see archiveLeague)."""
   gamesToCancelCount: Int!
   """
-  Reported results not yet confirmed, on games that are not cancelled and that archiving
-  does not cancel. They stay unconfirmed and do not count in standings.
+  Games whose score waits to be confirmed. They stay unconfirmed and do not count in standings.
   """
   unconfirmedResultCount: Int!
   """
-  Games, not cancelled, that were started or whose planned start has arrived, with no result
-  reported. They stay without a result.
+  Games, not cancelled, that were started or whose planned start has arrived, and whose score nobody
+  has sent. They stay without a result.
   """
   unreportedPastGameCount: Int!
   """ACTIVE seasons. Archiving completes them."""
@@ -4227,8 +4184,7 @@ extend type Mutation {
   Revokes every pending invitation and active invite link in the same
   transaction; inviters are not notified.
   Cancels the League's upcoming games in the same transaction: every
-  SCHEDULED game starting after the archive, whether or not a result was
-  reported on it; an early report stays on the cancelled game, unconfirmed.
+  SCHEDULED game starting after the archive.
   Their players get no message per game (members are told once). Games in
   progress, played, already cancelled, and past games that never started are
   left as they are; unconfirmed results stay unconfirmed and do not count in
@@ -4243,7 +4199,7 @@ extend type Mutation {
   Afterwards nobody can be added or invited, and no invitation or invite link
   can be used.
   Afterwards league competition writes are refused: result
-  reports, confirmations, disputes and voids, scheduling, forfeits,
+  reports, confirmations, objections and reopenings, scheduling, forfeits,
   and every season, team and player write.
   Afterwards changes to its games are refused:
   editing, deleting, starting, ending, cancelling, finalizing and reopening
@@ -4500,7 +4456,10 @@ type GameIssueReportedNotification implements Notification & Node {
   note: String
 }
 
-"""#16 — A result was reported for a league game you captain."""
+"""
+#16 — The other team of a league game you captain for sent its score. To the League's admins when no captain may
+confirm it, and after somebody said that a score was wrong.
+"""
 type GameResultReportedNotification implements Notification & Node {
   id: ID!
   isRead: Boolean!
@@ -4510,17 +4469,18 @@ type GameResultReportedNotification implements Notification & Node {
   reporter: User!
 }
 
-"""#17 — The result of a league game you play in or administer was confirmed."""
+"""#17 — The result of a league game you play in, or captain for, was confirmed, or corrected by an admin."""
 type GameResultConfirmedNotification implements Notification & Node {
   id: ID!
   isRead: Boolean!
   createdDate: DateTime!
   """The game. Null if deleted or no longer visible to you."""
   game: Game
-  confirmedBy: User!
+  """Null when no person confirmed it."""
+  confirmedBy: User
 }
 
-"""A captain or league admin rejected a result you reported, or one in a league you administer."""
+"""The other team says that a score you or your team sent, or one in a league you administer, is wrong."""
 type GameResultDisputedNotification implements Notification & Node {
   id: ID!
   isRead: Boolean!
@@ -4528,18 +4488,18 @@ type GameResultDisputedNotification implements Notification & Node {
   """The game. Null if deleted or no longer visible to you."""
   game: Game
   disputedBy: User!
-  """The disputer's note (at most 1000 characters). Null when none was given, or when you and the disputer have blocked each other in either direction."""
+  """The disputer's note (at most 1000 characters). Null when none was given, when you are neither a captain nor an admin, or when you and the disputer have blocked each other in either direction."""
   note: String
 }
 
-"""A league admin voided a confirmed result for a game your team played."""
-type GameResultVoidedNotification implements Notification & Node {
+"""An admin of the League took the result of a game away that your team played."""
+type GameResultReopenedNotification implements Notification & Node {
   id: ID!
   isRead: Boolean!
   createdDate: DateTime!
   """The game. Null if deleted or no longer visible to you."""
   game: Game
-  voidedBy: User!
+  reopenedBy: User!
   reason: String!
 }
 
@@ -4750,16 +4710,6 @@ extend type Mutation {
   A row whose League is archived returns LeagueArchivedError in its `result`.
   """
   createScheduledGames(input: CreateScheduledGamesBatchInput!): CreateScheduledGamesBatchResult!
-
-  """
-  Admin-forced forfeit. Sets `gameStatus = FORFEITED` and atomically writes a
-  GameResult with the admin as both reporter and confirmer (bypassing the
-  participant report → confirm flow). Refused when `winnerSideId` is not a
-  side of the game; the losing side is the other one. Already-forfeited
-  or cancelled games cannot be forfeited again. League admins only.
-  Returns LeagueArchivedError once the League is archived.
-  """
-  forfeitGame(input: ForfeitGameInput!): ForfeitGameResult!
 }
 
 input CreateScheduledGameInput {
@@ -4789,16 +4739,7 @@ input CreateScheduledGamesBatchInput {
   games: [CreateScheduledGameInput!]!
 }
 
-input ForfeitGameInput {
-  gameId: ID!
-  winnerSideId: ID!
-}
-
 type CreateScheduledGameResponse {
-  game: Game!
-}
-
-type ForfeitGameResponse {
   game: Game!
 }
 
@@ -4858,13 +4799,6 @@ union CreateScheduledGamesBatchResult =
     CreateScheduledGamesBatchResponse
   | BatchCapExceededError
 
-union ForfeitGameResult =
-    ForfeitGameResponse
-  | GameNotFoundError
-  | LeagueArchivedError
-  | InvalidGameStatusTransitionError
-  | InsufficientLeagueRoleError
-  | RefusedError
 """
 Lifecycle status for a `Season`.
 
@@ -4920,7 +4854,7 @@ type Season implements Node {
   Only REGULAR games count; a play-off or a friendly has its result but no place in the table.
   Every non-archived team (0-0 included) plus archived teams with ≥1 counting game.
   Order: winPct DESC (nulls last), wins DESC, losses ASC, then team.name ASC (case-insensitive), team.id ASC (display only; not a rank key).
-  Wins and ties are read from current team scores (forfeits use the stored forfeit winner), so manager corrections to a FINALIZED game show up immediately (N1). No head-to-head or point differential in v1.
+  Only confirmed results count. Wins and ties are read from the score, so an admin's correction shows up immediately (N1); a forfeit is a win and a loss, or two losses when both teams forfeited. No head-to-head or point differential in v1.
   Bounded by the number of LeagueTeams in the season, so not paginated.
   """
   standings: [StandingRow!]!
@@ -6007,8 +5941,10 @@ type Mutation {
   """
   updateGame(input: UpdateGameInput!): UpdateGameResult!
   """
-  Saves the score of both sides at once, and replaces the one before.
-  Refused when the game is gone, cancelled or forfeited, the caller may not edit it, one of the sides is not on it, both
+  Saves the score of both sides at once, and replaces the one before, or a winner who was stated without a score. The
+  game is then over, unless it is being played.
+  Refused when the game is gone, has not begun, is cancelled, or is a League's game that is not being played (send its
+  score with reportGameResult), the caller may not enter it (GameAction.ENTER_RESULT), one of the sides is not on it, both
   are the same side, the score is of another kind than the sport's, or its League or Group is archived.
   Not accepted when a number or a set cannot be used.
   """
@@ -6115,7 +6051,8 @@ type Mutation {
   Before the start of a game that is not a League's, the athletes of a team stay in and are on no team, and the athlete
   of a singles side is taken off the game as with removeAthletes.
   Only the people who run the Game may (GameAction.ADD_PARTICIPANTS).
-  Refused when the side is gone, the caller may not remove it, the Game is forfeited, or its League or Group is archived.
+  Refused when the side is gone, the caller may not remove it, a League's Game has a result that waits, is confirmed or
+  is a forfeit, or its League or Group is archived.
   """
   removeSide(input: RemoveSideInput!): RemoveSideResult!
   """
@@ -6138,14 +6075,14 @@ type Mutation {
   Finalize the game. Transitions status from COMPLETE to FINALIZED.
   Participants can then no longer change statistics or rosters. The people who run the Game (see GameAction) can still
   change what they could while it was COMPLETE.
-  Refused when the game is not COMPLETE, its result was entered after it was played, the caller may not finalize it, or
-  its League or Group is archived.
+  Refused when the game is not COMPLETE, its result was entered after it was played, it belongs to a League, the caller
+  may not finalize it, or its Group is archived.
   """
   finalizeGameResults(input: FinalizeGameResultsInput!): FinalizeGameResultsResult!
   """
   Reverse finalization. Transitions status from FINALIZED back to COMPLETE,
   allowing participants to edit statistics again.
-  Refused when the game is not FINALIZED, the caller may not reopen it, or its League or Group is archived.
+  Refused when the game is not FINALIZED, it belongs to a League, the caller may not reopen it, or its Group is archived.
   """
   unfinalizeGameResults(input: UnfinalizeGameResultsInput!): UnfinalizeGameResultsResult!
   """
