@@ -2,17 +2,23 @@ import { Directions } from "@/components/location/directions";
 import { TypographyMuted } from "@/components/ui/typography";
 import { Link } from "@/i18n/navigation";
 import { formatAddress } from "@/lib/place";
+import { cn } from "@/lib/utils";
 import { MapPin } from "lucide-react";
 import type { GamePlaceFragment } from "./game-place.generated";
 
-export function GamePlace({ game: { place, court } }: { game: GamePlaceFragment }) {
+interface GamePlaceProps {
+  game: GamePlaceFragment;
+  className?: string;
+}
+
+export function GamePlace({ game: { place, court }, className }: GamePlaceProps) {
   if (!place) return null;
 
   const { name, address, coordinates, venue } = place;
   const hasSpot = Boolean(name || court);
 
   return (
-    <div className="flex max-w-full flex-col items-center text-center">
+    <div className={cn("flex max-w-full flex-col items-center text-center", className)}>
       <TypographyMuted className="max-w-full wrap-anywhere">
         <MapPin className="mr-1 inline size-3.5" aria-hidden="true" />
         {hasSpot ? (

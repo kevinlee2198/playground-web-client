@@ -1,0 +1,13 @@
+query MyGroups($after: String) {
+  myGroups(first: 20, after: $after) {
+    edges {
+      node {
+        ...GroupRow
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+  }
+}

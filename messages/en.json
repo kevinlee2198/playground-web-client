@@ -959,8 +959,7 @@
   "leagues": {
     "mine": {
       "title": "Groups & leagues",
-      "none": "No leagues yet",
-      "noneDescription": "The leagues you are in are listed here."
+      "heading": "Leagues"
     },
     "team": {
       "unnamed": "Unnamed Team",
@@ -1003,6 +1002,38 @@
       },
       "legend": "P: played, W: won, T: tied, L: lost",
       "confirmedOnly": "Only confirmed results count."
+    }
+  },
+  "groups": {
+    "new": {
+      "title": "Start a group",
+      "submit": "Start the group"
+    },
+    "mine": "Groups",
+    "none": "No groups or leagues yet",
+    "noneDescription": "The groups and leagues you are in are listed here.",
+    "closed": "Closed",
+    "tabs": {
+      "next": "Next",
+      "results": "Results"
+    },
+    "noResults": "No results yet",
+    "whoIsIn": "Who is in",
+    "share": {
+      "noLimit": "{when}. {count, number} in",
+      "placesLeft": "{when}. {count, number} of {places, number} in, {left, plural, one {# place} other {# places}} left",
+      "full": "{when}. Full, {count, number} in"
+    },
+    "rename": "Rename",
+    "leave": {
+      "action": "Leave the group",
+      "title": "Leave this group?",
+      "description": "You are taken out of its coming games, with the people you brought."
+    },
+    "close": {
+      "action": "Close the group",
+      "title": "Close this group?",
+      "description": "Coming games are cancelled. Played games stay."
     }
   },
   "venues": {

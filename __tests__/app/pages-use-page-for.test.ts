@@ -16,6 +16,8 @@ const PAGES: Record<string, Needs | { neither: string }> = {
   "[locale]/game/played/page.tsx": "person",
   "[locale]/game/[id]/page.tsx": "anyone",
   "[locale]/games/page.tsx": "person",
+  "[locale]/group/[id]/page.tsx": "person",
+  "[locale]/group/new/page.tsx": "person",
   "[locale]/league/[id]/(public)/page.tsx": "anyone",
   "[locale]/league/[id]/(public)/team/[teamId]/page.tsx": "anyone",
   "[locale]/reports/page.tsx": "anyone",
@@ -129,11 +131,13 @@ describe("the pages of the app", () => {
 describe("the loading files of the app", () => {
   const abovePersonPages = globSync("**/loading.tsx", { cwd: APP_DIR }).filter(isAbovePersonPage);
 
-  it("stand above a page for a person in both ways to a new game, the games and the settings", () => {
+  it("stand above a page for a person in both ways to a new game, the games, the groups and the settings", () => {
     expect(abovePersonPages.sort()).toEqual([
       "[locale]/game/(plan)/loading.tsx",
       "[locale]/game/played/loading.tsx",
       "[locale]/games/loading.tsx",
+      "[locale]/group/[id]/loading.tsx",
+      "[locale]/group/new/loading.tsx",
       "[locale]/settings/loading.tsx",
     ]);
   });

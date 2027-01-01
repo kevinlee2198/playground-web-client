@@ -11,12 +11,18 @@ import { Check } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { type ReactNode, type Ref, useRef, useState } from "react";
 import { answerGame } from "./answer-game";
+import type { AnswerGameMutation } from "./answer-game.generated";
 import { isAsked, isFull } from "./answerable-game";
 import type { AnswerableGameFragment } from "./answerable-game.generated";
 
+export type AnsweredGame = Extract<
+  AnswerGameMutation["answerGame"],
+  { __typename: "AnswerGameResponse" }
+>["game"];
+
 interface AnswerButtonsProps {
   game: AnswerableGameFragment;
-  onAnswered: (game: AnswerableGameFragment) => void;
+  onAnswered: (game: AnsweredGame) => void;
 }
 
 export function AnswerButtons({ game, onAnswered }: AnswerButtonsProps) {

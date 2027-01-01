@@ -1,0 +1,12 @@
+query GroupPage($id: ID!) {
+  group(id: $id) {
+    id
+    name
+    sportType
+    status
+    timezone
+    canUpdate: can(action: UPDATE)
+    canAddGame: can(action: ADD_GAME)
+    canLeave: can(action: LEAVE)
+  }
+}

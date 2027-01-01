@@ -145,7 +145,6 @@ describe("generated documents", () => {
       "GameAction.WITHDRAW_RESULT",
       "GroupAction.ADD_MEMBER",
       "GroupAction.INVITE",
-      "GroupAction.LEAVE",
     ];
     const asked = new Set(
       questions.map(({ about, action }) => `${actionsAbout(about).name}.${action}`),

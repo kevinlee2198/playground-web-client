@@ -112,7 +112,11 @@ test("an organizer who can't make it still runs the game, and cancels it from th
         data: {
           answerGame: {
             __typename: "AnswerGameResponse" as const,
-            game: { ...mockGameCard({ id: "game-1" }), ...game(cannotCome) },
+            game: {
+              ...mockGameCard({ id: "game-1" }),
+              ...game(cannotCome),
+              answers: cannotCome.answers,
+            },
           },
         },
       };

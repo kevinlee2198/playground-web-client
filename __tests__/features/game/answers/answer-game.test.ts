@@ -1,4 +1,4 @@
-import { vi } from "vitest";
+import { expect, it, vi } from "vitest";
 
 vi.mock("@/lib/graphql/access-token", () => import("../../../helpers/accepted-token"));
 vi.mock("@/lib/env", () => ({ env: { API_SERVER_URL: "http://backend" } }));
@@ -20,4 +20,8 @@ describeChange("answerGame", {
   answer: { answerGame: { __typename: "AnswerGameResponse", game: answerableGame() } },
   input,
   refreshes: false,
+});
+
+it("asks for the number of people who have not answered, which a group's date shows", () => {
+  expect(AnswerGameDocument).toContain("answers{count{notAnswered}}");
 });

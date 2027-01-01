@@ -1,4 +1,7 @@
 import type { Page } from "@playwright/test";
+import type { NextFixture } from "next/experimental/testmode/playwright";
+import { MyGroupsDocument } from "@/features/group/reads/my-groups.generated";
+import { mockMyGroups } from "../fixtures/mock-data/group-page";
 import type { SportType } from "@/graphql/enums.generated";
 import type { GameMetadataFragment } from "@/graphql/game.generated";
 import { expectSignInState, openWithoutSession } from "../fixtures/sign-in-state";
@@ -13,6 +16,10 @@ import { mockLeagueRow, mockMyLeagues } from "../fixtures/mock-data/league";
 import { scrollsSideways } from "../fixtures/scrolls-sideways";
 import { mockGameCard, mockGameList, mockRecentDateOnlyGame } from "../fixtures/mock-data/game-cards";
 import { startInNewYork } from "../fixtures/mock-data/games";
+
+function answerMyGroups(next: NextFixture, groups?: Parameters<typeof mockMyGroups>[0]) {
+  next.onFetch(answer(MyGroupsDocument, () => ({ data: { myGroups: mockMyGroups(groups) } })));
+}
 
 async function chooseSport(page: Page, name: string) {
   await page.getByRole("main").getByRole("combobox").first().click();
@@ -430,11 +437,12 @@ test.describe("Games List Page", () => {
     ).toBeVisible();
   });
 
-  test("[CRITICAL] authenticated: Groups & leagues leads to the leagues of the person", async ({
+  test("[CRITICAL] authenticated: Groups & leagues leads to the groups and leagues of the person", async ({
     authenticatedPage: page,
     next,
   }) => {
     answerGames(next);
+    answerMyGroups(next);
     next.onFetch(answer(MyLeaguesDocument, () => ({ data: { myLeagues: mockMyLeagues() } })));
     await page.goto("/en/games");
     const tab = page.getByRole("tab", { name: "Groups & leagues" });
@@ -444,24 +452,34 @@ test.describe("Games List Page", () => {
     await expect(
       page.getByRole("link", { name: "Autumn League Soccer · Autumn 2026" }),
     ).toHaveAttribute("href", "/en/league/7");
+    await expect(page.getByRole("link", { name: "Tuesday Hoops Basketball" })).toHaveAttribute(
+      "href",
+      "/en/group/group-1",
+    );
+    await expect(page.getByRole("link", { name: "Start a group" })).toHaveAttribute(
+      "href",
+      "/en/group/new",
+    );
     await expect(page).toHaveURL(/\/en\/games\?tab=groups$/);
     await expect(tab).toHaveAttribute("aria-selected", "true");
   });
 
-  test("authenticated: somebody without a league is told so", async ({
+  test("authenticated: somebody without a group or a league is told so", async ({
     authenticatedPage: page,
     next,
   }) => {
+    answerMyGroups(next, []);
     next.onFetch(answer(MyLeaguesDocument, () => ({ data: { myLeagues: mockMyLeagues([]) } })));
     await page.goto("/en/games?tab=groups");
 
-    await expect(page.getByText("No leagues yet")).toBeVisible();
+    await expect(page.getByText("No groups or leagues yet")).toBeVisible();
   });
 
-  test("authenticated: leagues that cannot be read can be tried again", async ({
+  test("authenticated: leagues that cannot be read leave the groups standing, and can be tried again", async ({
     authenticatedPage: page,
     next,
   }) => {
+    answerMyGroups(next);
     let isBroken = true;
     next.onFetch(
       answer(MyLeaguesDocument, () =>
@@ -471,6 +489,7 @@ test.describe("Games List Page", () => {
     await page.goto("/en/games?tab=groups");
     const main = page.locator("#main-content");
     await expect(main.getByRole("alert")).toHaveText("Something went wrong");
+    await expect(main.getByRole("link", { name: /Tuesday Hoops/ })).toBeVisible();
 
     isBroken = false;
     const retry = main.getByRole("button", { name: "Try again" });
@@ -485,6 +504,7 @@ test.describe("Games List Page", () => {
   }) => {
     await page.setViewportSize({ width: 320, height: 640 });
     const name = "Donaudampfschifffahrtsgesellschaft League";
+    answerMyGroups(next, [{ name: "Donaudampfschifffahrtsgesellschaft Hoops" }]);
     const leagues = [mockLeagueRow({ name }), mockLeagueRow({ id: "8" })];
     next.onFetch(answer(MyLeaguesDocument, () => ({ data: { myLeagues: mockMyLeagues(leagues) } })));
     await page.goto("/en/games?tab=groups");

@@ -19,7 +19,7 @@ it("asks somebody who is asked, and shows the server's answer until a newer game
       __typename: "AnswerGameResponse",
       game: {
         ...asked,
-        answers: { count: { in: 7 }, waitingCount: 0 },
+        answers: { count: { in: 7, notAnswered: null },waitingCount: 0 },
         revision: 5,
         viewerAthlete: viewer(GameAnswer.IN),
       },

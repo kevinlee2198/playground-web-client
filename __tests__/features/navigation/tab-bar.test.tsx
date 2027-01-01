@@ -193,8 +193,11 @@ describe("TabBar", () => {
     expect(gamesLink).toHaveAttribute("aria-current", "page");
   });
 
-  it("marks Games on a league's page, and leads from there to the games", () => {
-    setupAuthenticated("/league/7");
+  it.each([
+    ["a league's page", "/league/7"],
+    ["a group's page", "/group/7"],
+  ])("marks Games on %s, and leads from there to the games", (_what, pathname) => {
+    setupAuthenticated(pathname);
     const scrollTo = vi.fn();
     vi.stubGlobal("scrollTo", scrollTo);
 

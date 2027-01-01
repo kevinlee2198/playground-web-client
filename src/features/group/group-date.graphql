@@ -1,0 +1,12 @@
+fragment GroupDate on Game {
+  ...AnswerableGame
+  ...GameTime
+  ...GamePlace
+  sportType
+  cancelNote
+  answers {
+    count {
+      notAnswered
+    }
+  }
+}
