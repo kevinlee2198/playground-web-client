@@ -32,6 +32,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { toast } from "@/components/ui/toast";
 import { isLeagueGame } from "@/features/game/answers/answerable-game";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { ReportDialog } from "@/features/report/report-dialog";
@@ -111,18 +112,30 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
     sendEnd((owner) => endGame(owner, game.id));
   }
 
+  function focusStatus(): void {
+    document.getElementById("game-status")?.focus();
+  }
+
   function handleResume(): void {
-    sendResume((owner) => resumeGame(owner, game.id), {
-      worked: () => document.getElementById("game-status")?.focus(),
-    });
+    sendResume((owner) => resumeGame(owner, game.id), { worked: focusStatus });
   }
 
   function handleFinalize(): void {
-    sendFinalize((owner) => finalizeGameResults(owner, game.id));
+    sendFinalize((owner) => finalizeGameResults(owner, game.id), {
+      worked: () => {
+        toast.add({ title: t("game.live.closedForPlayers"), type: "success" });
+        focusStatus();
+      },
+    });
   }
 
   function handleUnfinalize(): void {
-    sendUnfinalize((owner) => unfinalizeGameResults(owner, game.id));
+    sendUnfinalize((owner) => unfinalizeGameResults(owner, game.id), {
+      worked: () => {
+        toast.add({ title: t("game.live.openForPlayers"), type: "success" });
+        focusStatus();
+      },
+    });
   }
 
   return (

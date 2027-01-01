@@ -1505,6 +1505,33 @@ test.describe("Game Detail Page", () => {
     await expect(menuButton).toBeFocused();
   });
 
+  test("authenticated: Close for Players says that it is done, and the keyboard keeps a place", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    answerGamePage(next, { gameStatus: "COMPLETE", sides: scoredTeams });
+    next.onFetch(
+      answer(FinalizeGameResultsDocument, () => {
+        answerGamePage(next, {
+          gameStatus: "COMPLETE",
+          revision: 2,
+          sides: scoredTeams,
+          canFinalizeResults: false,
+          canUnfinalizeResults: true,
+        });
+        return {
+          data: { finalizeGameResults: { __typename: "FinalizeGameResultsResponse" as const } },
+        };
+      }),
+    );
+    await page.goto("/en/game/game-1");
+    await openGameMenu(page);
+    await page.getByRole("menuitem", { name: "Close for Players" }).press("Enter");
+
+    await expect(page.getByText("The game is closed for players").first()).toBeVisible();
+    await expectToKeepFocus(page.locator("#game-status"));
+  });
+
   test("authenticated: a person who may join no team sees no Join and no reason", async ({
     authenticatedPage: page,
     next,

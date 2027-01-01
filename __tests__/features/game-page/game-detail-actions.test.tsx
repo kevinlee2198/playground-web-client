@@ -528,13 +528,25 @@ describe("GameDetailActions", () => {
     };
 
     it.each([
-      ["Start Game", startGame, pressStart, "Starting…"],
-      ["It's on after all", resumeGame, pressResume, "Start Game"],
-      ["Close for Players", finalizeGameResults, pressMenuItem("Close for Players"), "Start Game"],
-      ["Open for Players", unfinalizeGameResults, pressMenuItem("Open for Players"), "Start Game"],
+      ["Start Game", startGame, pressStart, "Starting…", []],
+      ["It's on after all", resumeGame, pressResume, "Start Game", []],
+      [
+        "Close for Players",
+        finalizeGameResults,
+        pressMenuItem("Close for Players"),
+        "Start Game",
+        ["game.live.closedForPlayers"],
+      ],
+      [
+        "Open for Players",
+        unfinalizeGameResults,
+        pressMenuItem("Open for Players"),
+        "Start Game",
+        ["game.live.openForPlayers"],
+      ],
     ])(
-      "%s sends its own change and disables every button until it is answered, without a message",
-      async (_name, action, press, startText) => {
+      "%s sends its own change, disables every button until it is answered, and says so only when the page does not show it",
+      async (_name, action, press, startText, said) => {
         const answer = Promise.withResolvers<never>();
         vi.mocked(action).mockReturnValue(answer.promise);
         render(<GameDetailActions isSignedIn game={everything} />);
@@ -552,7 +564,7 @@ describe("GameDetailActions", () => {
           expect(screen.getByRole("button", { name })).toBeEnabled();
         }
         expect(action).toHaveBeenCalledExactlyOnceWith("alice", "1");
-        expect(toast.add).not.toHaveBeenCalled();
+        expect(vi.mocked(toast.add).mock.calls.map(([{ title }]) => title)).toEqual(said);
       },
     );
   });
