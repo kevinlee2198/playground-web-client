@@ -1,12 +1,6 @@
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { RowMenu } from "@/components/playground/row-menu";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { TypographyP } from "@/components/ui/typography";
-import { MoreHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { CardLink } from "./card-link";
 import type { SeasonTeamFragment } from "./season-teams.generated";
@@ -37,33 +31,16 @@ export function TeamRow({ leagueId, team, isSaving, onRename, onRemove }: TeamRo
         </CardLink>
       </div>
       {canUpdate || canDelete ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            disabled={isSaving}
-            render={
-              <Button
-                focusableWhenDisabled
-                id={teamMenuId(id)}
-                variant="ghost"
-                size="icon"
-                aria-label={t("game.participants.memberOptions", { name })}
-                className="-mr-2 min-h-11 min-w-11"
-              />
-            }
-          >
-            <MoreHorizontal aria-hidden="true" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {canUpdate ? (
-              <DropdownMenuItem onClick={onRename}>{t("membership.changeName")}</DropdownMenuItem>
-            ) : null}
-            {canDelete ? (
-              <DropdownMenuItem variant="destructive" onClick={onRemove}>
-                {t("common.actions.remove")}
-              </DropdownMenuItem>
-            ) : null}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <RowMenu id={teamMenuId(id)} name={name} disabled={isSaving}>
+          {canUpdate ? (
+            <DropdownMenuItem onClick={onRename}>{t("membership.changeName")}</DropdownMenuItem>
+          ) : null}
+          {canDelete ? (
+            <DropdownMenuItem variant="destructive" onClick={onRemove}>
+              {t("common.actions.remove")}
+            </DropdownMenuItem>
+          ) : null}
+        </RowMenu>
       ) : null}
     </li>
   );

@@ -1,16 +1,10 @@
 import { Person, personName } from "@/components/playground/person";
+import { RowMenu } from "@/components/playground/row-menu";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { TypographyMuted } from "@/components/ui/typography";
 import { MemberRole } from "@/graphql/enums.generated";
 import { useFocusAfterRow } from "@/hooks/use-focus-after-row";
-import { MoreHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ListedMember } from "./reads/load-members";
 
@@ -62,42 +56,25 @@ export function MemberRow({
         <Badge variant="secondary">{t(`membership.role.${role}`)}</Badge>
       )}
       {canUpdate || canRemove || canChangeRole ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            disabled={isSaving}
-            render={
-              <Button
-                focusableWhenDisabled
-                id={memberMenuId(id)}
-                variant="ghost"
-                size="icon"
-                aria-label={t("game.participants.memberOptions", { name: personName(person, t) })}
-                className="-mr-2 min-h-11 min-w-11"
-              />
-            }
-          >
-            <MoreHorizontal aria-hidden="true" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {canChangeRole
-              ? roles
-                  .filter((other) => other !== role)
-                  .map((other) => (
-                    <DropdownMenuItem key={other} onClick={() => onRole(other)}>
-                      {t(`membership.make.${other}`)}
-                    </DropdownMenuItem>
-                  ))
-              : null}
-            {canUpdate ? (
-              <DropdownMenuItem onClick={onRename}>{t("membership.changeName")}</DropdownMenuItem>
-            ) : null}
-            {canRemove ? (
-              <DropdownMenuItem variant="destructive" onClick={onRemove}>
-                {t("common.actions.remove")}
-              </DropdownMenuItem>
-            ) : null}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <RowMenu id={memberMenuId(id)} name={personName(person, t)} disabled={isSaving}>
+          {canChangeRole
+            ? roles
+                .filter((other) => other !== role)
+                .map((other) => (
+                  <DropdownMenuItem key={other} onClick={() => onRole(other)}>
+                    {t(`membership.make.${other}`)}
+                  </DropdownMenuItem>
+                ))
+            : null}
+          {canUpdate ? (
+            <DropdownMenuItem onClick={onRename}>{t("membership.changeName")}</DropdownMenuItem>
+          ) : null}
+          {canRemove ? (
+            <DropdownMenuItem variant="destructive" onClick={onRemove}>
+              {t("common.actions.remove")}
+            </DropdownMenuItem>
+          ) : null}
+        </RowMenu>
       ) : null}
     </li>
   );

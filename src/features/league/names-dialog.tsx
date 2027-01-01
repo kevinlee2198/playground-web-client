@@ -1,5 +1,6 @@
 "use client";
 
+import { withComplaint } from "@/components/playground/name-form";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -10,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { FormTextareaField } from "@/components/ui/form-field";
 import { useChange } from "@/hooks/use-change";
+import { useRequestIds } from "@/hooks/use-request-ids";
 import type { Owner } from "@/lib/graphql/change";
 import { useForm } from "@tanstack/react-form";
 import { useFormatter, useTranslations } from "next-intl";
@@ -56,31 +58,22 @@ function NamesForm({
 }: NamesFormProps & { change: ReturnType<typeof useChange> }) {
   const t = useTranslations();
   const format = useFormatter();
-  const requestIds = useRef(new Map<string, string>());
+  const { requestIdFor, hasRequestId } = useRequestIds<string>();
   const formRef = useRef<HTMLFormElement>(null);
   const focusNames = () => formRef.current?.querySelector("textarea")?.focus();
-
-  function requestIdOf(name: string) {
-    const requestId = requestIds.current.get(name) ?? crypto.randomUUID();
-    requestIds.current.set(name, requestId);
-    return requestId;
-  }
 
   function problemWith(text: string) {
     const names = namesIn(text);
     if (names.length === 0) return t("common.errors.required");
     const double = firstDouble(
       names,
-      namesThere.filter((name) => !requestIds.current.has(name)),
+      namesThere.filter((name) => !hasRequestId(name)),
     );
     return double && t("leagues.names.double", { name: double });
   }
 
   function complain(message: string) {
-    form.setFieldMeta("names", (meta) => ({
-      ...meta,
-      errorMap: { ...meta.errorMap, onSubmit: message },
-    }));
+    form.setFieldMeta("names", withComplaint(message));
     focusNames();
   }
 
@@ -88,7 +81,7 @@ function NamesForm({
     defaultValues: { names: "" },
     onSubmitInvalid: focusNames,
     onSubmit: ({ value }) => {
-      const names = namesIn(value.names).map((name) => ({ name, requestId: requestIdOf(name) }));
+      const names = namesIn(value.names).map((name) => ({ name, requestId: requestIdFor(name) }));
       send((owner) => add(owner, names), {
         worked: ({ notAdded }) => {
           if (notAdded.length === 0) return onClose();

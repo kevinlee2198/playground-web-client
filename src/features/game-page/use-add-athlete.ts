@@ -1,15 +1,15 @@
 import { toast } from "@/components/ui/toast";
 import { addAthlete } from "@/features/game-page/participant-actions";
-import type { AddAthleteInput } from "@/graphql/inputs.generated";
+import type { AddAthleteInput, NewAthleteInput } from "@/graphql/inputs.generated";
 import type { useChange } from "@/hooks/use-change";
+import { useRequestIds } from "@/hooks/use-request-ids";
 import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
-import { useRequestIds } from "./use-request-ids";
 
 export function useAddAthlete(send: ReturnType<typeof useChange>[1]) {
   const t = useTranslations("common.outcomes");
   const router = useRouter();
-  const { requestIdFor, forget } = useRequestIds();
+  const { requestIdFor, forget } = useRequestIds<NewAthleteInput>();
 
   return (
     place: Omit<AddAthleteInput, "requestId">,

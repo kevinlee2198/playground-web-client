@@ -2,9 +2,8 @@
 
 import { useMoveOn } from "@/components/playground/arrival";
 import { ChoiceCardRadioGroup } from "@/components/playground/choice-card-radio-group";
-import { nameRefused, nameSchema } from "@/components/playground/name-form";
+import { NameField, nameRefused, nameSchema } from "@/components/playground/name-form";
 import { Button } from "@/components/ui/button";
-import { FormTextField } from "@/components/ui/form-field";
 import {
   FormatField,
   showFirstComplaint,
@@ -68,15 +67,7 @@ export function NewLeagueForm() {
       className="space-y-4"
     >
       <form.Field name="name" validators={{ onSubmit: nameSchema(t) }}>
-        {(field) => (
-          <FormTextField
-            field={field}
-            label={t("game.answers.bring.name")}
-            required
-            readOnly={isSaving}
-            autoComplete="off"
-          />
-        )}
+        {(field) => <NameField field={field} readOnly={isSaving} />}
       </form.Field>
 
       <form.Field
