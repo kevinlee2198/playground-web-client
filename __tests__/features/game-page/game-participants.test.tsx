@@ -480,6 +480,7 @@ describe("GameParticipants question about numbers", () => {
 describe("GameParticipants moving a member", () => {
   const blues = mockTeam({ id: "8", name: "Blues", athletes: mockAthletes(me) });
   const greens = mockTeam({ id: "9", name: "Greens" });
+  const runsTheGame = { canAddParticipants: true, canManageSides: true };
   const openMenu = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
   const offered = () => screen.getAllByRole("menuitem").map((item) => item.textContent);
   const moveBob = () => {
@@ -491,12 +492,23 @@ describe("GameParticipants moving a member", () => {
     { teams: [bobsTeam, blues], items: ["Move to the other team", "Remove"] },
     { teams: [bobsTeam, blues, greens], items: ["Move to Blues", "Move to Greens", "Remove"] },
   ])("offers $items in a game with $teams.length teams", ({ teams, items }) => {
-    renderParticipants({ canAddParticipants: true }, teams);
+    renderParticipants(runsTheGame, teams);
 
     openMenu("Options for Bob");
 
     expect(screen.getByRole("menu", { name: "Options for Bob" })).toBeInTheDocument();
     expect(offered()).toEqual(items);
+  });
+
+  it("offers a member who plays to move somebody, and neither to take them off nor to remove a team", () => {
+    renderParticipants({ canManageSides: true }, [teamOf(bob), blues]);
+
+    expect(screen.getAllByRole("button").map(({ ariaLabel }) => ariaLabel)).toEqual([
+      "Options for Bob",
+      "Options for Me",
+    ]);
+    openMenu("Options for Bob");
+    expect(offered()).toEqual(["Move to the other team"]);
   });
 
   it.each([
@@ -514,13 +526,13 @@ describe("GameParticipants moving a member", () => {
   });
 
   it("offers nothing when the server does not allow it", () => {
-    renderParticipants({ canAddParticipants: false }, [teamOf(bob), blues]);
+    renderParticipants({ canAddParticipants: false, canManageSides: false }, [teamOf(bob), blues]);
 
     expect(screen.queryAllByRole("button")).toEqual([]);
   });
 
   it("tells two people without a name apart by their position", () => {
-    renderParticipants({ canAddParticipants: true }, [teamOf(bob, nameless, nameless), blues]);
+    renderParticipants(runsTheGame, [teamOf(bob, nameless, nameless), blues]);
 
     const names = screen
       .getAllByRole("button", { name: /^Options for/ })
@@ -535,7 +547,7 @@ describe("GameParticipants moving a member", () => {
 
   it("sends the athlete and the team, and takes the focus to the title of the list", async () => {
     vi.mocked(moveAthlete).mockResolvedValue({ kind: "worked", data: {} } as never);
-    renderParticipants({ canAddParticipants: true }, [bobsTeam, blues]);
+    renderParticipants(runsTheGame, [bobsTeam, blues]);
 
     moveBob();
 
@@ -552,7 +564,7 @@ describe("GameParticipants moving a member", () => {
       kind: "refused",
       error: { __typename: "RefusedError", reference: "reference-1" },
     });
-    renderParticipants({ canAddParticipants: true }, [bobsTeam, blues]);
+    renderParticipants(runsTheGame, [bobsTeam, blues]);
 
     moveBob();
 
@@ -565,7 +577,7 @@ describe("GameParticipants moving a member", () => {
   });
 
   it("asks before it removes", () => {
-    renderParticipants({ canAddParticipants: true }, [bobsTeam, blues]);
+    renderParticipants(runsTheGame, [bobsTeam, blues]);
 
     openMenu("Options for Bob");
     fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));

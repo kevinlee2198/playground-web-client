@@ -27,6 +27,7 @@ fragment GameDetail on Game {
   canManageEditors: can(action: MANAGE_EDITORS)
   canInvite: can(action: INVITE)
   canAddParticipants: can(action: ADD_PARTICIPANTS)
+  canManageSides: can(action: MANAGE_SIDES)
   canAddTeam: can(action: ADD_TEAM)
   canEnterResult: can(action: ENTER_RESULT)
   canRecordWithoutScore: can(action: RECORD_WITHOUT_SCORE)

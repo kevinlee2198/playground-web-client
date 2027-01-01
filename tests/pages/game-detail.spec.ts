@@ -44,6 +44,7 @@ import { mockVideoMedia } from "../fixtures/mock-data/game-media";
 import { mockBasketballStatsRow, mockTennisStatsRow } from "../fixtures/mock-data/game-stats";
 import {
   athleteIdOf,
+  belongsToGroup,
   mockAnswers,
   mockAskedAthletes,
   mockAthletes,
@@ -1334,6 +1335,51 @@ test.describe("Game Detail Page", () => {
     await expect(cardOf("Hawks").getByText("Gus", { exact: true })).toHaveCount(0);
     await expect(menu).toHaveCount(0);
     await expectToKeepFocus(page.locator("#participants-title"));
+  });
+
+  test("authenticated: a member who plays moves somebody to the other team, and cannot take anybody off", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const [me, bob] = mockAthletes(
+      mockUserRef(TEST_BACKEND_USER_ID, "Test Player"),
+      mockUserRef("user-bob", "Bob Example"),
+    );
+    const gameWith = (
+      revision: number,
+      hawks: MockSide["athletes"],
+      owls: MockSide["athletes"],
+    ): Partial<MockGame> => ({
+      ...belongsToGroup,
+      ...nothingAllowed,
+      canManageSides: true,
+      revision,
+      sides: [
+        mockTeam({ id: "team-hawks", name: "Hawks", athletes: hawks }),
+        mockTeam({ id: "team-owls", name: "Owls", athletes: owls }),
+      ],
+    });
+    answerGamePage(next, gameWith(1, [me, bob], []));
+    next.onFetch(
+      answer(MoveAthleteDocument, ({ input }) => {
+        expect(input).toEqual({ athleteId: bob.id, sideId: "team-owls" });
+        answerGamePage(next, gameWith(2, [me], [bob]));
+        return { data: { moveAthlete: { __typename: "MoveAthleteResponse" as const } } };
+      }),
+    );
+    await page.goto("/en/game/game-1");
+    const options = page.getByRole("button", { name: "Options for Bob Example" });
+    await waitUntilLive(options);
+    await expect(page.getByRole("button", { name: "Team options" })).toHaveCount(0);
+
+    await options.click();
+    await expect(page.getByRole("menuitem")).toHaveText(["Move to the other team"]);
+    await page.getByRole("menuitem", { name: "Move to the other team" }).click();
+
+    const owls = page
+      .locator(".shadow-card")
+      .filter({ has: page.getByText("Owls", { exact: true }) });
+    await expect(owls.getByRole("link", { name: "Bob Example" })).toBeVisible();
   });
 
   test("authenticated: somebody on one team joins the other in one step", async ({
