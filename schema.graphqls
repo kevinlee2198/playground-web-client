@@ -1,4 +1,4 @@
-# From the backend at c7bca610d160dc36ac9db0bbb1f7ba7075b267c9
+# From the backend at a39626bf69680f8cde8853f6e5f99e97ea82131d
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -4343,7 +4343,7 @@ extend type Mutation {
   reports, confirmations, objections and reopenings, scheduling, forfeits,
   and every season, team and player write.
   Afterwards changes to its games are refused:
-  editing, deleting, starting, ending, cancelling, finalizing and reopening
+  editing, deleting, starting, ending and cancelling
   them, score and stat edits, roster changes and new game invitations. Adding
   and removing game media and answering a game invitation stay open.
   reportGameIssue (but for TEAM_CANNOT_PLAY), changeMemberRole, removeMember and
