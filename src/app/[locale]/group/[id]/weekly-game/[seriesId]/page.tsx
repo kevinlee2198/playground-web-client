@@ -31,11 +31,11 @@ async function renderWeeklyGame(params: PageProps["params"]) {
     "person",
     WeeklyGamePageDocument,
     { groupId, seriesId },
-    ({ group }) => group,
+    ({ group }) => group?.series && { ...group, series: group.series },
   );
   if (read.kind === "signIn") return <SignInState />;
   if (read.kind === "failed") return <PageNotLoaded />;
-  if (read.kind === "notFound" || !read.data.series?.canUpdate) notFound();
+  if (read.kind === "notFound" || !read.data.series.canUpdate) notFound();
 
   const { name: groupName, timezone, series: weeklyGame } = read.data;
   const today = todayAt(timezone);

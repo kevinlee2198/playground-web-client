@@ -371,6 +371,35 @@ test("a member does not find a weekly game's own page", async ({
   await expect(page.getByRole("button", { name: "Save" })).toHaveCount(0);
 });
 
+test("a weekly game that couldn't be read is not called missing", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  next.onFetch(
+    answer(WeeklyGamePageDocument, () => ({
+      data: {
+        group: {
+          id: "group-1",
+          name: "Tuesday Hoops",
+          timezone: "America/New_York",
+          series: null,
+        },
+      },
+      errors: [
+        {
+          message: "Unavailable",
+          locations: [],
+          path: ["group", "series"],
+          extensions: { classification: "INTERNAL_ERROR" },
+        },
+      ],
+    })),
+  );
+  await page.goto(`${GROUP}/weekly-game/series-1`);
+
+  await expect(page.getByRole("heading", { name: "This page couldn't load." })).toBeVisible();
+});
+
 test("a member is always in, then not, and sees the games it touches", async ({
   authenticatedPage: page,
   next,
