@@ -13,12 +13,11 @@ import {
 } from "@/components/ui/alert-dialog";
 import { FormTextareaField } from "@/components/ui/form-field";
 import { useChange } from "@/hooks/use-change";
+import { NOTE_MAX_LENGTH } from "@/lib/constants";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { useRef } from "react";
 import { z } from "zod";
-
-const NOTE_MAX_LENGTH = 1000;
 
 interface CancelGameDialogProps {
   gameId: string;

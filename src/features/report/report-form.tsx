@@ -11,13 +11,12 @@ import { ReportReason } from "@/graphql/enums.generated";
 import type { ReportSubjectInput } from "@/graphql/inputs.generated";
 import type { useChange } from "@/hooks/use-change";
 import type { Translator } from "@/i18n/translator";
+import { NOTE_MAX_LENGTH } from "@/lib/constants";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { z } from "zod";
 import { report } from "./actions";
-
-const NOTE_MAX_LENGTH = 1000;
 
 function noteTooLong(t: Translator) {
   return t("common.errors.tooLong", { max: NOTE_MAX_LENGTH });

@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -25,7 +26,10 @@ const { mockCreateGame, push } = vi.hoisted(() => ({
 vi.mock("@/features/game-page/actions", () => ({ createGame: mockCreateGame }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
-vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ push }) }));
+vi.mock("@/i18n/navigation", () => ({
+  Link: (props: ComponentProps<"a">) => <a {...props} />,
+  useRouter: () => ({ push }),
+}));
 vi.mock(
   "@/components/location/use-location-search",
   () => import("../../../helpers/location-search"),
@@ -481,6 +485,44 @@ describe("CreateGameForm", () => {
     expect(first).toEqual(expect.any(String));
     expect(second).toEqual(expect.any(String));
     expect(second).not.toBe(first);
+  });
+});
+
+describe("CreateGameForm with a start that lies in the past", () => {
+  const asked = () => screen.queryByRole("link", { name: "Add it as a played game" });
+
+  function openAt(startDate: string, now: string) {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(now) });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    renderForm({ startDate: new Date(startDate) });
+    fireEvent.click(screen.getByRole("button", { name: /^Start Date/ }));
+  }
+
+  it("leads to the played game with the sport, the format and the day, and can still be planned", async () => {
+    openAt("2026-07-04T16:20:00Z", "2026-07-04T16:20:00Z");
+    type(/Start Time/, "19:00");
+    expect(asked()).not.toBeInTheDocument();
+    type(/Start Time/, "08:00");
+    expect(asked()).toHaveAttribute("href", "/game/played?day=2026-07-04");
+    expect(asked()!.closest("[role=status]")).toHaveTextContent(
+      "That time has passed. Add it as a played game",
+    );
+
+    await choose("Select a sport", "Basketball");
+    await choose("Select a format", "3v3");
+    expect(asked()).toHaveAttribute(
+      "href",
+      "/game/played?day=2026-07-04&sport=BASKETBALL&format=THREE_ON_THREE",
+    );
+    expect(await createdInput()).toMatchObject({ localStart: "2026-07-04T08:00" });
+  });
+
+  it("says nothing about the start it opened with, however long the form is open", () => {
+    openAt("2026-07-04T16:20:00Z", "2026-07-04T17:00:00Z");
+
+    expect(asked()).not.toBeInTheDocument();
   });
 });
 

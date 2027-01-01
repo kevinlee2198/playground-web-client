@@ -333,6 +333,7 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
             canLimitPlaces={!isLeagueGame(game) && !isStartFixed}
             isStartFixed={isStartFixed}
             currentLocalStart={game.localStart}
+            currentDescription={game.description}
             metadata={game.metadata}
             sportType={game.sportType}
             currentPlaces={game.places}

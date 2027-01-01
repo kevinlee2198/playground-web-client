@@ -23,6 +23,7 @@ it("shows the games", async () => {
   renderWithMessages(
     await GameHistory({
       games: { edges: [{ node: basketballGameCard() }], pageInfo: lastPage },
+      isOwnProfile: false,
     }),
   );
   expect(screen.getByText("Team Alpha")).toBeInTheDocument();
@@ -36,20 +37,34 @@ it("does not name who you follow on its cards", async () => {
         edges: [{ node: basketballGameCard({ viewerFollowingUsers: { nodes: [ann] } }) }],
         pageInfo: lastPage,
       },
+      isOwnProfile: false,
     }),
   );
   expect(screen.getByText("Team Alpha")).toBeInTheDocument();
   expect(screen.queryByText("Ann played")).not.toBeInTheDocument();
 });
 
+it("offers to add a played game where the person's own profile has none", async () => {
+  renderWithMessages(
+    await GameHistory({ games: { edges: [], pageInfo: lastPage }, isOwnProfile: true }),
+  );
+  expect(screen.getByRole("link", { name: "Add a played game" })).toHaveAttribute(
+    "href",
+    "/game/played",
+  );
+});
+
 it("says there are no games when there are none", async () => {
-  renderWithMessages(await GameHistory({ games: { edges: [], pageInfo: lastPage } }));
+  renderWithMessages(
+    await GameHistory({ games: { edges: [], pageInfo: lastPage }, isOwnProfile: false }),
+  );
   expect(screen.getByText("No games yet.")).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Add a played game" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
 });
 
 it("offers to try again, and does not say there are no games, when they could not be read", async () => {
-  renderWithMessages(await GameHistory({ games: null }));
+  renderWithMessages(await GameHistory({ games: null, isOwnProfile: false }));
   expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   expect(screen.queryByText("No games yet.")).not.toBeInTheDocument();
 });

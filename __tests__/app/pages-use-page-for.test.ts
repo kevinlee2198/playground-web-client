@@ -12,7 +12,7 @@ const PAGES: Record<string, Needs | { neither: string }> = {
   "[locale]/page.tsx": "anyone",
   "[locale]/[...path]/page.tsx": { neither: "is every address no other page has" },
   "[locale]/chat/page.tsx": "person",
-  "[locale]/game/page.tsx": "person",
+  "[locale]/game/(plan)/page.tsx": "person",
   "[locale]/game/played/page.tsx": "person",
   "[locale]/game/[id]/page.tsx": "anyone",
   "[locale]/games/page.tsx": "person",
@@ -129,8 +129,9 @@ describe("the pages of the app", () => {
 describe("the loading files of the app", () => {
   const abovePersonPages = globSync("**/loading.tsx", { cwd: APP_DIR }).filter(isAbovePersonPage);
 
-  it("stand above a page for a person in a played game, the games and the settings", () => {
+  it("stand above a page for a person in both ways to a new game, the games and the settings", () => {
     expect(abovePersonPages.sort()).toEqual([
+      "[locale]/game/(plan)/loading.tsx",
       "[locale]/game/played/loading.tsx",
       "[locale]/games/loading.tsx",
       "[locale]/settings/loading.tsx",

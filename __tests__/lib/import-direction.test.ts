@@ -30,7 +30,7 @@ describe("app imports features, and features import shared code", { timeout: 60_
       'import "@/features/game/game-card";',
       /Shared code/,
     ],
-    ["a feature to import a page folder", GAME_PAGE, 'import "@/app/[locale]/game/page";', /Only app\//],
+    ["a feature to import a page folder", GAME_PAGE, 'import "@/app/[locale]/game/(plan)/page";', /Only app\//],
     ["game to import game-page", GAME, 'import "@/features/game-page/team-card";', /stand on game,/],
     ["people to import another feature", PEOPLE, 'import "@/features/game/game-card";', /stand on people,/],
   ])("ESLint does not allow %s", async (_what, filePath, code, message) => {

@@ -2,7 +2,11 @@
 
 import { Button } from "@/components/ui/button";
 import { FieldLegend, FieldSet } from "@/components/ui/field";
-import { FormTextField } from "@/components/ui/form-field";
+import {
+  FormOptionalTimeField,
+  FormTextareaField,
+  FormTextField,
+} from "@/components/ui/form-field";
 import { gamePath } from "@/features/game/game-link";
 import { enteredNameOf } from "@/features/game/score/side-name";
 import { logGame } from "@/features/game-page/actions";
@@ -13,15 +17,18 @@ import {
 } from "@/features/game-page/scoreboard/score-draft";
 import { ScoreFields } from "@/features/game-page/scoreboard/score-fields";
 import { GameBelongsTo, type SportType } from "@/graphql/enums.generated";
+import type { VenueDetailsFragment } from "@/graphql/place.generated";
 import { useChange } from "@/hooks/use-change";
 import { deviceTimeZone } from "@/hooks/use-viewer-time-zone";
 import { useRouter } from "@/i18n/navigation";
 import { getFormats, type SportFormat, SportTypeConfig } from "@/lib/constants";
+import { pickedVenue } from "@/lib/place";
 import { useForm, useSelector } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { type KeyboardEvent, useId, useRef, useState } from "react";
 import { audienceChoices, homeIn } from "./audience-choices";
 import { FormatField, InputRefused, showFirstComplaint, SportField } from "./game-form-fields";
+import { PlaceFields } from "./place-fields";
 import { PlayedDayField, useToday } from "./played-day-field";
 import {
   type ChosenPerson,
@@ -38,11 +45,29 @@ import { VisibilityRadioGroup } from "./visibility-radio-group";
 const HOME = homeIn(null);
 const AUDIENCES = audienceChoices(GameBelongsTo.NOTHING, true);
 
+function emptyScoreOf(sport: SportType): ScoreDraft | null {
+  return draftOf(SportTypeConfig[sport].score, null, null, null);
+}
+
 function keepEnterFromSaving(event: KeyboardEvent) {
   if (event.key === "Enter" && event.target instanceof HTMLInputElement) event.preventDefault();
 }
 
-export function PlayedGameForm({ viewerId }: { viewerId: string }) {
+interface PlayedGameFormProps {
+  viewerId: string;
+  sportType?: SportType;
+  format?: SportFormat;
+  day?: string;
+  venue?: VenueDetailsFragment | null;
+}
+
+export function PlayedGameForm({
+  viewerId,
+  sportType: openedSportType,
+  format: openedFormat,
+  day,
+  venue = null,
+}: PlayedGameFormProps) {
   const t = useTranslations();
   const id = useId();
   const router = useRouter();
@@ -59,14 +84,18 @@ export function PlayedGameForm({ viewerId }: { viewerId: string }) {
   const formRef = useRef<HTMLFormElement>(null);
   const form = useForm({
     defaultValues: {
-      sportType: undefined as unknown as SportType,
-      format: undefined as SportFormat | undefined,
-      day: openedOn,
+      sportType: openedSportType as SportType,
+      format: openedFormat,
+      day: day ?? openedOn,
+      time: "" as string | null,
       sides: [
         { name: "", people: [viewer], typed: "" },
         { name: "", people: [], typed: "" },
       ] as PlayedSide[],
-      score: null as ScoreDraft | null,
+      score: openedSportType ? emptyScoreOf(openedSportType) : null,
+      place: venue && pickedVenue(venue),
+      court: "",
+      description: "",
       visibility: AUDIENCES[0],
     } satisfies PlayedGame,
     validators: { onSubmit: ({ value }) => complaintsAbout(value, t) },
@@ -81,7 +110,10 @@ export function PlayedGameForm({ viewerId }: { viewerId: string }) {
     onSubmitInvalid: () => showFirstComplaint(formRef.current),
   });
 
-  const { sportType, format, sides, score } = useSelector(form.store, ({ values }) => values);
+  const { sportType, format, sides, score, place, court, visibility } = useSelector(
+    form.store,
+    ({ values }) => values,
+  );
   const chosenIds = new Set(sides.flatMap(({ people }) => people.map((person) => person.id)));
   const formats = sportType ? getFormats(sportType) : [];
   const headings = sides.map((_side, index) =>
@@ -105,15 +137,15 @@ export function PlayedGameForm({ viewerId }: { viewerId: string }) {
 
   function startScoreOf(sport: SportType | null) {
     if (!sport) return;
-    const settings = SportTypeConfig[sport].score;
-    if (score?.kind === settings.kind) return;
-    form.setFieldValue("score", draftOf(settings, null, null, null));
+    if (score?.kind === SportTypeConfig[sport].score.kind) return;
+    form.setFieldValue("score", emptyScoreOf(sport));
   }
 
   return (
     <form
       ref={formRef}
       noValidate
+      onKeyDown={keepEnterFromSaving}
       onSubmit={(event) => {
         event.preventDefault();
         form.handleSubmit();
@@ -143,7 +175,18 @@ export function PlayedGameForm({ viewerId }: { viewerId: string }) {
         {(field) => <PlayedDayField field={field} readOnly={isSaving} />}
       </form.Field>
 
-      <FieldSet disabled={isSaving} onKeyDown={keepEnterFromSaving}>
+      <form.Field name="time">
+        {(field) => (
+          <FormOptionalTimeField
+            field={field}
+            label={t("game.form.startTime")}
+            removeLabel={t("game.played.removeTime")}
+            readOnly={isSaving}
+          />
+        )}
+      </form.Field>
+
+      <FieldSet disabled={isSaving}>
         <FieldLegend>{t("game.played.who")}</FieldLegend>
         {headings.map((heading, index) => {
           const headingId = `${id}-side-${index}`;
@@ -206,6 +249,22 @@ export function PlayedGameForm({ viewerId }: { viewerId: string }) {
           )}
         </form.Field>
       ) : null}
+
+      <PlaceFields
+        place={place}
+        court={court}
+        isRecorded
+        visibility={visibility}
+        onPlaceChange={(changed) => form.setFieldValue("place", changed)}
+        onCourtChange={(changed) => form.setFieldValue("court", changed)}
+        readOnly={isSaving}
+      />
+
+      <form.Field name="description">
+        {(field) => (
+          <FormTextareaField field={field} label={t("game.form.note")} readOnly={isSaving} />
+        )}
+      </form.Field>
 
       <form.Field name="visibility">
         {(field) => (

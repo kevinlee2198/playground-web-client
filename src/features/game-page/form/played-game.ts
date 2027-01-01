@@ -10,10 +10,12 @@ import type { LogGameAthleteInput, LogGameInput } from "@/graphql/inputs.generat
 import type { Translator } from "@/i18n/translator";
 import {
   getFormats,
+  NOTE_MAX_LENGTH,
   SportFormat,
   SportTypeConfig,
   TYPED_NAME_MAX_LENGTH,
 } from "@/lib/constants";
+import { type PickedPlace, placeInputOf } from "@/lib/place";
 import { sportInput } from "./sport-input";
 
 const MOST_ON_A_TEAM = 50;
@@ -34,8 +36,12 @@ export interface PlayedGame {
   sportType: SportType;
   format: SportFormat | undefined;
   day: string;
+  time: string | null;
   sides: PlayedSide[];
   score: ScoreDraft | null;
+  place: PickedPlace | null;
+  court: string;
+  description: string;
   visibility: GameVisibility;
 }
 
@@ -56,16 +62,26 @@ export function placesOnSide(format: SportFormat | undefined): number {
 
 type Complaints = Partial<
   Record<
-    "sportType" | "format" | "score" | `sides[${number}].${keyof PlayedSide}`,
+    | "sportType"
+    | "format"
+    | "time"
+    | "score"
+    | "description"
+    | `sides[${number}].${keyof PlayedSide}`,
     ScoreIssue[]
   >
 >;
 
 export function complaintsAbout(
-  { sportType, format, sides, score }: PlayedGame,
+  { sportType, format, time, sides, score, description }: PlayedGame,
   t: Translator,
 ): { fields: Complaints } | undefined {
   const fields: Complaints = {};
+  const isTimeUnfinished = time === null;
+  if (isTimeUnfinished) fields.time = [{ message: t("game.played.timeUnfinished") }];
+  if (description.trim().length > NOTE_MAX_LENGTH) {
+    fields.description = [{ message: t("common.errors.tooLong", { max: NOTE_MAX_LENGTH }) }];
+  }
   if (!sportType) {
     fields.sportType = [{ message: t("game.form.selectSport") }];
   } else if (!format && getFormats(sportType).length > 0) {
@@ -94,7 +110,18 @@ export function complaintsAbout(
 }
 
 export function playedGameInput(
-  { sportType, format, day, sides, score, visibility }: PlayedGame,
+  {
+    sportType,
+    format,
+    day,
+    time,
+    sides,
+    score,
+    place,
+    court,
+    description,
+    visibility,
+  }: PlayedGame,
   requestId: string,
   timeZone: string,
   t: Translator,
@@ -107,7 +134,7 @@ export function playedGameInput(
   return {
     requestId,
     sport: sportInput(sportType, format, {}),
-    start: { date: day, timeZone },
+    start: { date: day, at: time ? `${day}T${time}` : undefined, timeZone },
     sides: sides.map(({ name, people }, index) => {
       const nameIfEmpty =
         people.length === 0 ? t("game.played.team", { number: index + 1 }) : undefined;
@@ -117,6 +144,9 @@ export function playedGameInput(
         score: scores.at(index),
       };
     }),
+    place: place ? placeInputOf(place) : undefined,
+    court: court || undefined,
+    description: description.trim() || undefined,
     visibility,
   };
 }

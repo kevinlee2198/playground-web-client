@@ -61,7 +61,17 @@ test("owner sees the matchup and No score recorded, and can add the score", asyn
   ).toBeFocused();
 });
 
-test("a non-member sees No score recorded", async ({
+test("the note keeps its lines", async ({ authenticatedPage: page, next }) => {
+  const note = "Rain in the third.\nWe finished under the bridge.";
+  answerGamePage(next, mockLoggedGame({ description: note }));
+  await page.goto("/en/game/game-logged-1");
+
+  const shown = page.getByText("Rain in the third.");
+  await expect(shown).toBeVisible();
+  expect(await shown.innerText()).toBe(note);
+});
+
+test("a non-member sees No score recorded",async ({
   authenticatedPage,
   next,
 }) => {

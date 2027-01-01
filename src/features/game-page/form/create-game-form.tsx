@@ -7,11 +7,12 @@ import { GameVisibility, SportType, StatEntryMode } from "@/graphql/enums.genera
 import type { CreateGameInput } from "@/graphql/inputs.generated";
 import type { VenueDetailsFragment } from "@/graphql/place.generated";
 import { useChange } from "@/hooks/use-change";
+import { useNowByMinute } from "@/hooks/use-now-by-minute";
 import { deviceTimeZone } from "@/hooks/use-viewer-time-zone";
-import { useRouter } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { getFormats, getPlacesAtFirst, type SportFormat } from "@/lib/constants";
 import { localDateTimeIn } from "@/lib/game-date";
-import { type PickedPlace, placeInputOf } from "@/lib/place";
+import { pickedVenue, placeInputOf } from "@/lib/place";
 import { GameAudience } from "@/features/game/game-audience";
 import { type GameRules, getRules } from "@/features/game/game-rules";
 import type { GroupToAddToFragment } from "@/features/game-page/reads/groups-to-add-to.generated";
@@ -20,6 +21,7 @@ import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { plannedAudience } from "./audience-choices";
 import {
+  Consequence,
   createGameFormSchema,
   FormatField,
   InputRefused,
@@ -33,6 +35,17 @@ import { PlaceFields } from "./place-fields";
 import { sportInput } from "./sport-input";
 import { StatEntryModeRadioGroup } from "./stat-entry-mode-radio-group";
 import { VisibilityRadioGroup } from "./visibility-radio-group";
+
+function playedGameHref(
+  localStart: string,
+  sport: SportType | null,
+  format: SportFormat | undefined,
+): string {
+  const asked = new URLSearchParams({ day: localStart.slice(0, 10) });
+  if (sport) asked.set("sport", sport);
+  if (format) asked.set("format", format);
+  return `/game/played?${asked}`;
+}
 
 interface CreateGameFormProps {
   startDate: Date;
@@ -66,7 +79,7 @@ export function CreateGameForm({
       localStart: localDateTimeIn(startDate, deviceTimeZone()),
       places: undefined as number | undefined,
       rules: {} as Partial<GameRules>,
-      place: (venue && { ...venue, venue }) as PickedPlace | null,
+      place: venue && pickedVenue(venue),
       court: "",
       group: openedFrom ?? null,
       visibility: undefined as GameVisibility | undefined,
@@ -100,6 +113,8 @@ export function CreateGameForm({
   });
 
   const selectedSportType = useSelector(form.store, (s) => s.values.sportType);
+  const selectedFormat = useSelector(form.store, (s) => s.values.format);
+  const now = localDateTimeIn(useNowByMinute(), deviceTimeZone());
   const selectedGroup = useSelector(form.store, (s) => s.values.group);
   const pickedVisibility = useSelector(form.store, (s) => s.values.visibility);
   const { home, choices, visibility } = plannedAudience(
@@ -156,13 +171,29 @@ export function CreateGameForm({
 
       <form.Field name="localStart">
         {(field) => (
-          <FormDateTimeField
-            field={field}
-            label={t("game.form.startDate")}
-            timeLabel={t("game.form.startTime")}
-            required
-            readOnly={isPending}
-          />
+          <div>
+            <FormDateTimeField
+              field={field}
+              label={t("game.form.startDate")}
+              timeLabel={t("game.form.startTime")}
+              required
+              readOnly={isPending}
+            />
+            <Consequence>
+              {!field.state.meta.isDefaultValue && field.state.value < now
+                ? t.rich("game.form.timeHasPassed", {
+                    link: (chunks) => (
+                      <Link
+                        href={playedGameHref(field.state.value, selectedSportType, selectedFormat)}
+                        className="rounded-sm underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {chunks}
+                      </Link>
+                    ),
+                  })
+                : null}
+            </Consequence>
+          </div>
         )}
       </form.Field>
 
