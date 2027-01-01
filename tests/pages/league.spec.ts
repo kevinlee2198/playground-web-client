@@ -42,7 +42,7 @@ test.describe("League Page", () => {
       games: [
         mockSeasonGame({
           id: "game-played",
-          gameStatus: "FINALIZED",
+          gameStatus: "COMPLETE",
           sides: [mockSide("Reds", 3), mockSide("Blues", 1)],
         }),
         mockSeasonGame({ id: "game-late", startDate: "2027-01-13T04:30:00Z" }),
@@ -322,7 +322,7 @@ test.describe("League Page", () => {
       mockSeasonGame({
         id,
         startDate,
-        gameStatus: "FINALIZED",
+        gameStatus: "COMPLETE",
         sides: [mockSide("Reds", 3), mockSide("Blues", 1)],
       });
     const asked: SeasonGamesQueryVariables[] = [];

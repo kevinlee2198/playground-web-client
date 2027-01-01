@@ -9,7 +9,8 @@ import { saveGameScore } from "@/features/game-page/score-actions";
 import { GameScoreBlock } from "@/features/game-page/game-score-block";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { toast } from "@/components/ui/toast";
-import { GameStatus } from "@/graphql/enums.generated";
+import { GameKind, GameStatus } from "@/graphql/enums.generated";
+import { mockResult } from "../../../tests/fixtures/mock-data/games";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
@@ -27,7 +28,14 @@ const refused: Outcome = {
 };
 
 const somethingWentWrong = "Something went wrong. Try again.";
-const notSaved = "The result was confirmed. Your edits were not saved.";
+const notSaved = "The result is final now. Your edits were not saved.";
+
+const confirmed: Partial<GameDetailFragment> = {
+  gameStatus: GameStatus.COMPLETE,
+  kind: GameKind.REGULAR,
+  result: mockResult(),
+  canEnterResult: false,
+};
 
 const saveScore = vi.mocked(saveGameScore);
 
@@ -66,7 +74,7 @@ describe("saving a score", () => {
   it("closes the form when the result is confirmed while editing", async () => {
     const { rerender } = editScore({ gameStatus: GameStatus.COMPLETE });
 
-    rerender(block({ gameStatus: GameStatus.FINALIZED }));
+    rerender(block(confirmed));
 
     await waitFor(() => expect(screen.queryByRole("button", { name: "Save Score" })).toBeNull());
     expect(toast.add).toHaveBeenCalledExactlyOnceWith({ title: notSaved, type: "error" });
@@ -98,7 +106,7 @@ describe("saving a score", () => {
       save();
       const saving = await screen.findByRole("button", { name: "Saving…" });
 
-      rerender(block({ gameStatus: GameStatus.FINALIZED }));
+      rerender(block(confirmed));
       await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
       expect(saving).toBeInTheDocument();
       expect(toast.add).not.toHaveBeenCalled();
@@ -112,7 +120,7 @@ describe("saving a score", () => {
   it.each<[string, Partial<GameDetailFragment>]>([
     ["may no longer enter the result", { canEnterResult: false }],
     ["may still enter it", {}],
-    ["finds the result confirmed", { gameStatus: GameStatus.FINALIZED }],
+    ["finds the result confirmed", confirmed],
   ])("closes the form with one sentence when a save is refused and the person %s", async (_case, latest) => {
     const answer = holdAnswer();
     const { rerender } = editScore();

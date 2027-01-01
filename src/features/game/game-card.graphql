@@ -4,6 +4,7 @@ fragment GameCard on Game {
   ...AnswerableGame
   sportType
   gameStatus
+  ...GameResult
   ...GameBelongsTo
   ...GameAudience
   metadata {

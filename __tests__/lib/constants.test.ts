@@ -10,20 +10,8 @@ import {
   getSportFgClass,
   getSportWashClass,
   isKnownSport,
-  StatusesByChoice,
 } from "@/lib/constants";
 import { unknownSport } from "../helpers/unknown-sport";
-
-describe("the status filter", () => {
-  it("asks for the statuses of each choice", () => {
-    expect(StatusesByChoice).toEqual({
-      SCHEDULED: ["SCHEDULED"],
-      IN_PROGRESS: ["IN_PROGRESS"],
-      COMPLETE: ["COMPLETE", "FINALIZED", "FORFEITED"],
-      CANCELLED: ["CANCELLED"],
-    });
-  });
-});
 
 describe("a sport's format", () => {
   const schema = buildSchema(readFileSync("schema.graphqls", "utf8"));

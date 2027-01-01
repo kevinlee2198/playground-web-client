@@ -1,0 +1,9 @@
+fragment GameResult on Game {
+  result {
+    state
+    isStated
+  }
+  winnerSide {
+    id
+  }
+}

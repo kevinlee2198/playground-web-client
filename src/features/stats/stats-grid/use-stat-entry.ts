@@ -3,8 +3,8 @@
 import { usePageSubject } from "@/components/auth/page-person";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { ownAthlete } from "@/features/game/own-athlete";
+import { hasSettledLeagueResult } from "@/features/game/score/result-words";
 import { toast } from "@/components/ui/toast";
-import { GameStatus } from "@/graphql/enums.generated";
 import { outcomeOf } from "@/hooks/use-change";
 import type { StatCategoryKey } from "@/features/stats/categories";
 import { useTranslations } from "next-intl";
@@ -91,7 +91,7 @@ export function useNewStatEntry(
   }, [setOnPage]);
 
   const { sides, canEnterStats: enterStats, canEnterOwnStats: enterOwnStats } = game;
-  const isFinalized = game.gameStatus === GameStatus.FINALIZED;
+  const isSettled = hasSettledLeagueResult(game);
   useEffect(() => {
     const roster = new Set(sides.flatMap(({ athletes }) => athletes.map(({ id }) => id)));
     const athleteId = ownAthlete(sides, currentUserId)?.id ?? null;
@@ -101,10 +101,10 @@ export function useNewStatEntry(
     );
     if (![...lost].some((id) => roster.has(id))) return;
     toast.add({
-      title: t(isFinalized ? "game.live.resultsFinalizedWhileEditing" : "common.outcomes.refused"),
+      title: t(isSettled ? "game.live.resultsFinalizedWhileEditing" : "common.outcomes.refused"),
       type: "error",
     });
-  }, [statEntry, sides, currentUserId, enterStats, enterOwnStats, isFinalized, t]);
+  }, [statEntry, sides, currentUserId, enterStats, enterOwnStats, isSettled, t]);
 
   return statEntry;
 }

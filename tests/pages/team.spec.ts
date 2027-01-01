@@ -33,7 +33,7 @@ test.describe("Team Page", () => {
             mockSeasonGame({
               id: "game-over",
               startDate: "2026-12-16T00:00:00Z",
-              gameStatus: "FINALIZED",
+              gameStatus: "COMPLETE",
               sides: [mockSide("Reds", 3), mockSide("Blues", 1)],
             }),
           ],

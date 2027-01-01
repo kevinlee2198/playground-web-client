@@ -1,20 +1,25 @@
 "use client";
 
-import { CircleCheck, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import { GameScore } from "@/features/game/score/game-score";
 import { Matchup } from "@/features/game/score/matchup";
+import { ResultSentence } from "@/features/game/score/result-sentence";
+import {
+  hasSettledLeagueResult,
+  isForfeit,
+  scoreOutcome,
+} from "@/features/game/score/result-words";
 import { sideName } from "@/features/game/score/side-name";
 import { sidesScore } from "@/features/game/score/side-scores";
 import { ScoreForm } from "@/features/game-page/scoreboard/score-form";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TypographyMuted } from "@/components/ui/typography";
 import { GameStatus } from "@/graphql/enums.generated";
 import { useChange } from "@/hooks/use-change";
-import { hasResult, isKnownSport } from "@/lib/constants";
+import { isKnownSport } from "@/lib/constants";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 
 interface GameScoreBlockProps {
@@ -36,9 +41,7 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
   const canEdit =
     game.canEnterResult &&
     hasTwoSides &&
-    isKnownSport(game.sportType) &&
-    (game.gameStatus === GameStatus.IN_PROGRESS ||
-      game.gameStatus === GameStatus.COMPLETE);
+    isKnownSport(game.sportType);
 
   const wasEditingRef = useRef(false);
   useEffect(() => {
@@ -61,20 +64,20 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
     document.getElementById("game-status")?.focus();
   }, [canEdit]);
 
-  const isFinalized = game.gameStatus === GameStatus.FINALIZED;
+  const isSettled = hasSettledLeagueResult(game);
   useEffect(() => {
     if (canEdit || !isEditing || isSaving) return;
     const frame = requestAnimationFrame(() => {
       setIsEditing(false);
       toast.add({
         title: t(
-          isFinalized ? "game.live.resultsFinalizedWhileEditing" : "common.outcomes.refused",
+          isSettled ? "game.live.resultsFinalizedWhileEditing" : "common.outcomes.refused",
         ),
         type: "error",
       });
     });
     return () => cancelAnimationFrame(frame);
-  }, [canEdit, isFinalized, isEditing, isSaving, t]);
+  }, [canEdit, isSettled, isEditing, isSaving, t]);
 
   function handleClose() {
     setIsEditing(false);
@@ -84,16 +87,10 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
   if (sides.length === 0) return sidesHint;
 
   const [sideA, sideB] = sides;
-  const score = hasTwoSides ? sidesScore(sideA.score, sideB.score) : null;
+  const showsTotals = !isForfeit(game);
+  const score = hasTwoSides && showsTotals ? sidesScore(sideA.score, sideB.score) : null;
 
   const scoreMissing = sides.some((side) => side.score === null);
-  const showResult = hasResult(game.gameStatus);
-
-  function renderHint(): ReactNode {
-    if (sides.length === 1) return sidesHint;
-    if (!showResult || !scoreMissing) return null;
-    return <TypographyMuted>{t("game.scoreboard.noScoreRecorded")}</TypographyMuted>;
-  }
 
   function renderScoreArea(): ReactNode {
     if (isEditing && hasTwoSides) {
@@ -119,15 +116,20 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
             nameB={sideName(sideB, game.participationType, t)}
             statusPill={statusPill}
             size="lg"
-            showResult={showResult}
+            outcome={scoreOutcome(game)}
           />
         ) : (
           <>
             {statusPill}
-            <Matchup game={game} showTotals className="max-w-full text-2xl" />
-            {renderHint()}
+            <Matchup game={game} showTotals={showsTotals} className="max-w-full text-2xl" />
+            {sides.length === 1 ? sidesHint : null}
           </>
         )}
+        <ResultSentence
+          game={game}
+          nameOf={(side) => sideName(side, game.participationType, t)}
+          className="text-base"
+        />
         {canEdit ? (
           <Button
             ref={editButtonRef}
@@ -146,19 +148,11 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
     );
   }
 
-  const confirmedBadge = isFinalized && (
-    <Badge variant="secondary">
-      <CircleCheck className="h-3 w-3" aria-hidden="true" />
-      {t("game.scoreboard.confirmed")}
-    </Badge>
-  );
-
   const isAnnounced = isLive && !isEditing;
 
   return (
     <div aria-live={isAnnounced ? "polite" : undefined} aria-atomic={isAnnounced || undefined}>
       {renderScoreArea()}
-      {confirmedBadge}
     </div>
   );
 }

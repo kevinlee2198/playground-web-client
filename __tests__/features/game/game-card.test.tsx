@@ -22,11 +22,18 @@ vi.mock("@/i18n/navigation", () => ({
 
 import { GameCard } from "@/features/game/game-card";
 import type { GameCardFragment } from "@/features/game/game-card.generated";
-import { GameAnswer, GameStatus, ParticipationType } from "@/graphql/enums.generated";
+import {
+  GameAnswer,
+  GameKind,
+  GameResultState,
+  GameStatus,
+  ParticipationType,
+} from "@/graphql/enums.generated";
 import { ServerNowProvider } from "@/hooks/use-now-by-minute";
 import {
   belongsToSeason,
   MADE_UP_TOKEN,
+  mockResult,
   mockSingles,
   mockTeam,
   mockUserRef,
@@ -125,15 +132,57 @@ describe("GameCard", () => {
     expect(screen.getByText("Team Beta")).toBeInTheDocument();
   });
 
-  it.each([
-    [GameStatus.COMPLETE, 0],
-    [GameStatus.FINALIZED, 1],
-  ])("says Final once for a %s game, and Confirmed %i times", (gameStatus, marks) => {
-    renderWithMessages(<GameCard game={basketballGameCard({ gameStatus })} />);
+  it("says Final once for a game that is over, and that it is the final score to a screen reader", () => {
+    renderWithMessages(<GameCard game={basketballGameCard()} />);
     const status = screen.getByRole("img", { name: "Game finished, final score" });
     expect(status).toHaveTextContent(/^Final$/);
     expect(within(status).queryByRole("img")).not.toBeInTheDocument();
-    expect(screen.queryAllByRole("img", { name: "Confirmed" })).toHaveLength(marks);
+  });
+
+  it("says that a league score is not confirmed, and still who leads it to the win", () => {
+    renderWithMessages(
+      <GameCard
+        game={basketballGameCard({
+          kind: GameKind.REGULAR,
+          result: mockResult({ state: GameResultState.NOT_CONFIRMED }),
+        })}
+      />,
+    );
+    expect(screen.getByText("Not confirmed yet")).not.toHaveAttribute("role");
+    expect(screen.queryByText("Final")).toBeNull();
+    expect(screen.getByText("Winner").closest("p")).toHaveTextContent("Team Alpha");
+  });
+
+  it.each([
+    [
+      "one team forfeited",
+      { result: mockResult({ state: GameResultState.FORFEIT, isStated: true }) },
+      "Forfeit",
+      "Team Beta win.",
+    ],
+    [
+      "nobody counted",
+      { result: mockResult({ isStated: true }) },
+      "Final",
+      "Team Beta won. Nobody counted.",
+    ],
+  ])("says who won when %s", (_what, game, word, sentence) => {
+    const sides = teamSides(null, null);
+    renderWithMessages(
+      <GameCard game={basketballGameCard({ sides, winnerSide: { id: "11" }, ...game })} />,
+    );
+    expect(screen.getByText(word)).toBeInTheDocument();
+    expect(screen.getByText(sentence)).toBeInTheDocument();
+  });
+
+  it.each([
+    ["is ahead", "2026-03-14T19:00:00Z", 1],
+    ["has passed", "2026-03-12T18:00:00Z", 0],
+  ])("says that a planned game has not started only while its start %s", (_what, startDate, times) => {
+    renderWithMessages(
+      <GameCard game={basketballGameCard({ gameStatus: GameStatus.SCHEDULED, startDate })} />,
+    );
+    expect(screen.queryAllByText(/Game not yet started/)).toHaveLength(times);
   });
 
   it("shows no status text or label for a status it does not know", () => {
@@ -268,7 +317,7 @@ describe("GameCard", () => {
     renderWithMessages(
       <GameCard
         game={basketballGameCard({
-          gameStatus: GameStatus.FORFEITED,
+          result: mockResult({ state: GameResultState.FORFEIT, isStated: true }),
           startDate: "2026-03-13T17:00:00Z",
           localStart: "2026-03-13T13:00",
         })}
@@ -299,9 +348,8 @@ describe("GameCard", () => {
   it.each([
     [GameStatus.COMPLETE, 45, "Winner"],
     [GameStatus.COMPLETE, 38, "Tie"],
-    [GameStatus.FINALIZED, 45, "Winner"],
+    [GameStatus.IN_PROGRESS, 45, undefined],
     [GameStatus.IN_PROGRESS, 38, undefined],
-    [GameStatus.FORFEITED, 45, undefined],
   ])("of a %s game with %i to 38 says %s", (gameStatus, pointsA, result) => {
     const sides = teamSides(pointsScore(pointsA), pointsScore(38));
     renderWithMessages(<GameCard game={basketballGameCard({ gameStatus, sides })} />);
@@ -360,6 +408,7 @@ describe("GameCard", () => {
 
   it("says that an upcoming game has not started, when it starts and the reader's own time", () => {
     vi.stubEnv("TZ", "America/Los_Angeles");
+    vi.setSystemTime(new Date("2026-03-09T19:00:00Z"));
     renderWithMessages(
       <GameCard game={basketballGameCard({ gameStatus: GameStatus.SCHEDULED })} />,
     );

@@ -2,13 +2,15 @@
 
 import { readSeasonGames } from "@/features/league/reads/read-season-games";
 import { GameTime } from "@/features/game/game-time";
+import { ResultSentence } from "@/features/game/score/result-sentence";
+import { isForfeit, statusWords } from "@/features/game/score/result-words";
 import { SideList } from "@/features/game/score/side-list";
 import { totalOf } from "@/features/game/score/side-scores";
 import { EndOfList } from "@/components/playground/end-of-list";
 import { TypographyH2, TypographyMuted } from "@/components/ui/typography";
 import { GameSort, GameStatus } from "@/graphql/enums.generated";
 import { useNextPages, type Page } from "@/hooks/use-next-pages";
-import { hasResult } from "@/lib/constants";
+import { isBeforePlay } from "@/lib/constants";
 import { formatGameDate, isDateOnly } from "@/lib/game-date";
 import { useFormatter, useTranslations } from "next-intl";
 import { useId } from "react";
@@ -19,9 +21,9 @@ import type { SeasonGameFragment } from "./season-games.generated";
 
 function GameRow({ game }: { game: SeasonGameFragment }) {
   const t = useTranslations();
-  const { gameStatus } = game;
   const showsScore =
-    (gameStatus === GameStatus.IN_PROGRESS || hasResult(gameStatus)) &&
+    !isBeforePlay(game.gameStatus) &&
+    !isForfeit(game) &&
     game.sides.every(({ score }) => totalOf(score) !== null);
   const sides = game.sides.map(({ id, name, score }) => ({
     id,
@@ -29,12 +31,7 @@ function GameRow({ game }: { game: SeasonGameFragment }) {
     total: showsScore ? totalOf(score) : null,
   }));
 
-  function statusText() {
-    if (gameStatus === GameStatus.SCHEDULED) return null;
-    if (gameStatus !== GameStatus.COMPLETE) return t(`game.status.${gameStatus}`);
-    return t(showsScore ? "leagues.games.notConfirmed" : "leagues.games.noScore");
-  }
-  const status = statusText();
+  const status = game.gameStatus === GameStatus.SCHEDULED ? null : statusWords(game, t).word;
 
   return (
     <CardLink href={`/game/${game.id}`}>
@@ -46,7 +43,10 @@ function GameRow({ game }: { game: SeasonGameFragment }) {
         )}
         {status ? <TypographyMuted className="text-xs">{status}</TypographyMuted> : null}
       </div>
-      <SideList sides={sides} className="min-w-0 flex-1" />
+      <div className="min-w-0 flex-1 space-y-1">
+        <SideList sides={sides} />
+        <ResultSentence game={{ ...game, sides }} nameOf={({ name }) => name} />
+      </div>
     </CardLink>
   );
 }

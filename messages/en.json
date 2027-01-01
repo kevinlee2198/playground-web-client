@@ -203,18 +203,22 @@
       "SCHEDULED": "Upcoming",
       "IN_PROGRESS": "Live",
       "COMPLETE": "Final",
-      "FINALIZED": "Final",
-      "CANCELLED": "Cancelled",
-      "FORFEITED": "Forfeited"
+      "CANCELLED": "Cancelled"
+    },
+    "result": {
+      "notConfirmed": "Not confirmed yet",
+      "noScoreYet": "No score yet",
+      "forfeit": "Forfeit",
+      "wins": "{team} win.",
+      "bothLose": "Both teams lose.",
+      "wonNotCounted": "{name} won. Nobody counted."
     },
     "yourTime": "{time} your time",
     "statusAriaLabel": {
       "SCHEDULED": "Game not yet started",
       "IN_PROGRESS": "Game in progress",
       "COMPLETE": "Game finished, final score",
-      "FINALIZED": "Game finished, final score",
-      "CANCELLED": "Game cancelled",
-      "FORFEITED": "Game forfeited"
+      "CANCELLED": "Game cancelled"
     },
     "editors": {
       "title": "Manage Editors",
@@ -430,7 +434,6 @@
       "edit": "Edit Score",
       "addScore": "Add Score",
       "tie": "Tie",
-      "confirmed": "Confirmed",
       "save": "Save Score",
       "noScoreRecorded": "No score recorded",
       "checkScore": "Check the score.",
@@ -450,11 +453,11 @@
       "gameStarted": "Game is now live",
       "gameEnded": "Game has ended",
       "gameCancelled": "This game has been cancelled",
-      "resultsFinalized": "Results have been confirmed",
-      "resultsUnfinalized": "Results have been reopened",
+      "resultsFinalized": "The result is final",
+      "resultsUnfinalized": "The result was reopened",
       "participantAdded": "{name} joined the game",
       "participantRemoved": "A participant left the game",
-      "resultsFinalizedWhileEditing": "The result was confirmed. Your edits were not saved."
+      "resultsFinalizedWhileEditing": "The result is final now. Your edits were not saved."
     },
     "hero": {
       "showMore": "Show more",
@@ -975,9 +978,7 @@
       "coming": "Coming",
       "earlier": "Earlier games",
       "noneComing": "No games coming up",
-      "noneEarlier": "No earlier games",
-      "notConfirmed": "Not confirmed yet",
-      "noScore": "No score yet"
+      "noneEarlier": "No earlier games"
     },
     "teams": {
       "none": "No teams yet"

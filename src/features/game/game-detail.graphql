@@ -3,6 +3,16 @@ fragment GameDetail on Game {
   revision
   gameStatus
   cancelNote
+  ...GameResult
+  result {
+    waiting {
+      sentBy {
+        id
+      }
+      countsAt
+      isDisputed
+    }
+  }
   ...AnswerableGame
   canUpdate: can(action: UPDATE)
   canSetVisibility: can(action: SET_VISIBILITY)

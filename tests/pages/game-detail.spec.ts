@@ -501,12 +501,13 @@ test.describe("Game Detail Page", () => {
     ).toBeVisible();
   });
 
-  test("authenticated: owner sees Reopen Results for a confirmed game", async ({
+  test("authenticated: owner sees Reopen Results for a closed game", async ({
     authenticatedPage,
     next,
   }) => {
     answerGamePage(next, {
-      gameStatus: "FINALIZED",
+      gameStatus: "COMPLETE",
+      canUnfinalizeResults: true,
     });
     await authenticatedPage.goto("/en/game/game-1");
     await openGameMenu(authenticatedPage);
@@ -1660,7 +1661,7 @@ test("authenticated: adding the score of a complete game shows it, with the focu
     sides: [mockTeam({ id: "p1", name: "Team A" }), mockTeam({ id: "p2", name: "Team B" })],
   });
   await authenticatedPage.goto("/en/game/game-1");
-  await expect(authenticatedPage.getByText("No score recorded")).toBeVisible();
+  await expect(authenticatedPage.getByText("Team A vs Team B")).toBeVisible();
 
   answerGamePage(next, { gameStatus: "COMPLETE", revision: 2, sides: scoredTeams });
   next.onFetch(

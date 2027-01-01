@@ -51,20 +51,6 @@ const ALLOWED: { keys: string[]; reason: string }[] = [
   },
   {
     keys: [
-      "game.status.COMPLETE",
-      "game.status.FINALIZED",
-    ],
-    reason: "two backend statuses that are one word to a person",
-  },
-  {
-    keys: [
-      "game.statusAriaLabel.COMPLETE",
-      "game.statusAriaLabel.FINALIZED",
-    ],
-    reason: "two backend statuses that are one word to a person",
-  },
-  {
-    keys: [
       "game.statusAriaLabel.CANCELLED",
       "notifications.templates.title.GameCancelledNotification",
     ],

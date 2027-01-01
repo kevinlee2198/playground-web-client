@@ -4,6 +4,8 @@ import { BreathingDot } from "@/features/game/breathing-dot";
 import { GameScoreBlock } from "@/features/game-page/game-score-block";
 import { GameAudience } from "@/features/game/game-audience";
 import { GameTime } from "@/features/game/game-time";
+import { useIsComing } from "@/features/game/answers/answerable-game";
+import { statusWords } from "@/features/game/score/result-words";
 import { Badge } from "@/components/ui/badge";
 import { TypographyLarge, TypographyMuted, TypographyP } from "@/components/ui/typography";
 import { GameStatus } from "@/graphql/enums.generated";
@@ -20,20 +22,21 @@ export function GameHeroContent({ game }: GameHeroContentProps) {
   const t = useTranslations();
 
   const isLive = game.gameStatus === GameStatus.IN_PROGRESS;
+  const isComing = useIsComing(game);
+  const isLate = game.gameStatus === GameStatus.SCHEDULED && !isComing;
   const badgeVariant = GameStatusBadgeVariant[game.gameStatus];
 
-  const statusPill = t.has(`game.status.${game.gameStatus}`) ? (
+  const { word, spoken } = statusWords(game, t);
+  const statusPill = word && !isLate ? (
     <Badge
       id="game-status"
       tabIndex={-1}
       variant={badgeVariant}
-      aria-label={
-        t(`game.statusAriaLabel.${game.gameStatus}`) || undefined
-      }
+      aria-label={spoken}
       className={cn("text-xs", isLive && "bg-live text-live-foreground gap-1.5")}
     >
       {isLive ? <BreathingDot className="size-1.5" /> : null}
-      {t(`game.status.${game.gameStatus}`)}
+      {word}
     </Badge>
   ) : null;
 
@@ -42,7 +45,9 @@ export function GameHeroContent({ game }: GameHeroContentProps) {
       <div className="flex flex-col items-center gap-2 py-4 text-center">
         <TypographyMuted>{t("game.detail.hero.scheduled")}</TypographyMuted>
         <TypographyLarge className="text-2xl font-bold font-heading">
-          <GameTime game={game} style="hero" />
+          <span id={isLate ? "game-status" : undefined} tabIndex={isLate ? -1 : undefined}>
+            <GameTime game={game} style="hero" />
+          </span>
         </TypographyLarge>
         <GameAudience game={game} />
         {statusPill}

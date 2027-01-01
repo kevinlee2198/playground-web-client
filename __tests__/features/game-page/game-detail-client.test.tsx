@@ -110,6 +110,8 @@ function singlesGame(second: MockPerson | null): GameDetailFragment {
       tiebreakFinalSet: true,
     },
     gameStatus: "COMPLETE",
+    kind: null,
+    result: null,
     visibility: "PUBLIC",
     viewerAthlete: null,
     ...nothingAllowed,
@@ -242,6 +244,45 @@ describe("GameDetailClient live announcements", () => {
     expect(announcement(container)).toBe("game.actions.resume");
   });
 
+  type StatusAndResult = [gameStatus: string, state: string | null];
+
+  const leagueGame = (...[gameStatus, state]: StatusAndResult) =>
+    ({
+      ...singlesGame(alice),
+      kind: "REGULAR",
+      gameStatus,
+      result: state && { state },
+    }) as GameDetailFragment;
+
+  it.each<[string, StatusAndResult, StatusAndResult, string]>([
+    ["is confirmed", ["COMPLETE", "NOT_CONFIRMED"], ["COMPLETE", "FINAL"], "resultsFinalized"],
+    ["counts at once", ["IN_PROGRESS", null], ["COMPLETE", "FINAL"], "resultsFinalized"],
+    ["is sent and waits", ["IN_PROGRESS", null], ["COMPLETE", "NOT_CONFIRMED"], "gameEnded"],
+    ["is reopened", ["COMPLETE", "FINAL"], ["COMPLETE", "NOT_CONFIRMED"], "resultsUnfinalized"],
+    [
+      "is reopened before anybody started the game",
+      ["COMPLETE", "FORFEIT"],
+      ["SCHEDULED", null],
+      "resultsUnfinalized",
+    ],
+  ])("announces the result of a league game that %s", (_what, before, after, message) => {
+    const { container, rerender } = render(client(leagueGame(...before)));
+
+    rerender(client(leagueGame(...after)));
+
+    expect(announcement(container)).toBe(`game.live.${message}`);
+  });
+
+  it("announces that a game of no league ended, not that its result is confirmed", () => {
+    const { container, rerender } = render(
+      client({ ...leagueGame("IN_PROGRESS", null), kind: null }),
+    );
+
+    rerender(client({ ...leagueGame("COMPLETE", "FINAL"), kind: null }));
+
+    expect(announcement(container)).toBe("game.live.gameEnded");
+  });
+
   it("announces nothing when the sides are unchanged", () => {
     const { container, rerender } = render(client(singlesGame(alice)));
 
@@ -290,29 +331,29 @@ describe("GameDetailClient swaps", () => {
     render(client(at(5), { TENNIS: aces(1) }));
 
     act(() => {
-      live().onGame(at(6, "FINALIZED"));
+      live().onGame(at(6, "CANCELLED"));
       live().onStats(mockGameStats({ TENNIS: aces(3, 1) }));
     });
 
-    expect(shown()).toBe("FINALIZED at Harbor Courts, failed: , Alice's aces: 3");
+    expect(shown()).toBe("CANCELLED at Harbor Courts, failed: , Alice's aces: 3");
   });
 
   it("ignores a game of a lower revision, from an event and from page data", () => {
     const { rerender } = render(client(at(5)));
-    act(() => live().onGame(at(8, "FINALIZED")));
+    act(() => live().onGame(at(8, "CANCELLED")));
 
     act(() => live().onGame(at(7)));
-    expect(shown()).toMatch(/^FINALIZED/);
+    expect(shown()).toMatch(/^CANCELLED/);
 
     rerender(client(at(6)));
-    expect(shown()).toMatch(/^FINALIZED/);
+    expect(shown()).toMatch(/^CANCELLED/);
   });
 
   it("takes a game of the same revision, from an event and from page data", () => {
     const { rerender } = render(client(at(5)));
 
-    act(() => live().onGame(at(5, "FINALIZED")));
-    expect(shown()).toMatch(/^FINALIZED/);
+    act(() => live().onGame(at(5, "CANCELLED")));
+    expect(shown()).toMatch(/^CANCELLED/);
 
     rerender(client(at(5, "IN_PROGRESS")));
     expect(shown()).toMatch(/^IN_PROGRESS/);
@@ -445,14 +486,24 @@ describe("GameDetailClient entries", () => {
   });
 
   it.each([
-    ["the result was confirmed", "FINALIZED", "game.live.resultsFinalizedWhileEditing"],
-    ["it can't be done", "COMPLETE", "common.outcomes.refused"],
-  ])("says that %s when the right to enter ends and the game is %s", async (_what, gameStatus, sentence) => {
+    [
+      "the result was confirmed",
+      "a league's game is final",
+      { kind: "REGULAR", result: { state: "FINAL" } },
+      "game.live.resultsFinalizedWhileEditing",
+    ],
+    [
+      "it can't be done",
+      "a game of no league was closed",
+      { kind: null, result: { state: "FINAL" } },
+      "common.outcomes.refused",
+    ],
+  ])("says that %s when the right to enter ends and %s", async (_what, _when, end, sentence) => {
     saveStats.mockResolvedValue({ kind: "failed" });
     render(client(mayEnter));
     await enter("aces");
 
-    await showGame({ ...mayEnter, canEnterStats: false, gameStatus } as GameDetailFragment);
+    await showGame({ ...mayEnter, canEnterStats: false, ...end } as GameDetailFragment);
 
     expect(entry()).toBe("entry: saved");
     expect(told()).toEqual([sentence]);

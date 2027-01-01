@@ -1,6 +1,12 @@
 import { GameStats } from "@/features/stats/game-stats";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
-import { GameStatus, ParticipationType, SportType } from "@/graphql/enums.generated";
+import {
+  GameKind,
+  GameResultState,
+  GameStatus,
+  ParticipationType,
+  SportType,
+} from "@/graphql/enums.generated";
 import {
   type GameStatsSnapshot,
   SPORT_CATEGORIES,
@@ -12,6 +18,7 @@ import {
   athleteIdOf,
   mockAthletes,
   mockGuest,
+  mockResult,
   mockSingles,
   mockTeam,
   mockUserRef,
@@ -41,6 +48,7 @@ const guest = mockGuest("Gus Guest");
 const STAFF = { canEnterStats: true };
 const SELF_REPORTER = { canEnterOwnStats: true };
 const WATCHER = nothingAllowed;
+const CONFIRMED = { ...STAFF, kind: GameKind.REGULAR, result: mockResult() };
 
 type RowOfEveryCategory = {
   [K in StatCategoryKey]: (row: StatsFragment<K>) => void;
@@ -69,6 +77,8 @@ function teamGame(overrides: Partial<GameDetailFragment> = {}): GameDetailFragme
     id: "1",
     sportType: SportType.BASKETBALL,
     gameStatus: GameStatus.COMPLETE,
+    kind: null,
+    result: null,
     ...WATCHER,
     participationType: ParticipationType.TEAM,
     sides: [team("10", "Home", [alice, nameless]), team("11", "Away", [bob])],
@@ -442,11 +452,23 @@ describe("the sort of a team's grid", () => {
 describe("whether a team's stats are open", () => {
   const stats: GameStatsSnapshot = { BASKETBALL: [rowOf(alice)] };
 
-  it.each([
+  it.each<[boolean, string, GameStatus, Partial<GameDetailFragment>]>([
     [true, "someone who may enter stats", GameStatus.SCHEDULED, STAFF],
     [true, "someone who may enter stats", GameStatus.IN_PROGRESS, STAFF],
     [true, "someone who may enter stats", GameStatus.COMPLETE, STAFF],
-    [false, "someone who may enter stats", GameStatus.FINALIZED, STAFF],
+    [
+      false,
+      "whoever runs a game they closed for the players",
+      GameStatus.COMPLETE,
+      { ...STAFF, canUnfinalizeResults: true },
+    ],
+    [false, "an admin once the result is confirmed", GameStatus.COMPLETE, CONFIRMED],
+    [
+      true,
+      "an admin while the result is not confirmed",
+      GameStatus.COMPLETE,
+      { ...CONFIRMED, result: mockResult({ state: GameResultState.NOT_CONFIRMED }) },
+    ],
     [false, "someone who may enter only their own", GameStatus.IN_PROGRESS, SELF_REPORTER],
     [false, "someone watching", GameStatus.IN_PROGRESS, WATCHER],
   ])("starts as %s for %s in a %s game", (open, _who, gameStatus, answers) => {
@@ -488,7 +510,7 @@ describe("whether a team's stats are open", () => {
   it("does not close anything when the result becomes final", () => {
     const { update } = renderStats(teamGame(STAFF), stats);
 
-    update(teamGame({ gameStatus: GameStatus.FINALIZED, ...STAFF }));
+    update(teamGame(CONFIRMED));
 
     expect(trigger(/^Home/)).toHaveAttribute("aria-expanded", "true");
   });
@@ -546,7 +568,7 @@ describe("stats that failed to load", () => {
     const { update } = renderStats(teamGame(), { BASKETBALL: null });
 
     update(teamGame(), { BASKETBALL: [] });
-    update(teamGame({ gameStatus: GameStatus.FINALIZED }), { BASKETBALL: [] });
+    update(teamGame({ canEnterResult: true }), { BASKETBALL: [] });
 
     expect(headings()).toEqual(["H2 Stats"]);
     expect(within(statsSection()!).getByText("No stats yet")).toBeInTheDocument();

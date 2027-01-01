@@ -36,9 +36,7 @@ describe("GameTime", () => {
   it.each([
     GameStatus.IN_PROGRESS,
     GameStatus.COMPLETE,
-    GameStatus.FINALIZED,
     GameStatus.CANCELLED,
-    GameStatus.FORFEITED,
   ])("leaves the reader's own time out of a %s game", (gameStatus) => {
     expect(shownIn("America/Los_Angeles", { ...planned, gameStatus })).toBe("Jul 4 · 7:00 PM");
   });

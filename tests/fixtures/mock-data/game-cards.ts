@@ -1,6 +1,12 @@
 import type { GameCardFragment } from "@/features/game/game-card.generated";
 import type { GameListFragment } from "@/features/game/game-list.generated";
-import { belongsToNothing, mockLoggedGame, participationTypeOf, startInNewYork } from "./games";
+import {
+  belongsToNothing,
+  mockEnd,
+  mockLoggedGame,
+  participationTypeOf,
+  startInNewYork,
+} from "./games";
 
 export const nobodyAnswered = {
   kind: null,
@@ -18,6 +24,8 @@ export function mockGameCard(overrides: Partial<GameCardFragment> = {}): GameCar
       basketballFormat: "FIVE_ON_FIVE",
       periods: null,
     },
+    gameStatus = "SCHEDULED",
+    sides = [],
   } = overrides;
   return {
     id: "game-1",
@@ -28,13 +36,14 @@ export function mockGameCard(overrides: Partial<GameCardFragment> = {}): GameCar
     sportType: "BASKETBALL",
     metadata,
     participationType: participationTypeOf(metadata),
-    gameStatus: "SCHEDULED",
+    gameStatus,
+    ...mockEnd({ gameStatus, sides }),
     visibility: "PUBLIC",
     shareToken: null,
     ...nobodyAnswered,
     viewerFollowingUsers: { nodes: [] },
     place: { name: null, address: { city: "Test City", state: "TS" } },
-    sides: [],
+    sides,
     ...overrides,
   };
 }

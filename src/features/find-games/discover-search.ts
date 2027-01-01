@@ -1,11 +1,6 @@
-import { GameSortField, SortDirection } from "@/graphql/enums.generated";
+import { GameSortField, type GameStatus, SortDirection } from "@/graphql/enums.generated";
 import type { GameFilterInput } from "@/graphql/inputs.generated";
-import {
-  FeedStatusChoices,
-  isKnownSport,
-  type StatusChoice,
-  StatusesByChoice,
-} from "@/lib/constants";
+import { FeedStatusChoices, isKnownSport } from "@/lib/constants";
 import {
   milesToMeters,
   parseLocationParams,
@@ -15,7 +10,7 @@ import type { GameSortParams } from "@/lib/types/game";
 
 export interface DiscoverSearch {
   initialFilters: GameFilterInput;
-  statusChoice: StatusChoice | null;
+  statusChoice: GameStatus | null;
   initialSort: GameSortParams;
   locationName: string | null;
   hasLocation: boolean;
@@ -44,7 +39,7 @@ export function discoverSearchOf(
       activeAfter: daysFromNow(-RECENT_DAYS),
       startBefore: location ? undefined : daysFromNow(DAYS_AHEAD_EVERYWHERE),
       sportType: isKnownSport(queryParams.sportType) ? queryParams.sportType : undefined,
-      gameStatuses: statusChoice ? StatusesByChoice[statusChoice] : undefined,
+      gameStatuses: statusChoice ? [statusChoice] : undefined,
       nearLocation: location
         ? {
             latitude: location.latitude,

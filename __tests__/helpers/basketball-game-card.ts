@@ -7,11 +7,13 @@ import {
   SportType,
 } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
-import { pointsScore } from "../../tests/fixtures/mock-data/games";
+import { mockEnd, pointsScore } from "../../tests/fixtures/mock-data/games";
 import { nobodyAnswered } from "../../tests/fixtures/mock-data/game-cards";
 import { teamSides } from "./team-sides";
 
 export function basketballGameCard(overrides: Partial<GameCardFragment> = {}): GameCardFragment {
+  const { gameStatus = GameStatus.COMPLETE, sides = teamSides(pointsScore(45), pointsScore(38)) } =
+    overrides;
   return {
     id: "1",
     revision: 0,
@@ -26,14 +28,15 @@ export function basketballGameCard(overrides: Partial<GameCardFragment> = {}): G
       basketballFormat: SportFormat.FIVE_ON_FIVE,
       periods: 4,
     },
-    gameStatus: GameStatus.COMPLETE,
+    gameStatus,
+    ...mockEnd({ gameStatus, sides }),
     visibility: GameVisibility.PUBLIC,
     shareToken: null,
     ...nobodyAnswered,
     viewerFollowingUsers: { nodes: [] },
     place: { name: null, address: { city: "Los Angeles", state: "CA" } },
     participationType: ParticipationType.TEAM,
-    sides: teamSides(pointsScore(45), pointsScore(38)),
+    sides,
     ...overrides,
   };
 }

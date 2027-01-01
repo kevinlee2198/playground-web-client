@@ -290,7 +290,7 @@ describe("GameDetailActions", () => {
       <GameDetailActions
         isSignedIn
         game={makeGame({
-          gameStatus: GameStatus.FINALIZED,
+          gameStatus: GameStatus.COMPLETE,
           canUpdate: true,
         })}
       />,
@@ -301,7 +301,7 @@ describe("GameDetailActions", () => {
       <GameDetailActions
         isSignedIn
         game={makeGame({
-          gameStatus: GameStatus.FINALIZED,
+          gameStatus: GameStatus.COMPLETE,
           canUnfinalizeResults: true,
         })}
       />,

@@ -2,6 +2,7 @@ fragment SeasonGame on Game {
   id
   ...GamePlan
   gameStatus
+  ...GameResult
   sides {
     id
     name

@@ -25,7 +25,7 @@ function sides(nameA: string, nameB: string, scores?: [number, number]) {
 const coming = mockGameCard({ id: "game-coming", sides: sides("Reds", "Blues") });
 const finished = mockGameCard({
   id: "game-finished",
-  gameStatus: "FINALIZED",
+  gameStatus: "COMPLETE",
   startDate: "2026-01-06T00:00:00Z",
   sides: sides("Greens", "Golds", [21, 17]),
 });
