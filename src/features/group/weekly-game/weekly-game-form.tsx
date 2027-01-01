@@ -85,7 +85,10 @@ export function WeeklyGameForm({ opened, isSaving, isInputRefused, onSave }: Wee
     onSubmit: ({ value }) => onSave(value),
     onSubmitInvalid: () => showFirstComplaint(formRef.current),
   });
-  const { sportType, firstDay, hasLastDay } = useSelector(form.store, ({ values }) => values);
+  const { sportType, firstDay, hasLastDay, place, court } = useSelector(
+    form.store,
+    ({ values }) => values,
+  );
   const formats = sportType ? getFormats(sportType) : [];
 
   function suggestPlaces(format: SportFormat | undefined) {
@@ -216,18 +219,14 @@ export function WeeklyGameForm({ opened, isSaving, isInputRefused, onSave }: Wee
         {(field) => <PlacesField field={field} readOnly={isSaving} />}
       </form.Field>
 
-      <form.Subscribe selector={({ values }) => values}>
-        {({ place, court }) => (
-          <PlaceFields
-            place={place}
-            court={court}
-            visibility={GameVisibility.PRIVATE}
-            onPlaceChange={(changed) => form.setFieldValue("place", changed)}
-            onCourtChange={(changed) => form.setFieldValue("court", changed)}
-            readOnly={isSaving}
-          />
-        )}
-      </form.Subscribe>
+      <PlaceFields
+        place={place}
+        court={court}
+        visibility={GameVisibility.PRIVATE}
+        onPlaceChange={(changed) => form.setFieldValue("place", changed)}
+        onCourtChange={(changed) => form.setFieldValue("court", changed)}
+        readOnly={isSaving}
+      />
 
       {isInputRefused ? (
         <InputRefused>{t("groups.weekly.form.checkDays")}</InputRefused>

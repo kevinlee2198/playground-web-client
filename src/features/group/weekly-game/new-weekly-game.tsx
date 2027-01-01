@@ -6,9 +6,9 @@ import { sportInput } from "@/features/game-page/form/sport-input";
 import { useChange } from "@/hooks/use-change";
 import { placeInputOf } from "@/lib/place";
 import { useState } from "react";
-import type { NewWeeklyGamePageQuery } from "./weekly-game-pages.generated";
 import { createWeeklyGame } from "./actions";
 import { WeeklyGameForm, type WeeklyGameValues } from "./weekly-game-form";
+import type { NewWeeklyGamePageQuery } from "./weekly-game-pages.generated";
 
 interface NewWeeklyGameProps {
   group: Pick<NonNullable<NewWeeklyGamePageQuery["group"]>, "id" | "sportType">;

@@ -48,7 +48,7 @@ export function toFieldErrors(errors: ReadonlyArray<unknown>) {
   });
 }
 
-function errorOf({ name, state: { meta } }: AnyFieldApi) {
+export function errorOf({ name, state: { meta } }: AnyFieldApi) {
   const isInvalid = (meta.isTouched && meta.errors.length > 0) || undefined;
   const id = `${name}-error`;
 

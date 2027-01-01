@@ -1,6 +1,6 @@
 import { Checkbox } from "@/components/ui/checkbox";
-import { FieldError, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
-import { RequiredMark, toFieldErrors } from "@/components/ui/form-field";
+import { FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
+import { errorOf, RequiredMark } from "@/components/ui/form-field";
 import { DayOfWeek } from "@/graphql/enums.generated";
 import type { AnyFieldApi } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
@@ -13,11 +13,10 @@ interface DaysFieldProps {
 export function DaysField({ field, readOnly }: DaysFieldProps) {
   const t = useTranslations("groups.weekly");
   const chosen: DayOfWeek[] = field.state.value;
-  const { errors } = field.state.meta;
-  const isInvalid = errors.length > 0 || undefined;
+  const error = errorOf(field);
 
   return (
-    <FieldSet className="gap-3" aria-describedby={isInvalid && "days-error"}>
+    <FieldSet className="gap-3" aria-describedby={error.controlProps["aria-describedby"]}>
       <FieldLegend variant="label">
         {t("form.days")}
         <RequiredMark />
@@ -33,7 +32,7 @@ export function DaysField({ field, readOnly }: DaysFieldProps) {
               id={`day-${day}`}
               checked={chosen.includes(day)}
               readOnly={readOnly}
-              aria-invalid={isInvalid}
+              aria-invalid={error.isInvalid}
               onCheckedChange={(isChosen) =>
                 field.handleChange(
                   Object.values(DayOfWeek).filter((other) =>
@@ -46,7 +45,7 @@ export function DaysField({ field, readOnly }: DaysFieldProps) {
           </FieldLabel>
         ))}
       </div>
-      {isInvalid ? <FieldError id="days-error" errors={toFieldErrors(errors)} /> : null}
+      {error.sentence}
     </FieldSet>
   );
 }
