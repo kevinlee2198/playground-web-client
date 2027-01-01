@@ -155,7 +155,24 @@ test("who runs a league without a season can start one, and nobody else is offer
   const start = page.getByRole("button", { name: "New season" });
   await waitUntilLive(start);
   await start.click();
-  await expect(page.getByRole("dialog", { name: "New season" })).toBeVisible();
+  const dialog = page.getByRole("dialog", { name: "New season" });
+  await dialog.getByRole("textbox", { name: /^Name/ }).fill("Season 1");
+
+  const seasons = { edges: [{ node: mockSeason({ name: "Season 1" }) }] };
+  answerLeague(next, { ...ORGANIZER, seasons });
+  answerTeams(next, () => []);
+  next.onFetch(
+    answer(CreateSeasonDocument, () => ({
+      data: {
+        createSeason: { __typename: "CreateSeasonResponse" as const, season: { id: "71" } },
+      },
+    })),
+  );
+  await dialog.getByRole("button", { name: "New season" }).click();
+
+  await expect(page).toHaveURL("/en/league/7?season=71&tab=teams");
+  await expect(teamsPanel(page).getByText("No teams yet")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Autumn League" })).toBeFocused();
 });
 
 test("the form and the teams of an organizer fit on a phone of 320 pixels", async ({
