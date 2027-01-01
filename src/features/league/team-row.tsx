@@ -86,8 +86,15 @@ function DivisionChoice({
     );
   }
 
+  const current = team.division?.id ?? null;
+
   return (
-    <DropdownMenuRadioGroup value={team.division?.id ?? null} onValueChange={onMove}>
+    <DropdownMenuRadioGroup
+      value={current}
+      onValueChange={(divisionId: string | null) => {
+        if (divisionId !== current) onMove(divisionId);
+      }}
+    >
       <DropdownMenuLabel>{t("label")}</DropdownMenuLabel>
       {[...divisions, { id: null, name: t("none") }].map(({ id, name }) => (
         <DropdownMenuRadioItem

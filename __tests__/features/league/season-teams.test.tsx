@@ -334,6 +334,16 @@ it.each([
   );
 });
 
+it("sends nothing when a team stays in its division", async () => {
+  show({ season: SPLIT, teams: [{ ...reds, division: NORTH }] });
+  await press("Options for Reds");
+
+  fireEvent.click(await screen.findByRole("menuitemradio", { name: "North" }));
+
+  await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+  expect(updateTeam).not.toHaveBeenCalled();
+});
+
 it("reads the page again when the chosen division is gone", async () => {
   vi.mocked(updateTeam).mockResolvedValue({
     kind: "refused",
