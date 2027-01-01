@@ -147,6 +147,22 @@ it("says that the last day is before the first, until it is taken away again", a
   expect(await sentInput()).not.toHaveProperty("lastDay", expect.anything());
 });
 
+it("sends the same again when no answer came, so that only one weekly game is made", async () => {
+  vi.mocked(createWeeklyGame).mockResolvedValueOnce({ kind: "failed" });
+  open();
+  type(/^Name/, "Thursday run");
+  fireEvent.click(day("Thursday"));
+  save();
+  await waitFor(() => expect(toast.add).toHaveBeenCalledOnce());
+  await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
+  expect(replace).not.toHaveBeenCalled();
+
+  save();
+  await waitFor(() => expect(replace).toHaveBeenCalledOnce());
+  const [[, first], [, second]] = vi.mocked(createWeeklyGame).mock.calls;
+  expect(second).toEqual(first);
+});
+
 it("keeps what was entered when the server wants something fixed", async () => {
   vi.mocked(createWeeklyGame).mockResolvedValue({
     kind: "refused",
