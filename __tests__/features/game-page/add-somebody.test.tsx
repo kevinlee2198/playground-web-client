@@ -184,10 +184,12 @@ describe("somebody added to a played game afterwards", () => {
       kind: "loaded",
       data: mockGroupPeople([{ id: "member-3", name: "Kim" }]),
     });
+    prudence.focus();
     fireEvent.click(prudence);
 
     expect(await picker.findByRole("button", { name: "Kim" })).toBeInTheDocument();
     expect(picker.queryByRole("button", { name: "Prudence" })).toBeNull();
+    expect(picker.getByLabelText("Add Players")).toHaveFocus();
   });
 });
 

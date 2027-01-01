@@ -9,9 +9,10 @@ import { ParticipationType } from "@/graphql/enums.generated";
 import type { LogGameAthleteInput, NewAthleteInput } from "@/graphql/inputs.generated";
 import { useChange } from "@/hooks/use-change";
 import { getFormatFromMetadata } from "@/lib/constants";
+import { isFocusLost } from "@/lib/focused-control";
 import { UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { type ChosenPerson, placesOnSide } from "./form/played-game";
 import { PlayerPicker } from "./form/side-people-field";
 import { participantsTitle } from "./participants-title";
@@ -36,6 +37,7 @@ export function AddSomebody({ game, team, viewerId }: AddSomebodyProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [refusals, setRefusals] = useState(0);
   const openerRef = useRef<HTMLButtonElement>(null);
+  const boxRef = useRef<HTMLInputElement>(null);
 
   const hasRoom = team
     ? team.athletes.length < placesOnSide(getFormatFromMetadata(game.metadata) ?? undefined)
@@ -48,6 +50,10 @@ export function AddSomebody({ game, team, viewerId }: AddSomebodyProps) {
     : t("game.participants.addSomebody");
 
   if (isOpen && !isOffered) setIsOpen(false);
+
+  useEffect(() => {
+    if (isOpen && !isSending && isFocusLost()) boxRef.current?.focus();
+  }, [isOpen, isSending, refusals]);
 
   function add({ athlete }: ChosenPerson): void {
     addAthlete(
@@ -77,7 +83,13 @@ export function AddSomebody({ game, team, viewerId }: AddSomebodyProps) {
             <DialogTitle className="pr-8 leading-normal">{title}</DialogTitle>
           </DialogHeader>
           <FieldSet disabled={isSending} className="min-w-0">
-            <OnePersonField game={game} viewerId={viewerId} refusals={refusals} onChoose={add} />
+            <OnePersonField
+              boxRef={boxRef}
+              game={game}
+              viewerId={viewerId}
+              refusals={refusals}
+              onChoose={add}
+            />
           </FieldSet>
         </DialogContent>
       </Dialog>
@@ -86,13 +98,14 @@ export function AddSomebody({ game, team, viewerId }: AddSomebodyProps) {
 }
 
 interface OnePersonFieldProps {
+  boxRef: RefObject<HTMLInputElement | null>;
   game: GameDetailFragment;
   viewerId: string;
   refusals: number;
   onChoose: (person: ChosenPerson) => void;
 }
 
-function OnePersonField({ game, viewerId, refusals, onChoose }: OnePersonFieldProps) {
+function OnePersonField({ boxRef, game, viewerId, refusals, onChoose }: OnePersonFieldProps) {
   const t = useTranslations("common.labels");
   const [text, setText] = useState("");
   const idsInGame = new Set(
@@ -102,6 +115,7 @@ function OnePersonField({ game, viewerId, refusals, onChoose }: OnePersonFieldPr
   return (
     <Field>
       <PlayerPicker
+        boxRef={boxRef}
         text={text}
         onTextChange={setText}
         chosenIds={idsInGame}
