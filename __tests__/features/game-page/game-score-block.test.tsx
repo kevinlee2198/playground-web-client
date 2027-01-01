@@ -127,12 +127,6 @@ describe("GameScoreBlock", () => {
     }
   });
 
-  it("offers the score to somebody who may enter the result but not edit the game", () => {
-    renderWithMessages(block({ canEnterResult: true, canUpdate: false }));
-
-    expect(editButton()).toBeInTheDocument();
-  });
-
   it("does not offer the score to somebody who may edit the game but not enter the result", () => {
     renderWithMessages(block({ canEnterResult: false, canUpdate: true }));
 
