@@ -295,15 +295,15 @@ describe("GameDetailClient live announcements", () => {
     }) as GameDetailFragment;
 
   it.each<[string, StatusAndResult, StatusAndResult, string]>([
-    ["is confirmed", ["COMPLETE", "NOT_CONFIRMED"], ["COMPLETE", "FINAL"], "resultsFinalized"],
-    ["counts at once", ["IN_PROGRESS", null], ["COMPLETE", "FINAL"], "resultsFinalized"],
+    ["is confirmed", ["COMPLETE", "NOT_CONFIRMED"], ["COMPLETE", "FINAL"], "resultFinal"],
+    ["counts at once", ["IN_PROGRESS", null], ["COMPLETE", "FINAL"], "resultFinal"],
     ["is sent and waits", ["IN_PROGRESS", null], ["COMPLETE", "NOT_CONFIRMED"], "gameEnded"],
-    ["is reopened", ["COMPLETE", "FINAL"], ["COMPLETE", "NOT_CONFIRMED"], "resultsUnfinalized"],
+    ["is reopened", ["COMPLETE", "FINAL"], ["COMPLETE", "NOT_CONFIRMED"], "resultReopened"],
     [
       "is reopened before anybody started the game",
       ["COMPLETE", "FORFEIT"],
       ["SCHEDULED", null],
-      "resultsUnfinalized",
+      "resultReopened",
     ],
   ])("announces the result of a league game that %s", (_what, before, after, message) => {
     const { container, rerender } = render(client(leagueGame(...before)));
@@ -530,7 +530,7 @@ describe("GameDetailClient entries", () => {
       "the result was confirmed",
       "a league's game is final",
       { kind: "REGULAR", result: { state: "FINAL" } },
-      "game.live.resultsFinalizedWhileEditing",
+      "game.live.resultFinalWhileEditing",
     ],
     [
       "it can't be done",

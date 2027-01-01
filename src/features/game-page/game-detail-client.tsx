@@ -80,7 +80,7 @@ export function GameDetailClient({
 
     const isSettled = hasSettledLeagueResult(game);
     if (isSettled !== hasSettledLeagueResult(prev)) {
-      message = t(isSettled ? "game.live.resultsFinalized" : "game.live.resultsUnfinalized");
+      message = t(isSettled ? "game.live.resultFinal" : "game.live.resultReopened");
     } else if (prev.gameStatus !== game.gameStatus) {
       if (game.gameStatus === "IN_PROGRESS") {
         message = t("game.live.gameStarted");

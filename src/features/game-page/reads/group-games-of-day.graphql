@@ -18,16 +18,7 @@ fragment GroupGameOfDay on Game {
   sides {
     ...SideName
     score {
-      __typename
-      ... on PointsScore {
-        points
-      }
-      ... on SetsScore {
-        setsWon
-      }
-      ... on TennisScore {
-        setsWon
-      }
+      ...SideTotal
     }
   }
 }

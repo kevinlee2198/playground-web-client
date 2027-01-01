@@ -308,6 +308,25 @@ describe("the acts of a league result", () => {
     );
   });
 
+  it("disables every button while one of them is answered", async () => {
+    const { promise, resolve } =
+      Promise.withResolvers<Awaited<ReturnType<typeof actions.confirmGameResult>>>();
+    vi.mocked(actions.confirmGameResult).mockReturnValue(promise);
+    show({ ...sent, ...ADMIN, canConfirmResult: true });
+
+    press("Confirm");
+
+    await screen.findByRole("button", { name: "Confirming…" });
+    for (const button of screen.getAllByRole("button")) {
+      expect(button).toHaveAttribute("aria-disabled", "true");
+    }
+    await act(async () => resolve({ kind: "failed" }));
+    expect(screen.getByRole("button", { name: "Confirm" })).not.toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+  });
+
   it.each<[string, Game, string]>([
     ["waits", PLAYER, "Send Score"],
     ["counts at once", ADMIN, "Save Score"],
@@ -377,6 +396,26 @@ describe("the acts of a league result", () => {
       }),
     );
   });
+
+  it("closes the question about reopening when somebody else has reopened it", async () => {
+    const { rerender } = show({ ...confirmed, ...ADMIN });
+    press("Reopen");
+    await screen.findByRole("alertdialog");
+
+    await act(async () =>
+      rerender(
+        block({
+          ...league,
+          sides: noScore,
+          result: notConfirmed(),
+          ...ADMIN,
+          canReopenResult: false,
+        }),
+      ),
+    );
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  });
 });
 
 describe("Not Right", () => {
@@ -399,6 +438,15 @@ describe("Not Right", () => {
     expect(screen.getByRole("button", { name: "Not Right" })).toBeInTheDocument();
     expect(actions.reportGameResult).not.toHaveBeenCalled();
     expect(actions.disputeGameResult).not.toHaveBeenCalled();
+  });
+
+  it("names the team that sent the score when it is the second one", () => {
+    show({ ...sent, result: notConfirmed(waiting({ sentBy: { id: "11" } })), ...OTHER_CAPTAIN });
+    press("Not Right");
+
+    expect(
+      screen.getByText("Team Beta sent 21–18. You have not sent anything yet."),
+    ).toBeInTheDocument();
   });
 
   it("sends another score", async () => {

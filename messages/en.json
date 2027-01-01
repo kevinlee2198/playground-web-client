@@ -516,13 +516,13 @@
       "gameStarted": "Game is now live",
       "gameEnded": "Game has ended",
       "gameCancelled": "This game has been cancelled",
-      "resultsFinalized": "The result is final",
-      "resultsUnfinalized": "The result was reopened",
+      "resultFinal": "The result is final",
+      "resultReopened": "The result was reopened",
       "closedForPlayers": "The game is closed for players",
       "openForPlayers": "The game is open for players again",
       "participantAdded": "{name} joined the game",
       "participantRemoved": "A participant left the game",
-      "resultsFinalizedWhileEditing": "The result is final now. Your edits were not saved."
+      "resultFinalWhileEditing": "The result is final now. Your edits were not saved."
     },
     "hero": {
       "showMore": "Show more",

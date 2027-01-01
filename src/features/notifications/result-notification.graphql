@@ -62,19 +62,9 @@ fragment ResultNotificationGame on Game {
 fragment ResultNotificationScore on Game {
   participationType
   sides {
-    id
     ...SideName
     score {
-      __typename
-      ... on PointsScore {
-        points
-      }
-      ... on SetsScore {
-        setsWon
-      }
-      ... on TennisScore {
-        setsWon
-      }
+      ...SideTotal
     }
   }
 }

@@ -105,7 +105,7 @@ Authenticated users see additional context compared to visitors:
 | Volleyball | Kills, aces, blocks, digs, assists, points, hitting percentage |
 | Soccer | Goals, assists, saves, shots on target, shots, yellow cards, red cards |
 
-Game organizers can manage the game (start, end, finalize results, manage editors, transfer ownership).
+Game organizers can manage the game (start, end, enter the result, close it for players, manage editors, transfer ownership).
 
 ### User Profile (`/user/[username]`)
 
@@ -225,5 +225,4 @@ These features have GraphQL schema support but no frontend implementation:
 
 | # | Feature | Schema Evidence | Notes |
 |---|---------|-----------------|-------|
-| 12 | **Game result finalization** | `resultsFinalized` field queried on game detail | Backend has `finalizeGameResults`/`unfinalizeGameResults` mutations. The field is read but it's unclear if organizer-facing lock/unlock buttons are exposed. |
 | 13 | **Stat entry mode** | `StatEntryMode` enum: `OPEN` vs `SELF_REPORT` | Controls whether anyone or only participants can enter stats. May not be exposed in the create/update game forms. |
