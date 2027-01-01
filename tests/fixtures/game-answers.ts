@@ -3,6 +3,8 @@ import {
   GamePageDocument,
   type GamePageQuery,
 } from "@/features/game-page/game-page.generated";
+import type { AnswerGameMutation } from "@/features/game/answers/answer-game.generated";
+import type { AnswerableGameFragment } from "@/features/game/answers/answerable-game.generated";
 import type {
   GameDetailFragment,
   GameWithStatsFragment,
@@ -29,7 +31,16 @@ export function answerMissingGamePage(next: NextFixture) {
   answerViewer(next);
 }
 
-export function mockSavedAnswer({ viewerAthlete = null, ...after }: Partial<MockGame>) {
+type SavedGame = Extract<
+  AnswerGameMutation["answerGame"],
+  { __typename: "AnswerGameResponse" }
+>["game"];
+
+interface SavedAnswer extends Partial<Omit<SavedGame, "viewerAthlete">> {
+  viewerAthlete?: AnswerableGameFragment["viewerAthlete"];
+}
+
+export function mockSavedAnswer({ viewerAthlete = null, ...after }: SavedAnswer) {
   return {
     __typename: "AnswerGameResponse" as const,
     game: {

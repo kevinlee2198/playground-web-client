@@ -8,7 +8,7 @@ import {
 import { NewWeeklyGamePageDocument } from "@/features/group/weekly-game/weekly-game-pages.generated";
 import type { GameAnswer } from "@/graphql/enums.generated";
 import type { CreateGameSeriesInput } from "@/graphql/inputs.generated";
-import { answerGamePage } from "../fixtures/game-answers";
+import { answerGamePage, mockSavedAnswer } from "../fixtures/game-answers";
 import { answer } from "../fixtures/graphql-mock";
 import { answerGroup, answerGroupGames } from "../fixtures/group-answers";
 import { waitUntilLive } from "../fixtures/live-control";
@@ -225,11 +225,7 @@ test("a member is always in, then not, and sees the games it touches", async ({
       const index = games.findIndex(({ id }) => id === input.gameId);
       games[index].own = input.answer;
       revision += 1;
-      return {
-        data: {
-          answerGame: { __typename: "AnswerGameResponse" as const, game: dates()[index] },
-        },
-      };
+      return { data: { answerGame: mockSavedAnswer(dates()[index]) } };
     }),
   );
   await page.goto(GROUP);
