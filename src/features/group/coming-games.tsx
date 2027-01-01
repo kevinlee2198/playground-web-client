@@ -10,9 +10,10 @@ import type { WeeklyGameFragment } from "./weekly-game/weekly-game.generated";
 
 interface ComingGamesProps extends Omit<GroupDatesProps, "onAnswered"> {
   weeklyGames: WeeklyGameFragment[];
+  today: string;
 }
 
-export function ComingGames({ weeklyGames, ...dates }: ComingGamesProps) {
+export function ComingGames({ weeklyGames, today, ...dates }: ComingGamesProps) {
   const t = useTranslations("groups.weekly");
   const [answered, setAnswered] = useState<Record<string, AnsweredGame>>({});
 
@@ -30,7 +31,12 @@ export function ComingGames({ weeklyGames, ...dates }: ComingGamesProps) {
             {t("title")}
           </TypographyH2>
           {weeklyGames.map((weeklyGame) => (
-            <WeeklyGame key={weeklyGame.id} weeklyGame={weeklyGame} answered={answered} />
+            <WeeklyGame
+              key={weeklyGame.id}
+              weeklyGame={weeklyGame}
+              answered={answered}
+              today={today}
+            />
           ))}
         </section>
       ) : null}

@@ -9,9 +9,10 @@ import type { WeeklyGameFragment } from "./weekly-game.generated";
 interface WeeklyGameProps {
   weeklyGame: WeeklyGameFragment;
   answered: Record<string, AnsweredGame>;
+  today: string;
 }
 
-export function WeeklyGame({ weeklyGame, answered }: WeeklyGameProps) {
+export function WeeklyGame({ weeklyGame, answered, today }: WeeklyGameProps) {
   const t = useTranslations();
   const format = useFormatter();
   const { id, name, sportType, everyWeeks, firstDay, lastDay, comingGames } = weeklyGame;
@@ -26,6 +27,7 @@ export function WeeklyGame({ weeklyGame, answered }: WeeklyGameProps) {
       return t("groups.weekly.until", { ...when, day: formatCalendarDay(format, lastDay) });
     }
     if (comingGames.length > 0) return t("groups.weekly.then", when);
+    if (firstDay < today) return t("groups.weekly.every", when);
     return t("groups.weekly.from", { ...when, day: formatCalendarDay(format, firstDay) });
   }
 
@@ -37,7 +39,7 @@ export function WeeklyGame({ weeklyGame, answered }: WeeklyGameProps) {
         </TypographyH3>
         <TypographyMuted className="text-pretty">{whenItIs()}</TypographyMuted>
       </div>
-      <AlwaysIn weeklyGame={weeklyGame} answered={answered} />
+      {weeklyGame.canAlwaysIn ? <AlwaysIn weeklyGame={weeklyGame} answered={answered} /> : null}
       {weeklyGame.canUpdate ? <Regulars weeklyGame={weeklyGame} titleId={titleId} /> : null}
     </div>
   );

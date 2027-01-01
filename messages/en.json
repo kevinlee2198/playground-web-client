@@ -1143,6 +1143,7 @@
         "checkDays": "Check the days and the dates."
       },
       "then": "{weeks, plural, =1 {Then every {days}} other {Then every second week on {days}}}. Answers open two weeks before.",
+      "every": "{weeks, plural, =1 {Every {days}} other {Every second week on {days}}}. Answers open two weeks before.",
       "from": "{weeks, plural, =1 {Every {days}} other {Every second week on {days}}} from {day}. Answers open two weeks before.",
       "until": "{weeks, plural, =1 {Every {days}} other {Every second week on {days}}} until {day}. Answers open two weeks before.",
       "day": {

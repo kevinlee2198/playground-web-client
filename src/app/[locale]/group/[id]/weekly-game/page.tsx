@@ -2,6 +2,7 @@ import { pageFor } from "@/components/playground/page-for";
 import { PageNotLoaded } from "@/components/playground/page-not-loaded";
 import { SignInState } from "@/components/playground/sign-in-state";
 import { TypographyH1, TypographyMuted } from "@/components/ui/typography";
+import { todayAt } from "@/features/group/today-at";
 import { NewWeeklyGame } from "@/features/group/weekly-game/new-weekly-game";
 import { NewWeeklyGamePageDocument } from "@/features/group/weekly-game/weekly-game-pages.generated";
 import { readFor } from "@/lib/graphql/read-for";
@@ -38,10 +39,7 @@ async function renderNewWeeklyGame(params: PageProps["params"]) {
         <TypographyH1 className="text-left text-3xl">{t("one")}</TypographyH1>
         <TypographyMuted className="wrap-anywhere">{group.name}</TypographyMuted>
       </div>
-      <NewWeeklyGame
-        group={group}
-        today={Temporal.Now.plainDateISO(group.timezone).toString()}
-      />
+      <NewWeeklyGame group={group} today={todayAt(group.timezone)} />
     </div>
   );
 }
