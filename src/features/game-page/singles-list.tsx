@@ -207,6 +207,8 @@ export function SinglesList({
         </div>
       ) : null}
 
+      {currentUserId !== null ? <AddSomebody game={game} viewerId={currentUserId} /> : null}
+
       <ChangeQuestion
         open={isAskingToLeave}
         onOpenChange={setIsAskingToLeave}

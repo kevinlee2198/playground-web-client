@@ -16,7 +16,6 @@ import { useChange } from "@/hooks/use-change";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
-import { AddSomebody } from "./add-somebody";
 import { AnswerLists } from "./answer-lists";
 import { AddTeamForm } from "./add-team-form";
 import { PARTICIPANTS_TITLE_ID, participantsTitle } from "./participants-title";
@@ -109,9 +108,6 @@ export function GameParticipants({
           hasNumbers={hasNumbers}
         />
       )}
-      {!isTeamBased && currentUserId !== null ? (
-        <AddSomebody game={game} viewerId={currentUserId} />
-      ) : null}
 
       <AnswerLists
         game={game}

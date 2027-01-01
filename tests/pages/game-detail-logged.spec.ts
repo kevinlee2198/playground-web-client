@@ -245,6 +245,30 @@ test("the organizer puts a friend in the place somebody left, and the score stay
   ]);
 });
 
+test.describe("Add somebody for a missing side, on a phone", () => {
+  test.use({ viewport: { width: 360, height: 800 }, hasTouch: true });
+
+  test("stands clear of the card above it, and a tap opens the dialog without the phone's keyboard", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    answerGamePage(next, mockLoggedGame({ sides: [mockSingles(dev, { id: "side-dev" })] }));
+    await page.goto("/en/game/game-logged-1");
+    const opener = page.getByRole("button", { name: "Add somebody", exact: true });
+    await waitUntilLive(opener);
+    const card = await box(
+      page.locator("div.shadow-card", { has: page.getByRole("link", { name: "Dev", exact: true }) }),
+    );
+    expect((await box(opener)).y - (card.y + card.height)).toBeGreaterThanOrEqual(8);
+
+    await opener.tap();
+    const picker = page.getByRole("dialog", { name: "Add somebody" });
+    await expect(picker).toBeFocused();
+    await picker.getByLabel("Add Players").tap();
+    await expect(picker.getByLabel("Add Players")).toBeFocused();
+  });
+});
+
 test("leaving asks first with the keyboard, also without numbers, and can be cancelled", async ({
   authenticatedPage: page,
   next,

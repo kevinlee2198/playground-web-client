@@ -151,6 +151,16 @@ describe("somebody added to a played game afterwards", () => {
     expect(third).not.toBe(first);
   });
 
+  it("is looked for in an empty box when the dialog is opened again", async () => {
+    renderGame();
+    const picker = openPicker();
+    search(picker, "Jamie");
+    fireEvent.click(picker.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    expect(openPicker().getByLabelText("Add Players")).toHaveValue("");
+  });
+
   it("is not somebody who is in the game already, on either team", async () => {
     readSearchUsers.mockResolvedValue(
       foundPeople(mockFoundUser({ ...priya, id: "bob-id", username: "bob", firstName: "Bob" })),

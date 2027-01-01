@@ -1,7 +1,13 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Field, FieldSet } from "@/components/ui/field";
 import type { GameDetailFragment, GameSideFragment } from "@/features/game/game-detail.generated";
 import { sideName } from "@/features/game/score/side-name";
@@ -64,12 +70,12 @@ export function AddSomebody({ game, side, viewerId, className }: AddSomebodyProp
   if (isOpen && !isOffered) setIsOpen(false);
 
   useEffect(() => {
-    if (isOpen && !isSending && isFocusLost()) boxRef.current?.focus();
-  }, [isOpen, isSending, refusals]);
+    if (refusals > 0 && isFocusLost()) boxRef.current?.focus();
+  }, [refusals]);
 
-  function open(): void {
-    setText("");
-    setIsOpen(true);
+  function changeOpen(willOpen: boolean): void {
+    if (willOpen) setText("");
+    setIsOpen(willOpen);
   }
 
   function add({ athlete }: ChosenPerson): void {
@@ -81,44 +87,45 @@ export function AddSomebody({ game, side, viewerId, className }: AddSomebodyProp
   }
 
   return (
-    <>
+    <Dialog open={isOpen} onOpenChange={isSending ? undefined : changeOpen}>
       {isOffered ? (
-        <Button
+        <DialogTrigger
           ref={openerRef}
-          variant="ghost"
-          onClick={open}
-          aria-label={title}
-          className={cn("min-h-11", className)}
+          render={
+            <Button
+              variant="ghost"
+              aria-label={title}
+              className={cn("min-h-11", className)}
+            />
+          }
         >
           <UserPlus data-icon="inline-start" aria-hidden="true" />
           {t("game.participants.addSomebody")}
-        </Button>
+        </DialogTrigger>
       ) : null}
-      <Dialog open={isOpen} onOpenChange={isSending ? undefined : setIsOpen}>
-        <DialogContent finalFocus={() => openerRef.current ?? participantsTitle()}>
-          <DialogHeader>
-            <DialogTitle className="pr-8 leading-normal">{title}</DialogTitle>
-          </DialogHeader>
-          <FieldSet disabled={isSending} className="min-w-0">
-            <Field>
-              <PlayerPicker
-                boxRef={boxRef}
-                text={text}
-                onTextChange={setText}
-                chosenIds={idsInGame}
-                viewer={{
-                  id: viewerId,
-                  name: t("common.labels.you"),
-                  athlete: { userId: viewerId },
-                }}
-                group={game.group}
-                refusals={refusals}
-                onChoose={add}
-              />
-            </Field>
-          </FieldSet>
-        </DialogContent>
-      </Dialog>
-    </>
+      <DialogContent finalFocus={() => openerRef.current ?? participantsTitle()}>
+        <DialogHeader>
+          <DialogTitle className="pr-8 leading-normal">{title}</DialogTitle>
+        </DialogHeader>
+        <FieldSet disabled={isSending} className="min-w-0">
+          <Field>
+            <PlayerPicker
+              boxRef={boxRef}
+              text={text}
+              onTextChange={setText}
+              chosenIds={idsInGame}
+              viewer={{
+                id: viewerId,
+                name: t("common.labels.you"),
+                athlete: { userId: viewerId },
+              }}
+              group={game.group}
+              refusals={refusals}
+              onChoose={add}
+            />
+          </Field>
+        </FieldSet>
+      </DialogContent>
+    </Dialog>
   );
 }
