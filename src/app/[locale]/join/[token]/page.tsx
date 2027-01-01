@@ -37,7 +37,7 @@ async function renderInvitation(params: PageProps["params"], viewer: Viewer | nu
   const path = read.kind === "loaded" ? communityPath(read.data.community) : null;
   if (read.kind === "notFound" || !path) {
     return (
-      <div className="flex min-h-[50vh] flex-col items-center justify-center px-4">
+      <div className="flex min-h-[50vh] flex-col items-center justify-center px-4 py-8">
         <FocusOnArrival />
         <TypographyH1 className="text-3xl text-balance">{t("membership.join.gone")}</TypographyH1>
       </div>
@@ -57,7 +57,7 @@ async function renderInvitation(params: PageProps["params"], viewer: Viewer | nu
   }
 
   return (
-    <div className="mx-auto flex min-h-[50vh] max-w-md flex-col items-center justify-center gap-6 px-4 text-center">
+    <div className="mx-auto flex min-h-[50vh] max-w-md flex-col items-center justify-center gap-6 px-4 py-8 text-center">
       <div className="flex max-w-full flex-col items-center gap-2">
         <TypographyMuted>{t("membership.join.invitedTo")}</TypographyMuted>
         <TypographyH1 className="max-w-full text-3xl wrap-anywhere">{community.name}</TypographyH1>
