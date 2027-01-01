@@ -76,9 +76,7 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
     const frame = requestAnimationFrame(() => {
       setIsEditing(false);
       toast.add({
-        title: t(
-          isSettled ? "game.live.resultsFinalizedWhileEditing" : "common.outcomes.refused",
-        ),
+        title: t(isSettled ? "game.live.resultFinalWhileEditing" : "common.outcomes.refused"),
         type: "error",
       });
     });

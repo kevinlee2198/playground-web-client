@@ -101,7 +101,7 @@ export function useNewStatEntry(
     );
     if (![...lost].some((id) => roster.has(id))) return;
     toast.add({
-      title: t(isSettled ? "game.live.resultsFinalizedWhileEditing" : "common.outcomes.refused"),
+      title: t(isSettled ? "game.live.resultFinalWhileEditing" : "common.outcomes.refused"),
       type: "error",
     });
   }, [statEntry, sides, currentUserId, enterStats, enterOwnStats, isSettled, t]);
