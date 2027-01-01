@@ -1530,6 +1530,8 @@ test.describe("Game Detail Page", () => {
 
     await expect(page.getByText("The game is closed for players").first()).toBeVisible();
     await expectToKeepFocus(page.locator("#game-status"));
+    await openGameMenu(page);
+    await expect(page.getByRole("menuitem", { name: "Open for Players" })).toBeVisible();
   });
 
   test("authenticated: a person who may join no team sees no Join and no reason", async ({

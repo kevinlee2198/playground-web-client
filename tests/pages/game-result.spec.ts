@@ -233,10 +233,14 @@ for (const { gameStatus, button, name, message } of [
     await enter.press("Enter");
     await page.getByRole("button", { name: "Nobody Counted" }).press("Enter");
     const question = page.getByRole("alertdialog", { name: "Who won?" });
+    const readAgain = page.waitForResponse(
+      (response) => response.request().method() === "POST" && response.url().endsWith("/game-1"),
+    );
     await question.getByRole("button", { name }).press("Enter");
 
     await expect(page.getByText(message).first()).toBeVisible();
     await expect(question).toHaveCount(0);
+    await (await readAgain).finished();
     await expectToKeepFocus(enter);
   });
 }
