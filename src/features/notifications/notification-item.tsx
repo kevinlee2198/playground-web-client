@@ -14,7 +14,7 @@ import { useFormatter, useNow, useTranslations } from "next-intl";
 import { useState } from "react";
 import { ChangedGames } from "./changed-games";
 import { InvitationAnswer } from "./invitation-answer";
-import { MembershipSentence } from "./membership-sentence";
+import { membershipHref, MembershipSentence } from "./membership-sentence";
 import type { NotificationEntryFragment } from "./notification-item.generated";
 
 type FollowRequestAction = "approved" | "declined";
@@ -282,10 +282,15 @@ function getNotificationContent(
         href: null,
       };
     case "InvitationReceivedNotification":
+    case "MemberJoinedNotification":
+    case "MemberRemovedNotification":
+    case "NameTakenNotification":
+    case "TeamPlayerJoinedNotification":
+    case "TeamPlayerLeftNotification":
       return {
         title: null,
         body: <MembershipSentence notification={notification} />,
-        href: null,
+        href: membershipHref(notification),
       };
     default:
       return { title: null, body: tNotif("unknown"), href: null };

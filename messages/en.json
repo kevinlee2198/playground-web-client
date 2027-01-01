@@ -1480,7 +1480,12 @@
         "ReportDecidedNotification": "{actionTaken, select, yes {We looked at your report and took action.} other {We looked at your report and took no action.}}"
       },
       "membership": {
-        "InvitationReceivedNotification": "{hasName, select, yes {<link>{name}</link> invited you} other {You were invited}} to {hasCommunity, select, yes {<link>{community}</link>} other {a group or a league}}"
+        "InvitationReceivedNotification": "{hasName, select, yes {<link>{name}</link> invited you} other {You were invited}} to {hasCommunity, select, yes {<link>{community}</link>} other {a group or a league}}",
+        "MemberJoinedNotification": "{hasName, select, yes {<link>{name}</link>} other {Somebody}} joined {hasCommunity, select, yes {<link>{community}</link>} other {a group or a league}}",
+        "MemberRemovedNotification": "You were removed from <link>{community}</link>",
+        "NameTakenNotification": "{hasTypedName, select, yes {{hasName, select, yes {<link>{name}</link> is {typedName}} other {<link>{typedName}</link> has an account now}}} other {{hasName, select, yes {<link>{name}</link>} other {Somebody}} took a name}} in {hasCommunity, select, yes {<link>{community}</link>} other {a group or a league}}",
+        "TeamPlayerJoinedNotification": "{who, select, you {You are} named {<link>{name}</link> is} other {Somebody is}} on {hasTeam, select, yes {<link>{team}</link> in {league}} other {a team}} now{isCaptain, select, yes {, as captain} other {}}",
+        "TeamPlayerLeftNotification": "{who, select, you {You are} named {<link>{name}</link> is} other {Somebody is}} no longer on {hasTeam, select, yes {<link>{team}</link> in {league}} other {a team}}"
       },
       "invitation": {
         "join": "Join {name}",

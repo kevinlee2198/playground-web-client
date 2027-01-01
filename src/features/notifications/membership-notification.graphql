@@ -10,4 +10,69 @@ fragment MembershipNotification on Notification {
       name
     }
   }
+  ... on MemberJoinedNotification {
+    community {
+      ...CommunityLink
+    }
+    person {
+      name
+    }
+  }
+  ... on MemberRemovedNotification {
+    community {
+      __typename
+      id
+    }
+    communityName
+  }
+  ... on NameTakenNotification {
+    community {
+      ...CommunityLink
+    }
+    member {
+      typedName
+    }
+    by {
+      name
+    }
+  }
+  ... on TeamPlayerJoinedNotification {
+    team {
+      ...NotifiedTeam
+    }
+    player {
+      captain
+      person {
+        ...NotifiedPlayer
+      }
+    }
+  }
+  ... on TeamPlayerLeftNotification {
+    team {
+      ...NotifiedTeam
+    }
+    player {
+      person {
+        ...NotifiedPlayer
+      }
+    }
+  }
+}
+
+fragment NotifiedTeam on LeagueTeam {
+  id
+  name
+  season {
+    league {
+      id
+      name
+    }
+  }
+}
+
+fragment NotifiedPlayer on Person {
+  name
+  user {
+    username
+  }
 }
