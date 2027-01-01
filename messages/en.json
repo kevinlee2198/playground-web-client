@@ -1144,7 +1144,7 @@
       },
       "change": {
         "touches": "{count, plural, one {{games} changes too, and the people in it} other {{games} change too, and the people in them}} are told of a new time or place.",
-        "leaves": "{count, plural, one {{games} was changed by hand and keeps its own values.} other {{games} were changed by hand and keep their own values.}}",
+        "leaves": "What was changed by hand on {games} stays.",
         "teamsKeepFormat": "A game that has teams keeps its format."
       },
       "skip": {

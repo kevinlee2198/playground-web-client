@@ -58,7 +58,7 @@ beforeEach(() => {
   });
 });
 
-it("names the games a change touches, and those that keep their own values", () => {
+it("names the games a change touches, and those that keep what was changed by hand", () => {
   open({
     comingGames: [
       mockTouchedGame("a", "2031-01-09"),
@@ -70,7 +70,7 @@ it("names the games a change touches, and those that keep their own values", () 
 
   expect(
     screen.getByText(
-      "January 9 and January 16 change too, and the people in them are told of a new time or place. January 23 was changed by hand and keeps its own values.",
+      "January 9, January 16, and January 23 change too, and the people in them are told of a new time or place. What was changed by hand on January 23 stays.",
     ),
   ).toBeInTheDocument();
 });

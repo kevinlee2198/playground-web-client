@@ -75,7 +75,7 @@ function TouchedGames({ games }: { games: OpenedWeeklyGameFragment["comingGames"
   }
 
   const sentences = [
-    sentenceAbout(scheduled.filter(({ changedByHand }) => !changedByHand), "touches"),
+    sentenceAbout(scheduled, "touches"),
     sentenceAbout(scheduled.filter(({ changedByHand }) => changedByHand), "leaves"),
   ]
     .filter(Boolean)

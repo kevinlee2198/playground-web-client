@@ -292,7 +292,9 @@ test("an organizer changes a weekly game, skips one evening and takes it back, a
 
   const save = page.getByRole("button", { name: "Save" });
   await waitUntilLive(save);
-  await expect(page.getByText(/^January 9 changes too.* January 16 was changed by hand/)).toBeVisible();
+  await expect(
+    page.getByText(/^January 9 and January 16 change too.* changed by hand on January 16 stays/),
+  ).toBeVisible();
   await page.getByRole("textbox", { name: "Name" }).fill("Evening run");
   await save.click();
   await expect(page).toHaveURL(new RegExp(`${GROUP}$`));
