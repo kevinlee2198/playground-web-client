@@ -11,6 +11,10 @@ interface PageTab {
   content: ReactNode;
 }
 
+export function pagePanelId(tab: string) {
+  return `page-panel-${tab}`;
+}
+
 export function PageTabs({ tabs }: { tabs: [PageTab, ...PageTab[]] }) {
   const { latestParams, changeParams } = useLatestParams();
   const asked = latestParams.get("tab");
@@ -30,7 +34,13 @@ export function PageTabs({ tabs }: { tabs: [PageTab, ...PageTab[]] }) {
       </TabsList>
       <ChosenContent>
         {tabs.map(({ value, content }) => (
-          <TabsContent key={value} value={value} keepMounted className="mt-4">
+          <TabsContent
+            key={value}
+            id={pagePanelId(value)}
+            value={value}
+            keepMounted
+            className="mt-4"
+          >
             {content}
           </TabsContent>
         ))}

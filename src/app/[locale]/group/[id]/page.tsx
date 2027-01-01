@@ -60,19 +60,19 @@ async function renderGroup(params: PageProps["params"]) {
   ].filter(Boolean);
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
-      <FocusOnArrival />
-      <div className="mb-6 flex items-start justify-between gap-4">
-        <div className="min-w-0 space-y-2">
-          <TypographyH1 id={HEADING_ID} className="text-left text-3xl wrap-anywhere">
-            {group.name}
-          </TypographyH1>
-          {details.length > 0 ? <TypographyMuted>{details.join(" · ")}</TypographyMuted> : null}
+    <LatestParamsProvider>
+      <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
+        <FocusOnArrival />
+        <div className="mb-6 flex items-start justify-between gap-4">
+          <div className="min-w-0 space-y-2">
+            <TypographyH1 id={HEADING_ID} className="text-left text-3xl wrap-anywhere">
+              {group.name}
+            </TypographyH1>
+            {details.length > 0 ? <TypographyMuted>{details.join(" · ")}</TypographyMuted> : null}
+          </div>
+          <GroupActions group={group} />
         </div>
-        <GroupActions group={group} />
-      </div>
 
-      <LatestParamsProvider>
         <PageTabs
           tabs={[
             {
@@ -110,7 +110,7 @@ async function renderGroup(params: PageProps["params"]) {
             },
           ]}
         />
-      </LatestParamsProvider>
-    </div>
+      </div>
+    </LatestParamsProvider>
   );
 }

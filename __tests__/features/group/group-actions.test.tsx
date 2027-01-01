@@ -14,19 +14,35 @@ vi.mock("@/i18n/navigation", () => ({
   Link: ({ onNavigate: _onNavigate, ...props }: React.ComponentProps<"a"> & { onNavigate?: () => void }) => (
     <a {...props} />
   ),
+  usePathname: () => "/group/group-1",
   useRouter: () => ({ push, replace, refresh: vi.fn() }),
+}));
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 import { closeGroup, renameGroup } from "@/features/group/actions";
 import { GroupActions } from "@/features/group/group-actions";
 import { leaveCommunity } from "@/features/membership/actions";
+import { LatestParamsProvider } from "@/hooks/use-latest-params";
 import { mockGroup } from "../../../tests/fixtures/mock-data/group-page";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 const ORGANIZER = { canUpdate: true, canLeave: false };
 
+const pushState = vi.spyOn(window.history, "pushState");
+
+function ActionsOf(group: Parameters<typeof mockGroup>[0]) {
+  return (
+    <LatestParamsProvider>
+      <GroupActions group={mockGroup(group)} />
+    </LatestParamsProvider>
+  );
+}
+
 async function openMenu(group: Parameters<typeof mockGroup>[0] = {}) {
-  renderWithMessages(<GroupActions group={mockGroup(group)} />);
+  renderWithMessages(<ActionsOf {...group} />);
   fireEvent.click(screen.getByRole("button", { name: "More options" }));
   return (await screen.findAllByRole("menuitem")).map((item) => item.textContent);
 }
@@ -60,7 +76,7 @@ it.each([
 });
 
 it("has no menu for somebody who can do nothing, as the organizer of a closed group", () => {
-  renderWithMessages(<GroupActions group={mockGroup({ canLeave: false })} />);
+  renderWithMessages(<ActionsOf canLeave={false} />);
 
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
 });
@@ -131,12 +147,12 @@ it("closes the group only after the question", async () => {
 });
 
 it("takes the question away when the group turns out to be closed already", async () => {
-  const { rerender } = renderWithMessages(<GroupActions group={mockGroup(ORGANIZER)} />);
+  const { rerender } = renderWithMessages(<ActionsOf {...ORGANIZER} />);
   fireEvent.click(screen.getByRole("button", { name: "More options" }));
   fireEvent.click(await screen.findByRole("menuitem", { name: "Close the group" }));
   await screen.findByRole("alertdialog");
 
-  rerender(<GroupActions group={mockGroup({ canUpdate: false, canLeave: false })} />);
+  rerender(<ActionsOf canUpdate={false} canLeave={false} />);
 
   await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
 });
@@ -162,7 +178,7 @@ it("leads the only organizer to the people instead of leaving", async () => {
   });
   await press("Show the people");
 
-  expect(push).toHaveBeenCalledExactlyOnceWith("/group/group-1?tab=people");
+  expect(pushState).toHaveBeenCalledExactlyOnceWith(null, "", "?tab=people");
   expect(leaveCommunity).not.toHaveBeenCalled();
   await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
 });

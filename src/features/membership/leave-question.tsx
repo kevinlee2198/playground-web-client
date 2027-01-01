@@ -2,9 +2,11 @@
 
 import { useMoveOn } from "@/components/playground/arrival";
 import { ChangeQuestion } from "@/components/playground/change-question";
+import { pagePanelId } from "@/components/playground/page-tabs";
 import { useChange } from "@/hooks/use-change";
-import { useRouter } from "@/i18n/navigation";
+import { useLatestParams } from "@/hooks/use-latest-params";
 import { useTranslations } from "next-intl";
+import { useRef } from "react";
 import { leaveCommunity } from "./actions";
 
 interface LeaveQuestionProps {
@@ -25,13 +27,13 @@ export function LeaveQuestion({
   finalFocus,
 }: LeaveQuestionProps) {
   const t = useTranslations();
-  const router = useRouter();
+  const { changeParams } = useLatestParams();
+  const showsPeople = useRef(false);
   const moveOn = useMoveOn();
   const [isSaving, send] = useChange();
   const dialog = { open, onOpenChange: onClose, isSending: isSaving, finalFocus };
 
   if (!canLeave) {
-    const page = "groupId" in of ? `/group/${of.groupId}` : `/league/${of.leagueId}`;
     return (
       <ChangeQuestion
         {...dialog}
@@ -39,8 +41,14 @@ export function LeaveQuestion({
         description={t("membership.onlyOrganizer.description")}
         confirmLabel={t("membership.onlyOrganizer.action")}
         onConfirm={() => {
+          showsPeople.current = true;
+          changeParams({ tab: "people" }, "withoutReading");
           onClose();
-          router.push(`${page}?tab=people`);
+        }}
+        finalFocus={() => {
+          const people = showsPeople.current && document.getElementById(pagePanelId("people"));
+          showsPeople.current = false;
+          return people || finalFocus();
         }}
       />
     );

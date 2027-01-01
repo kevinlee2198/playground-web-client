@@ -182,6 +182,26 @@ test("after somebody is removed the focus is on the next person, or on the one b
   }
 });
 
+test("the only organizer of a league comes to its people in the season that was chosen", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  const seasons = ["72", "71"].map((id) => ({ node: { id, name: `Season ${id}` } }));
+  answerLeague(next, { viewerMember: { id: ada.id }, seasons: { edges: seasons } });
+  answerSeason(next);
+  answerLeagueMembers(next, () => [ada]);
+  await page.goto("/en/league/autumn-league?season=71");
+  const menu = page.getByRole("button", { name: "More options" });
+  await waitUntilLive(menu);
+
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Leave the league" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Show the people" }).click();
+
+  await expect(page).toHaveURL(/\/en\/league\/autumn-league\?season=71&tab=people$/);
+  await expect(page.getByRole("tabpanel", { name: "People" })).toBeFocused();
+});
+
 test("an organizer of a league invites somebody, and makes a member scorekeeper", async ({
   authenticatedPage: page,
   next,

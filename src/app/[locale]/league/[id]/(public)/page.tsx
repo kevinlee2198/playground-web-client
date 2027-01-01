@@ -80,16 +80,16 @@ async function renderLeague(
 
   const t = await getTranslations();
   return (
-    <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
-      <div className="flex items-start justify-between gap-4">
-        <TypographyH1 id={HEADING_ID} className="min-w-0 text-left text-3xl wrap-anywhere">
-          {league.name}
-        </TypographyH1>
-        {league.viewerMember ? (
-          <LeagueActions leagueId={league.id} canLeave={league.canLeave} />
-        ) : null}
-      </div>
-      <LatestParamsProvider>
+    <LatestParamsProvider>
+      <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
+        <div className="flex items-start justify-between gap-4">
+          <TypographyH1 id={HEADING_ID} className="min-w-0 text-left text-3xl wrap-anywhere">
+            {league.name}
+          </TypographyH1>
+          {league.viewerMember ? (
+            <LeagueActions leagueId={league.id} canLeave={league.canLeave} />
+          ) : null}
+        </div>
         <div className="mt-2 mb-6 flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
           <TypographyMuted className="flex items-center gap-1.5">
             <SportIcon sportType={league.sportType} size="sm" />
@@ -150,8 +150,8 @@ async function renderLeague(
         ) : (
           <NothingYet missing="games.none" />
         )}
-      </LatestParamsProvider>
-    </div>
+      </div>
+    </LatestParamsProvider>
   );
 }
 
