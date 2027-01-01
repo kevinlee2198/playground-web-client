@@ -1411,6 +1411,22 @@
     "titleWithNew": "Notifications, {number} new",
     "empty": "All caught up.",
     "templates": {
+      "result": {
+        "title": {
+          "GameResultReportedNotification": "Score Sent",
+          "GameResultDisputedNotification": "Score Called Wrong",
+          "GameResultConfirmedNotification": "Score Confirmed",
+          "GameResultReopenedNotification": "Result Reopened",
+          "GameForfeitedNotification": "Game Forfeited"
+        },
+        "body": {
+          "GameResultReportedNotification": "{asks, select, yes {<link>{score}</link>. Right?{hasTime, select, yes { Final {time} unless somebody objects.} other {}}} other {<link>{name}</link> sent the score of {hasGame, select, yes {a {sportType} game on {date}} other {a game}}}}",
+          "GameResultDisputedNotification": "<link>{name}</link> said the score of {hasGame, select, yes {a {sportType} game on {date}} other {a game}} was wrong",
+          "GameResultConfirmedNotification": "{hasScore, select, yes {<link>{score}</link>. Confirmed} other {The score of {hasGame, select, yes {a <link>{sportType}</link> game on {date}} other {a game}} was confirmed}}{hasName, select, yes { by {name}} other {. Nobody objected for 7 days.}}",
+          "GameResultReopenedNotification": "<link>{name}</link> reopened the result of {hasGame, select, yes {a {sportType} game on {date}} other {a game}}{isAhead, select, yes {. It's on after all.} other {}}",
+          "GameForfeitedNotification": "{isForfeit, select, yes {<link>{sportType}</link>, {date}: Forfeit. {outcome}} other {{hasGame, select, yes {A <link>{sportType}</link> game on {date}} other {A game}} was forfeited}}"
+        }
+      },
       "title": {
         "NewFollowerNotification": "New Follower",
         "GameStartedNotification": "Game Started",

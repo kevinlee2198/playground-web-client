@@ -2,13 +2,13 @@
 
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { sideName } from "@/features/game/score/side-name";
+import { useFormatCountsAt } from "@/features/game/score/use-format-counts-at";
 import { TypographyMuted } from "@/components/ui/typography";
-import { useFormatForViewer } from "@/hooks/use-format-for-viewer";
 import { useTranslations } from "next-intl";
 
 export function WaitingScore({ game }: { game: GameDetailFragment }) {
   const t = useTranslations();
-  const format = useFormatForViewer();
+  const formatCountsAt = useFormatCountsAt();
 
   const waiting = game.result?.waiting;
   const senderSide = game.sides.find(({ id }) => id === waiting?.sentBy.id);
@@ -22,10 +22,8 @@ export function WaitingScore({ game }: { game: GameDetailFragment }) {
     if (isDisputed) return t("game.result.disputed");
     if (!countsAt) return t("game.result.waiting", { sender, other });
 
-    const date = new Date(countsAt);
-    const day = format(date, { weekday: "long" });
-    const time = format(date, { hour: "numeric", minute: "2-digit" });
-    return day ? t("game.result.waitingUntil", { sender, other, time: `${day} ${time}` }) : null;
+    const time = formatCountsAt(countsAt);
+    return time ? t("game.result.waitingUntil", { sender, other, time }) : null;
   }
 
   return (

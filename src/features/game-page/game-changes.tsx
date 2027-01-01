@@ -195,7 +195,7 @@ function ChangeEntry({ change, game }: GameChangesProps & { change: GameChangeFr
         {renderLine()}
       </TypographyP>
       {note ? (
-        <TypographyBlockquote className="mt-1 pl-3 whitespace-pre-line">
+        <TypographyBlockquote className="my-1 pl-3 whitespace-pre-line">
           {note}
         </TypographyBlockquote>
       ) : null}

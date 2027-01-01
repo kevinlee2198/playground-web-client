@@ -1,0 +1,84 @@
+fragment ResultNotification on Notification {
+  __typename
+  ... on GameResultReportedNotification {
+    game {
+      ...ResultNotificationGame
+      ...ResultNotificationScore
+      result {
+        waiting {
+          countsAt
+        }
+      }
+    }
+    reporter {
+      name
+    }
+  }
+  ... on GameResultDisputedNotification {
+    game {
+      ...ResultNotificationGame
+    }
+    disputedBy {
+      name
+    }
+    note
+  }
+  ... on GameResultConfirmedNotification {
+    game {
+      ...ResultNotificationGame
+      ...ResultNotificationScore
+      result {
+        state
+      }
+    }
+    confirmedBy {
+      name
+    }
+  }
+  ... on GameResultReopenedNotification {
+    game {
+      ...ResultNotificationGame
+      gameStatus
+    }
+    reopenedBy {
+      name
+    }
+    reason
+  }
+  ... on GameForfeitedNotification {
+    game {
+      ...ResultNotificationGame
+      ...GameResult
+      sides {
+        id
+        ...SideName
+      }
+    }
+  }
+}
+
+fragment ResultNotificationGame on Game {
+  id
+  sportType
+  ...GamePlan
+}
+
+fragment ResultNotificationScore on Game {
+  participationType
+  sides {
+    id
+    ...SideName
+    score {
+      __typename
+      ... on PointsScore {
+        points
+      }
+      ... on SetsScore {
+        setsWon
+      }
+      ... on TennisScore {
+        setsWon
+      }
+    }
+  }
+}

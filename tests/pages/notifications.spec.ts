@@ -15,6 +15,7 @@ import { answer } from "../fixtures/graphql-mock";
 import { buildConnection } from "../fixtures/mock-data/connection";
 import { mockFollowRequestNotification } from "../fixtures/mock-data/follow-requests";
 import { mockGame, startInNewYork } from "../fixtures/mock-data/games";
+import { noticeOfReported } from "../fixtures/mock-data/result-notices";
 import { serveNotificationEvents } from "../fixtures/notification-events";
 
 const started: NotificationEntryFragment = {
@@ -261,6 +262,14 @@ test.describe("Notifications", () => {
           user: { displayName: "Ben" },
           game: { ...plan, id: "cannot", places: 10, answers },
         },
+      ],
+      [
+        "reported",
+        /Reds 21, Blues 18\. Right\? Final \w+day \d+:05\s[AP]M unless somebody objects\./,
+        noticeOfReported({
+          ...entry,
+          game: { id: "reported", result: { waiting: { countsAt: "2027-01-08T19:05:00Z" } } },
+        }),
       ],
     ];
     answerNotifications(next, () => notices.map(([, , notice]) => notice));
