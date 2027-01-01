@@ -20,8 +20,12 @@ interface NewGamePageProps {
 
 export function NewGamePage({ way, children }: NewGamePageProps) {
   const t = useTranslations("game");
-  const venue = useSearchParams().get("venue");
-  const kept = venue ? `?${new URLSearchParams({ venue })}` : "";
+  const asked = useSearchParams();
+  const kept = new URLSearchParams();
+  for (const name of ["venue", "group"]) {
+    const value = asked.get(name);
+    if (value) kept.set(name, value);
+  }
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">
@@ -36,7 +40,7 @@ export function NewGamePage({ way, children }: NewGamePageProps) {
         {WAYS.map(({ name, href }) => (
           <Link
             key={name}
-            href={`${href}${kept}`}
+            href={kept.size > 0 ? `${href}?${kept}` : href}
             replace
             aria-current={name === way ? "page" : undefined}
             className={cn(

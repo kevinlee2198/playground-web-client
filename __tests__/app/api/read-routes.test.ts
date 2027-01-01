@@ -9,6 +9,7 @@ import { APP_URL, createCookieJar, createSignedInJar, loadAuth, type CookieJar }
 import { runRouteHandler } from "../../helpers/next-request";
 import { buildConnection } from "../../../tests/fixtures/mock-data/connection";
 import { MADE_UP_TOKEN } from "../../../tests/fixtures/mock-data/games";
+import { mockGroupGamesOfDay, mockGroupPeople } from "../../../tests/fixtures/mock-data/groups";
 import { mockDecision } from "../../../tests/fixtures/mock-data/reports";
 import { mockMyLeagues, mockSeasonGames } from "../../../tests/fixtures/mock-data/league";
 
@@ -68,6 +69,7 @@ it.each([
   ["feed-games", () => import("@/app/api/read/feed-games/route")],
   ["follow-requests", () => import("@/app/api/read/follow-requests/route")],
   ["game-members", () => import("@/app/api/read/game-members/route")],
+  ["group-people", () => import("@/app/api/read/group-people/route")],
   ["groups-to-add-to", () => import("@/app/api/read/groups-to-add-to/route")],
   ["guests", () => import("@/app/api/read/guests/route")],
   ["mutual-follows", () => import("@/app/api/read/mutual-follows/route")],
@@ -108,6 +110,7 @@ const guests = {
   edges: [{ node: { id: "71", displayName: "Gus" } }],
   pageInfo: { hasNextPage: false, endCursor: null },
 };
+const groupPeople = mockGroupPeople([{ id: "81", name: "Jamie" }]);
 const notAnswered = {
   edges: [{ node: { id: "81", person: { name: "Ada", user: null } } }],
   pageInfo: { hasNextPage: false, endCursor: null },
@@ -138,7 +141,16 @@ it.each([
     data: { me: { guests } },
     list: guests,
     asksFor:
-      "($search:String$after:String){me{guests(search:$search first:20 after:$after){",
+      "($search:String$first:Int=20$after:String){me{guests(search:$search first:$first after:$after){",
+  },
+  {
+    path: "group-people",
+    load: () => import("@/app/api/read/group-people/route"),
+    variables: { groupId: "group-1", nameContains: "Jam", first: 5, after: "cursor-20" },
+    data: { group: { members: groupPeople } },
+    list: groupPeople,
+    asksFor:
+      "{group(id:$groupId){members(first:$first after:$after filter:{nameContains:$nameContains}){",
   },
   {
     path: "not-answered",
@@ -226,6 +238,26 @@ it.each([
       query: expect.stringContaining(asksFor),
     }),
   ]);
+});
+
+it("group-games-of-day gives the games of a day to a person who is signed in, and asks anyone else to", async () => {
+  const games = mockGroupGamesOfDay([]);
+  const call = {
+    path: "group-games-of-day",
+    load: () => import("@/app/api/read/group-games-of-day/route"),
+    variables: { groupId: "group-1", day: "2026-12-29", timezone: "America/New_York" },
+  };
+  const { result, sent } = await readAs(signedIn, call, { group: { games } });
+  expect(result).toEqual({ kind: "loaded", data: games });
+  expect(sent).toEqual([
+    expect.objectContaining({
+      hasToken: true,
+      query: expect.stringContaining("{group(id:$groupId){games(filter:$filter first:20){"),
+    }),
+  ]);
+
+  const visit = await readAs(createCookieJar(), call);
+  expect(visit).toEqual({ result: { kind: "signIn" }, sent: [] });
 });
 
 const moreGames = basketballGameList();

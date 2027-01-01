@@ -1,0 +1,33 @@
+query GroupGamesOfDay($groupId: ID!, $filter: GamesOfInput!) {
+  group(id: $groupId) {
+    games(filter: $filter, first: 20) {
+      edges {
+        node {
+          ...GroupGameOfDay
+        }
+      }
+    }
+  }
+}
+
+fragment GroupGameOfDay on Game {
+  id
+  ...GamePlan
+  gameStatus
+  sportType
+  sides {
+    ...SideName
+    score {
+      __typename
+      ... on PointsScore {
+        points
+      }
+      ... on SetsScore {
+        setsWon
+      }
+      ... on TennisScore {
+        setsWon
+      }
+    }
+  }
+}

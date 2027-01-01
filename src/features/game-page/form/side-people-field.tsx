@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { TypographySmall } from "@/components/ui/typography";
+import type { GroupToAddToFragment } from "@/features/game-page/reads/groups-to-add-to.generated";
 import { FoundPerson } from "@/features/search/found-person";
 import { PeopleSearch } from "@/features/search/people-search";
 import { useSearch } from "@/features/search/use-search-results";
@@ -11,10 +12,13 @@ import { useFocusAfterRow } from "@/hooks/use-focus-after-row";
 import { TYPED_NAME_MAX_LENGTH } from "@/lib/constants";
 import { UserPlus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useId, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { GroupPeople } from "./group-people";
 import type { ChosenPerson } from "./played-game";
-import { searchPlayers } from "./search-players";
+import { playerSearch } from "./search-players";
+
+const MOST_OF_EACH_KIND = 5;
 
 interface SidePeopleFieldProps {
   headingId: string;
@@ -25,6 +29,8 @@ interface SidePeopleFieldProps {
   places: number;
   chosenIds: ReadonlySet<string>;
   viewer: ChosenPerson;
+  group: GroupToAddToFragment | null;
+  refusals: number;
   complaint: string | null;
 }
 
@@ -37,6 +43,8 @@ export function SidePeopleField({
   places,
   chosenIds,
   viewer,
+  group,
+  refusals,
   complaint,
 }: SidePeopleFieldProps) {
   const t = useTranslations();
@@ -44,8 +52,9 @@ export function SidePeopleField({
   const errorId = `${id}-error`;
   const boxRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
-  const search = useSearch(text, 10, searchPlayers);
-  const [justAdded, setJustAdded] = useState<string | null>(null);
+  const searchPlayers = useMemo(() => playerSearch(viewer.id, group?.id), [viewer.id, group?.id]);
+  const search = useSearch(text, MOST_OF_EACH_KIND, searchPlayers);
+  const [justAdded, setJustAdded] = useState<ChosenPerson | null>(null);
 
   const hasRoom = people.length < places;
   const typedName = text.trim();
@@ -54,14 +63,19 @@ export function SidePeopleField({
   const isInvalid = complaint !== null || undefined;
   const describedBy = isInvalid && errorId;
 
-  function choose(person: ChosenPerson) {
+  function choose(person: ChosenPerson, nextToFocus?: HTMLElement) {
+    const topOfNext = () => nextToFocus?.getBoundingClientRect().top ?? 0;
+    const topBefore = topOfNext();
     flushSync(() => {
       onChange([...people, person]);
       onTextChange("");
-      setJustAdded(person.name);
+      setJustAdded(person);
     });
+    const moved = topOfNext() - topBefore;
+    if (boxRef.current && moved !== 0) window.scrollBy({ top: moved, behavior: "instant" });
     const added = listRef.current?.querySelector<HTMLElement>("li:last-child button");
-    (boxRef.current ?? added)?.focus();
+    const box = boxRef.current;
+    (box ? (nextToFocus ?? box) : added)?.focus();
   }
 
   function remove(person: ChosenPerson) {
@@ -72,7 +86,13 @@ export function SidePeopleField({
   return (
     <Field data-invalid={isInvalid}>
       <div role="status" className="sr-only w-px!">
-        {justAdded ? t("game.played.personAdded", { name: justAdded }) : null}
+        {justAdded ? (
+          <span key={justAdded.id}>
+            {justAdded.id === viewer.id
+              ? t("game.played.youAdded")
+              : t("game.played.personAdded", { name: justAdded.name })}
+          </span>
+        ) : null}
       </div>
       {people.length > 0 ? (
         <ul ref={listRef} aria-labelledby={headingId}>
@@ -119,6 +139,20 @@ export function SidePeopleField({
               aria-describedby={describedBy}
             />
           </PeopleSearch>
+        </>
+      ) : null}
+      {group ? (
+        <GroupPeople
+          key={`${group.id} ${refusals}`}
+          group={group}
+          viewerId={viewer.id}
+          chosenIds={chosenIds}
+          onChoose={choose}
+          isHidden={!hasRoom || typedName !== ""}
+        />
+      ) : null}
+      {hasRoom ? (
+        <>
           {isNameTooLong ? (
             <FieldError>{t("common.errors.tooLong", { max: TYPED_NAME_MAX_LENGTH })}</FieldError>
           ) : null}

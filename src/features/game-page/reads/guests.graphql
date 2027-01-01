@@ -1,6 +1,6 @@
-query Guests($search: String, $after: String) {
+query Guests($search: String, $first: Int = 20, $after: String) {
   me {
-    guests(search: $search, first: 20, after: $after) {
+    guests(search: $search, first: $first, after: $after) {
       edges {
         node {
           id

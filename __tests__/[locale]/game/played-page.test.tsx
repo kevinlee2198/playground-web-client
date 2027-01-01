@@ -4,8 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 import { SIGNED_IN } from "../../helpers/token-results";
 
-const { authExchange, notFound, formProps, address } = vi.hoisted(() => ({
+const { authExchange, loadGroupsToAddTo, notFound, formProps, address } = vi.hoisted(() => ({
   authExchange: vi.fn(),
+  loadGroupsToAddTo: vi.fn(),
   notFound: vi.fn(() => {
     throw new Error("not found");
   }),
@@ -16,6 +17,7 @@ const { authExchange, notFound, formProps, address } = vi.hoisted(() => ({
 vi.mock("@/components/auth/load-viewer-id", () => ({
   loadViewerId: async () => ({ kind: "loaded", data: "me" }),
 }));
+vi.mock("@/features/game-page/reads/load-groups-to-add-to", () => ({ loadGroupsToAddTo }));
 vi.mock("@/lib/graphql/request", () => ({ authExchange }));
 vi.mock("@/lib/graphql/access-token", () => ({ readToken: async () => SIGNED_IN }));
 vi.mock("@/components/auth/load-account-state", () => import("../../helpers/active-account"));
@@ -41,6 +43,7 @@ vi.mock("@/features/game-page/form/played-game-form", () => ({
 }));
 
 import PlayedGamePage from "@/app/[locale]/game/played/page";
+import { sundayTennis, tuesdayHoops } from "../../../tests/fixtures/mock-data/groups";
 import { mockVenue } from "../../../tests/fixtures/mock-data/venue";
 
 async function open(query: string) {
@@ -53,6 +56,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
   authExchange.mockResolvedValue({ kind: "answer", data: { venue: mockVenue() }, errors: [] });
+  loadGroupsToAddTo.mockResolvedValue({ kind: "loaded", data: [tuesdayHoops, sundayTennis] });
 });
 
 describe("the page for a played game", () => {
@@ -73,6 +77,8 @@ describe("the page for a played game", () => {
       sportType: undefined,
       format: undefined,
       day: undefined,
+      groups: [tuesdayHoops, sundayTennis],
+      openedFrom: undefined,
       ...expected,
     });
   });
@@ -85,6 +91,26 @@ describe("the page for a played game", () => {
       "href",
       "/game?venue=9",
     );
+  });
+
+  it("opens with the person's groups and the one of the address, and takes it along to planning", async () => {
+    await open("venue=9&group=group-2");
+
+    expect(formProps.mock.lastCall![0]).toMatchObject({
+      groups: [tuesdayHoops, sundayTennis],
+      openedFrom: sundayTennis,
+    });
+    expect(screen.getByRole("link", { name: "Plan a game" })).toHaveAttribute(
+      "href",
+      "/game?venue=9&group=group-2",
+    );
+  });
+
+  it("opens without the groups when they could not be read", async () => {
+    loadGroupsToAddTo.mockResolvedValue({ kind: "failed" });
+    await open("group=group-2");
+
+    expect(formProps.mock.lastCall![0]).toMatchObject({ groups: null, openedFrom: undefined });
   });
 
   it("is not found for a venue that does not exist", async () => {

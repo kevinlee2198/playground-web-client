@@ -13,13 +13,12 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { getFormats, getPlacesAtFirst, type SportFormat } from "@/lib/constants";
 import { localDateTimeIn } from "@/lib/game-date";
 import { pickedVenue, placeInputOf } from "@/lib/place";
-import { GameAudience } from "@/features/game/game-audience";
 import { type GameRules, getRules } from "@/features/game/game-rules";
 import type { GroupToAddToFragment } from "@/features/game-page/reads/groups-to-add-to.generated";
 import { useForm, useSelector } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
-import { plannedAudience } from "./audience-choices";
+import { newGameAudience } from "./audience-choices";
 import {
   Consequence,
   createGameFormSchema,
@@ -30,11 +29,11 @@ import {
   SportField,
 } from "./game-form-fields";
 import { GameRuleField, GameRulesSection } from "./game-rule-fields";
-import { GroupField, GroupFieldReadHere } from "./group-field";
+import { GroupField } from "./group-field";
 import { PlaceFields } from "./place-fields";
 import { sportInput } from "./sport-input";
 import { StatEntryModeRadioGroup } from "./stat-entry-mode-radio-group";
-import { VisibilityRadioGroup } from "./visibility-radio-group";
+import { VisibilityField } from "./visibility-field";
 
 function playedGameHref(
   localStart: string,
@@ -67,10 +66,6 @@ export function CreateGameForm({
   const [isInputRefused, setIsInputRefused] = useState(false);
   const [areRulesOpen, setAreRulesOpen] = useState(false);
 
-  function asReadLast(group: GroupToAddToFragment | null) {
-    return groups?.find(({ id }) => id === group?.id) ?? group;
-  }
-
   const formRef = useRef<HTMLFormElement>(null);
   const form = useForm({
     defaultValues: {
@@ -87,7 +82,7 @@ export function CreateGameForm({
     },
     validators: { onSubmit: createGameFormSchema(t) },
     onSubmit: ({ value }) => {
-      const { visibility } = plannedAudience(asReadLast(value.group), value.visibility);
+      const { visibility } = newGameAudience({ ...value, groups, isRecorded: false });
       const isOnlyForGroup = value.group && visibility === GameVisibility.PRIVATE;
       const input: CreateGameInput = {
         requestId,
@@ -117,10 +112,12 @@ export function CreateGameForm({
   const now = localDateTimeIn(useNowByMinute(), deviceTimeZone());
   const selectedGroup = useSelector(form.store, (s) => s.values.group);
   const pickedVisibility = useSelector(form.store, (s) => s.values.visibility);
-  const { home, choices, visibility } = plannedAudience(
-    asReadLast(selectedGroup),
-    pickedVisibility,
-  );
+  const { home, choices, visibility } = newGameAudience({
+    group: selectedGroup,
+    groups,
+    visibility: pickedVisibility,
+    isRecorded: false,
+  });
 
   const availableFormats =
     selectedSportType && selectedSportType in SportType
@@ -215,34 +212,26 @@ export function CreateGameForm({
       </form.Subscribe>
 
       <form.Field name="group">
-        {(field) => {
-          const props = {
-            value: field.state.value,
-            onChange: field.handleChange,
-            readOnly: isPending,
-          };
-          return groups ? (
-            <GroupField groups={groups} {...props} />
-          ) : (
-            <GroupFieldReadHere {...props} />
-          );
-        }}
+        {(field) => (
+          <GroupField
+            groups={groups}
+            value={field.state.value}
+            onChange={field.handleChange}
+            readOnly={isPending}
+          />
+        )}
       </form.Field>
 
       <form.Field name="visibility">
-        {(field) =>
-          choices.length > 1 ? (
-            <VisibilityRadioGroup
-              home={home}
-              choices={choices}
-              value={visibility}
-              onChange={field.handleChange}
-              disabled={isPending}
-            />
-          ) : (
-            <GameAudience game={{ ...home, visibility }} />
-          )
-        }
+        {(field) => (
+          <VisibilityField
+            home={home}
+            choices={choices}
+            value={visibility}
+            onChange={field.handleChange}
+            disabled={isPending}
+          />
+        )}
       </form.Field>
 
       <form.Field name="statEntryMode">

@@ -40,6 +40,7 @@
       "none": "None",
       "new": "New",
       "required": "(required)",
+      "opensInNewTab": "(opens in new tab)",
       "noResults": "No results found"
     },
     "success": {
@@ -168,6 +169,7 @@
       "everyoneWillSee": "Everyone will see the place and {count, plural, =0 {who is in} one {the # who is in} other {the # who are in}}.",
       "group": "Group",
       "groupWillSee": "Everyone in {name} will see this game.",
+      "groupTakesNoMoreGames": "You can no longer add games to this group.",
       "takeOutOfGroup": "Take out of the group",
       "peopleOutsideCanOpen": "People outside the group will be able to open this game.",
       "pointsPerSet": "Points Per Set",
@@ -190,6 +192,9 @@
       "oneOrTwoPerTeam": "Choose one or two people for each team.",
       "finalScore": "Final score",
       "personAdded": "{name} added",
+      "youAdded": "You were added",
+      "groupHasGames": "{group} has {count, plural, one {a game} other {games}} that day:",
+      "onlyInOtherGroup": "No longer chosen, because they are only in {group}: {names}",
       "removeTime": "Remove the time",
       "timeUnfinished": "Finish the time or remove it.",
       "checkGame": "Check the date, the time and the people."
@@ -913,7 +918,6 @@
     },
     "openInProvider": "Open in {provider}",
     "openOnAnotherSite": "Open on another site",
-    "opensInNewTab": "(opens in new tab)",
     "privacyDisclosure": "Loading this video will share data with {provider}.",
     "privacyDisclosureAnotherSite": "Loading this video will share data with another site.",
     "authRequiredNote": "Viewers may need to sign in to {provider} to watch this video.",

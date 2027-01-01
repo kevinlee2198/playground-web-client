@@ -15,8 +15,17 @@ import { readGroupsToAddTo } from "@/features/game-page/reads/read-groups-to-add
 import { useFirstPage } from "@/hooks/use-first-page";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
+import { Consequence } from "./game-form-fields";
 
 const LABEL_ID = "group-label";
+const REFUSED_ID = "group-refused";
+
+export function isStillOffered(
+  group: GroupToAddToFragment | null,
+  groups: GroupToAddToFragment[] | null,
+): boolean {
+  return !group || !groups || groups.some(({ id }) => id === group.id);
+}
 
 interface GroupFieldProps {
   value: GroupToAddToFragment | null;
@@ -24,7 +33,20 @@ interface GroupFieldProps {
   readOnly: boolean;
 }
 
+interface ReadHereProps {
+  onRead?: (groups: GroupToAddToFragment[]) => void;
+}
+
 export function GroupField({
+  groups,
+  onRead,
+  ...props
+}: GroupFieldProps & ReadHereProps & { groups: GroupToAddToFragment[] | null }) {
+  if (groups) return <GroupSelect groups={groups} {...props} />;
+  return <GroupFieldReadHere onRead={onRead} {...props} />;
+}
+
+function GroupSelect({
   groups,
   value,
   onChange,
@@ -34,55 +56,70 @@ export function GroupField({
   const t = useTranslations();
   if (groups?.length === 0 && !value) return null;
 
-  const isStillOffered = !value || groups?.some(({ id }) => id === value.id);
-  const offered = isStillOffered ? (groups ?? []) : [value, ...(groups ?? [])];
+  const isOffered = isStillOffered(value, groups);
+  const offered = !value || isOffered ? (groups ?? []) : [value, ...(groups ?? [])];
   const options = [
     { value: null, label: t("common.labels.none") },
     ...offered.map(({ id, name }) => ({ value: id, label: name })),
   ];
 
   return (
-    <Field>
-      <FieldLabel id={LABEL_ID} htmlFor="group">
-        {t("game.form.group")}
-      </FieldLabel>
-      {groups ? (
-        <Select<string>
-          value={value?.id ?? null}
-          onValueChange={(id) => onChange(offered.find((group) => group.id === id) ?? null)}
-          readOnly={readOnly}
-          items={options}
-        >
-          <SelectTrigger id="group" className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {options.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      ) : (
-        children
-      )}
-    </Field>
+    <div>
+      <Field>
+        <FieldLabel id={LABEL_ID} htmlFor="group">
+          {t("game.form.group")}
+        </FieldLabel>
+        {groups ? (
+          <Select<string>
+            value={value?.id ?? null}
+            onValueChange={(id, { reason }) => {
+              // Base UI sends null when the option chosen before is no longer in the list.
+              if (id === null && reason === "none") return;
+              onChange(offered.find((group) => group.id === id) ?? null);
+            }}
+            readOnly={readOnly}
+            items={options}
+          >
+            <SelectTrigger
+              id="group"
+              className="w-full"
+              aria-describedby={isOffered ? undefined : REFUSED_ID}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {options.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : (
+          children
+        )}
+      </Field>
+      <Consequence id={REFUSED_ID}>
+        {isOffered ? null : t("game.form.groupTakesNoMoreGames")}
+      </Consequence>
+    </div>
   );
 }
 
 export function GroupFieldReadHere({
   readAgainWhen,
+  onRead,
   ...props
-}: GroupFieldProps & { readAgainWhen?: number }) {
+}: GroupFieldProps & ReadHereProps & { readAgainWhen?: number }) {
   const t = useTranslations("common.pending");
-  const { firstPage, failure, isReadingAgain, readAgain } = useFirstPage(
-    (signal) => readGroupsToAddTo({}, signal),
-    readAgainWhen,
-  );
+  const { firstPage, failure, isReadingAgain, readAgain } = useFirstPage(async (signal) => {
+    const result = await readGroupsToAddTo({}, signal);
+    if (result.kind === "loaded" && !signal.aborted) onRead?.(result.data);
+    return result;
+  }, readAgainWhen);
 
   return (
-    <GroupField groups={firstPage} {...props}>
+    <GroupSelect groups={firstPage} {...props}>
       {failure ? (
         <LoadError
           headingId={LABEL_ID}
@@ -94,6 +131,6 @@ export function GroupFieldReadHere({
       ) : (
         <LoadingStatus loading label={t("loading")} />
       )}
-    </GroupField>
+    </GroupSelect>
   );
 }
