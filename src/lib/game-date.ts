@@ -1,7 +1,7 @@
 import type { createFormatter, DateTimeFormatOptions } from "next-intl";
 
 export type GameDateFormatter = ReturnType<typeof createFormatter>;
-export type GameDateStyle = "card" | "hero" | "short" | "notification" | "day" | "clock";
+export type GameDateStyle = "card" | "hero" | "line" | "short" | "notification" | "day" | "clock";
 export interface GamePlan {
   startDate: string;
   localStart: string;
@@ -15,6 +15,7 @@ export interface GameDateSource extends GamePlan {
 const DAY_OPTIONS: Record<GameDateStyle, DateTimeFormatOptions> = {
   card: { year: "numeric", month: "short", day: "numeric" },
   hero: { weekday: "long", year: "numeric", month: "short", day: "numeric" },
+  line: { weekday: "short", month: "short", day: "numeric" },
   short: { month: "short", day: "numeric" },
   notification: { year: "numeric", month: "short", day: "numeric" },
   day: { weekday: "long", year: "numeric", month: "short", day: "numeric" },
@@ -85,8 +86,9 @@ export function formatGameDate(
       return print({ ...DAY_OPTIONS.card, ...CLOCK_OPTIONS });
     case "hero":
       return `${print({ ...DAY_OPTIONS.hero, ...CLOCK_OPTIONS })} ${zoneName(moment, game.timeZone)}`;
+    case "line":
     case "short":
-      return `${print(DAY_OPTIONS.short)} · ${print(CLOCK_OPTIONS)}`;
+      return `${print(DAY_OPTIONS[style])} · ${print(CLOCK_OPTIONS)}`;
     case "notification":
       return print(DAY_OPTIONS.notification);
     case "day":

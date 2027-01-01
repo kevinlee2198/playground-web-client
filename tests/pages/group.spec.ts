@@ -63,7 +63,12 @@ test("a member answers a date, sees the cancelled one, and finds the results", a
         answers: { count: { in: 9, notAnswered: 4 }, waitingCount: 0 },
       });
       return {
-        data: { answerGame: { __typename: "AnswerGameResponse" as const, game } },
+        data: {
+          answerGame: {
+            __typename: "AnswerGameResponse" as const,
+            game: { ...game, viewerAthlete: null, sides: [] },
+          },
+        },
       };
     }),
   );

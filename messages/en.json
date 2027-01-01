@@ -333,7 +333,8 @@
         "waiting": "{count, number} waiting",
         "cannot": "{count, number} can't",
         "notAnswered": "{count, number} not answered",
-        "play": "{count, number} play"
+        "play": "{count, number} play",
+        "ofTeam": "{team}: {count, number} in"
       },
       "line": {
         "position": "You're {position, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} in line.",

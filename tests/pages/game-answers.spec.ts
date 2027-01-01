@@ -10,7 +10,7 @@ import {
 } from "@/features/game-page/game-invitations.generated";
 import { AddAthleteDocument } from "@/features/game-page/game-participants.generated";
 import { SearchUsersDocument } from "@/features/search/reads/search-users.generated";
-import { answerGamePage, answerVisitedGamePage } from "../fixtures/game-answers";
+import { answerGamePage, answerVisitedGamePage, mockSavedAnswer } from "../fixtures/game-answers";
 import { expectToKeepFocus } from "../fixtures/focus";
 import { answer } from "../fixtures/graphql-mock";
 import { hydrationErrors } from "../fixtures/hydration-errors";
@@ -84,12 +84,7 @@ function answerWith(next: NextFixture, said: "IN" | "OUT", after: Partial<MockGa
     answer(AnswerGameDocument, ({ input }) => {
       expect(input).toEqual({ gameId: "game-1", answer: said, token: null });
       answerGamePage(next, after);
-      const card = { ...mockGameCard({ id: "game-1" }), answers: mockAnswers() };
-      return {
-        data: {
-          answerGame: { __typename: "AnswerGameResponse" as const, game: { ...card, ...after } },
-        },
-      };
+      return { data: { answerGame: mockSavedAnswer(after) } };
     }),
   );
 }

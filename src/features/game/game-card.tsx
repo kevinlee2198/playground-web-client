@@ -31,7 +31,7 @@ import { formatDistance } from "@/lib/location-detection";
 import { cn } from "@/lib/utils";
 import { Calendar, MapPin } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import type { GameCardFragment } from "./game-card.generated";
 
 interface GameCardProps {
@@ -40,6 +40,7 @@ interface GameCardProps {
   showFollowing?: boolean;
   viewerPlayed?: boolean;
   showPlace?: boolean;
+  onAnswered?: ComponentProps<typeof CardAnswer>["onAnswered"];
 }
 
 const DOT = "\u00a0·\u00a0";
@@ -51,6 +52,7 @@ export function GameCard({
   showFollowing = false,
   viewerPlayed = false,
   showPlace = true,
+  onAnswered,
 }: GameCardProps) {
   const t = useTranslations();
   const format = useFormatter();
@@ -74,7 +76,9 @@ export function GameCard({
   const { city, state } = game.place?.address ?? {};
   const distanceText =
     distance != null && distance > 0 ? formatDistance(distance) : null;
-  const whereabouts = [state ? `${city}, ${state}` : city, distanceText].filter(Boolean).join(DOT);
+  const whereabouts = [game.court, state ? `${city}, ${state}` : city, distanceText]
+    .filter(Boolean)
+    .join(DOT);
   const sportFormat = getFormatFromMetadata(game.metadata);
   const knownSport = isKnownSport(game.sportType);
   const sportFgClass = getSportFgClass(game.sportType);
@@ -107,7 +111,7 @@ export function GameCard({
     statusIndicator = (
       <span className="block text-xs font-semibold text-muted-foreground tabular-nums">
         {isComing(game, now) ? <span className="sr-only">{`${spoken}, `}</span> : null}
-        <GameTime game={game} style="short" />
+        <GameTime game={game} style="line" />
       </span>
     );
   } else {
@@ -239,7 +243,7 @@ export function GameCard({
           </div>
         </Link>
 
-        <CardAnswer game={game} />
+        <CardAnswer game={game} onAnswered={onAnswered} />
       </div>
     </div>
   );

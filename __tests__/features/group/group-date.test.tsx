@@ -90,7 +90,7 @@ it("shows a newer count that is read after the person's own answer", async () =>
     kind: "worked",
     data: {
       __typename: "AnswerGameResponse",
-      game: mockGroupDate({ revision: 2, answers: { count: { in: 9, notAnswered: 4 }, waitingCount: 0 } }),
+      game: answerableGame({ revision: 2, places: 10, inCount: 9, notAnswered: 4 }),
     },
   });
   const { rerender } = show();

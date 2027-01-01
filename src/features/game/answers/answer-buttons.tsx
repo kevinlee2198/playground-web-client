@@ -15,14 +15,16 @@ import type { AnswerGameMutation } from "./answer-game.generated";
 import { isAsked, isFull } from "./answerable-game";
 import type { AnswerableGameFragment } from "./answerable-game.generated";
 
-export type AnsweredGame = Extract<
+type SavedGame = Extract<
   AnswerGameMutation["answerGame"],
   { __typename: "AnswerGameResponse" }
 >["game"];
 
+export type AnsweredGame = AnswerableGameFragment & Pick<SavedGame, "answers">;
+
 interface AnswerButtonsProps {
   game: AnswerableGameFragment;
-  onAnswered: (game: AnsweredGame) => void;
+  onAnswered: (game: SavedGame) => void;
 }
 
 export function AnswerButtons({ game, onAnswered }: AnswerButtonsProps) {

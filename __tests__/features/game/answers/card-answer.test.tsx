@@ -1,5 +1,5 @@
 import { act, fireEvent, screen } from "@testing-library/react";
-import { expect, it, onTestFinished, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { answerableGame, hoursFromNow, invitedBy, viewer } from "../../../helpers/answerable-game";
 import { renderWithMessages } from "../../../helpers/render-with-messages";
 
@@ -38,11 +38,51 @@ it("asks somebody who is asked, and shows the server's answer until a newer game
   expect(screen.getByText("3 of 10 in")).toBeInTheDocument();
 });
 
-it("tells a player of a league team that the team counts on them", () => {
-  renderWithMessages(
-    <CardAnswer game={answerableGame({ kind: GameKind.REGULAR, viewerAthlete: viewer(null) })} />,
-  );
-  expect(screen.getByText("Your team counts on you. Are you in?")).toBeInTheDocument();
+describe("in a league game", () => {
+  const blues = { name: "Blues", athletes: [{ id: "other" }], cannot: null, answers: { in: 5 } };
+  const reds = (inCount: number, isComing = true) => ({
+    name: "Reds",
+    athletes: isComing ? [{ id: "my-place" }] : [],
+    cannot: isComing ? [] : [{ id: "my-place" }],
+    answers: { in: inCount },
+  });
+  const game = answerableGame({
+    kind: GameKind.REGULAR,
+    viewerAthlete: viewer(null),
+    inCount: 12,
+    sides: [blues, reds(7)],
+  });
+
+  it("tells a player that their team counts on them, and how many of that team are in", () => {
+    renderWithMessages(<CardAnswer game={game} />);
+    expect(screen.getByText("Your team counts on you. Are you in?")).toBeInTheDocument();
+    expect(screen.getByText("Reds: 7 in")).toBeInTheDocument();
+  });
+
+  it("still counts that team for a player who can't make it, and tells the page", async () => {
+    const answered = {
+      ...game,
+      revision: 2,
+      viewerAthlete: viewer(GameAnswer.OUT),
+      sides: [blues, reds(6, false)],
+    };
+    vi.mocked(answerGame).mockResolvedValue({
+      kind: "worked",
+      data: { __typename: "AnswerGameResponse", game: answered },
+    });
+    const onAnswered = vi.fn();
+    renderWithMessages(<CardAnswer game={game} onAnswered={onAnswered} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Can't make it" }));
+
+    expect(await screen.findByText("Reds: 6 in")).toBeInTheDocument();
+    expect(onAnswered).toHaveBeenCalledWith(answered);
+  });
+
+  it("counts both teams for somebody who plays for neither", () => {
+    renderWithMessages(<CardAnswer game={{ ...game, viewerAthlete: null }} />);
+    expect(screen.getByText("12 in")).toBeInTheDocument();
+  });
 });
 
 it.each([

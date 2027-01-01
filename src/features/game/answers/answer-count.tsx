@@ -6,6 +6,7 @@ interface AnswerCountProps {
   places?: number | null;
   waitingCount?: number;
   playing?: number | null;
+  teamName?: string | null;
 }
 
 export function AnswerCount({
@@ -13,11 +14,13 @@ export function AnswerCount({
   places = null,
   waitingCount = 0,
   playing = null,
+  teamName = null,
 }: AnswerCountProps) {
   const t = useTranslations("game.answers.count");
   const waiting = waitingCount > 0 ? t("waiting", { count: waitingCount }) : null;
 
   function peopleIn() {
+    if (teamName) return t("ofTeam", { team: teamName, count: count.in });
     if (places === null) return t("in", { count: count.in });
     if (count.in < places) return t("inOfPlaces", { count: count.in, places });
     const full = t(count.in === places ? "full" : "moreThanPlaces", { count: count.in, places });
@@ -34,6 +37,6 @@ export function AnswerCount({
   ];
 
   return (
-    <TypographyMuted className="tabular-nums">{parts.filter(Boolean).join(" · ")}</TypographyMuted>
+    <TypographyMuted className="tabular-nums wrap-anywhere">{parts.filter(Boolean).join(" · ")}</TypographyMuted>
   );
 }
