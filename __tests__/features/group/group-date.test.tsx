@@ -85,6 +85,27 @@ it("counts an answer at once, also in the text to share", async () => {
   ]);
 });
 
+it("shows a newer count that is read after the person's own answer", async () => {
+  vi.mocked(answerGame).mockResolvedValue({
+    kind: "worked",
+    data: {
+      __typename: "AnswerGameResponse",
+      game: mockGroupDate({ revision: 2, answers: { count: { in: 9, notAnswered: 4 }, waitingCount: 0 } }),
+    },
+  });
+  const { rerender } = show();
+  fireEvent.click(screen.getByRole("button", { name: "I'm in" }));
+  await screen.findByText(/^9 of 10 in/);
+
+  const newer = mockGroupDate({
+    revision: 3,
+    answers: { count: { in: 7, notAnswered: 4 }, waitingCount: 0 },
+  });
+  rerender(<GroupDate game={newer} sportOfGroup={SportType.BASKETBALL} />);
+
+  expect(screen.getByText("7 of 10 in · 4 not answered")).toBeInTheDocument();
+});
+
 it.each([
   ["with the places left", {}, "8 of 10 in, 2 places left"],
   ["without places when there is no limit", { places: null }, "8 in"],

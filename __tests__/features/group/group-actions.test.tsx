@@ -129,6 +129,17 @@ it("closes the group only after the question", async () => {
   expect(push).not.toHaveBeenCalled();
 });
 
+it("takes the question away when the group turns out to be closed already", async () => {
+  const { rerender } = renderWithMessages(<GroupActions group={mockGroup(ORGANIZER)} />);
+  fireEvent.click(screen.getByRole("button", { name: "More options" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Close the group" }));
+  await screen.findByRole("alertdialog");
+
+  rerender(<GroupActions group={mockGroup({ canUpdate: false, canLeave: false })} />);
+
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+});
+
 it("leaves the group only after the question, and goes back to the groups", async () => {
   vi.mocked(leaveGroup).mockResolvedValue({
     kind: "worked",
