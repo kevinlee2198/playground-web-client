@@ -9,16 +9,14 @@ import {
   type SetAlwaysInMutationVariables,
 } from "./actions.generated";
 
-async function refreshed<TOutcome extends { kind: string }>(changing: Promise<TOutcome>) {
-  const outcome = await changing;
+export async function createWeeklyGame(owner: Owner, input: CreateGameSeriesInput) {
+  const outcome = await change(owner, CreateWeeklyGameDocument, { input });
   if (outcome.kind === "worked") refresh();
   return outcome;
 }
 
-export async function createWeeklyGame(owner: Owner, input: CreateGameSeriesInput) {
-  return refreshed(change(owner, CreateWeeklyGameDocument, { input }));
-}
-
 export async function setAlwaysIn(owner: Owner, variables: SetAlwaysInMutationVariables) {
-  return refreshed(change(owner, SetAlwaysInDocument, variables));
+  const outcome = await change(owner, SetAlwaysInDocument, variables);
+  if (outcome.kind === "worked") refresh();
+  return outcome;
 }

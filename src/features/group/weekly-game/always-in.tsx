@@ -30,24 +30,20 @@ export function AlwaysIn({ weeklyGame, answered }: AlwaysInProps) {
     })
     .filter(({ gameStatus }) => gameStatus === GameStatus.SCHEDULED);
 
-  function daysAnswered(answer: GameAnswer) {
-    const days = games.filter(({ viewerAthlete }) => viewerAthlete?.answer === answer);
-    return days.length > 0 ? format.list(days.map((game) => formatDayOfGame(format, game))) : null;
+  function sentenceAbout(answer: GameAnswer, sentence: "in" | "stillIn" | "waiting") {
+    const days = games
+      .filter(({ viewerAthlete }) => viewerAthlete?.answer === answer)
+      .map((game) => formatDayOfGame(format, game));
+    return days.length > 0 ? t(sentence, { games: format.list(days) }) : null;
   }
 
-  function whatItAnswers() {
-    if (!viewerAlwaysIn && !isTurnedOff) return null;
-    const daysIn = daysAnswered(GameAnswer.IN);
-    const daysWaiting = daysAnswered(GameAnswer.WAITING);
-    return [
-      daysIn && t(viewerAlwaysIn ? "in" : "stillIn", { games: daysIn }),
-      daysWaiting && t("waiting", { games: daysWaiting }),
-    ]
-      .filter(Boolean)
-      .join(" ");
-  }
-
-  const answers = whatItAnswers();
+  const answers = [
+    sentenceAbout(GameAnswer.IN, viewerAlwaysIn ? "in" : "stillIn"),
+    sentenceAbout(GameAnswer.WAITING, "waiting"),
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const showsAnswers = (viewerAlwaysIn || isTurnedOff) && answers !== "";
 
   return (
     <div className="space-y-2">
@@ -69,7 +65,7 @@ export function AlwaysIn({ weeklyGame, answered }: AlwaysInProps) {
         </FieldContent>
       </Field>
       <div role="status">
-        {answers ? <TypographyMuted className="text-pretty">{answers}</TypographyMuted> : null}
+        {showsAnswers ? <TypographyMuted className="text-pretty">{answers}</TypographyMuted> : null}
       </div>
     </div>
   );

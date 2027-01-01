@@ -34,8 +34,11 @@ export async function NextPart({ group, headingId }: GroupPartProps) {
   const weeklyGames = allWeeklyGames.data.edges
     .map(({ node }) => node)
     .filter(({ canAlwaysIn }) => canAlwaysIn);
-  const hasDates = dates.data.edges.length > 0;
-  if (underWay.data.edges.length === 0 && !hasDates && weeklyGames.length === 0) {
+  if (
+    underWay.data.edges.length === 0 &&
+    dates.data.edges.length === 0 &&
+    weeklyGames.length === 0
+  ) {
     const t = await getTranslations();
     return (
       <NoGames title={t("profile.games.emptyTitle")}>
