@@ -85,7 +85,9 @@ describe("saving a score", () => {
     rerender(block(confirmed));
 
     await waitFor(() => expect(screen.queryByRole("button", { name: "Save Score" })).toBeNull());
-    expect(toast.add).toHaveBeenCalledExactlyOnceWith({ title: notSaved, type: "error" });
+    await waitFor(() =>
+      expect(toast.add).toHaveBeenCalledExactlyOnceWith({ title: notSaved, type: "error" }),
+    );
     await waitFor(() => expect(document.getElementById("game-status")).toHaveFocus());
   });
 
