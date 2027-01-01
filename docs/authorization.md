@@ -117,7 +117,7 @@ For blocking behavior on player reads, see [Blocking Behavior by Query](#blockin
 | Read (PUBLIC/PROTECTED) | Any user or anonymous                    | `game(id)`, `games(...)` |
 | Read (PRIVATE)          | Managers, participants, or invitees only | `game(id)`, `games(...)` |
 | Update                  | Game owner or editor                     | `updateGame`             |
-| Save the score          | Game owner or editor                     | `saveGameScore`          |
+| Save the score          | See [Scores](#scores)                    | `saveGameScore`          |
 | Start                   | Game owner or editor                     | `startGame`              |
 | End                     | Game owner or editor                     | `endGame`                |
 | Delete                  | Game owner only                          | `deleteGame`             |
@@ -125,7 +125,7 @@ For blocking behavior on player reads, see [Blocking Behavior by Query](#blockin
 | Remove editor           | Game owner only                          | `removeGameEditor`       |
 | Transfer ownership      | Game owner only                          | `transferGameOwnership`  |
 
-An admin of the game's league or group may also update, start and end it, and save its score.
+An admin of the game's league or group may also update, start and end it.
 
 ### Frontend Fields for Game Management
 
@@ -140,7 +140,7 @@ An admin of the game's league or group may also update, start and end it, and sa
 | UI Element                  | Asks                                                                                            |
 | --------------------------- | ----------------------------------------------------------------------------------------------- |
 | Edit game button            | `Game.can(action: UPDATE)`                                                                      |
-| Add Score/Edit Score button | `Game.can(action: UPDATE)`, while the game is in progress or complete and has exactly two sides |
+| Add Score/Edit Score button | `Game.can(action: ENTER_RESULT)`, while the game is in progress or complete and has exactly two sides |
 | Delete game button          | `Game.can(action: DELETE)`                                                                      |
 | Manage editors button       | `Game.can(action: MANAGE_EDITORS)`                                                              |
 | Start/End game button       | `Game.can(action: START)` / `Game.can(action: END)`                                             |
@@ -253,7 +253,7 @@ Nobody can add an account they are in a block with. An account that took itself 
 
 ### Scores
 
-`saveGameScore` saves the score of both sides. Whoever may update the game may save it, whatever its `statEntryMode`.
+`saveGameScore` saves the score of both sides, for whoever has `ENTER_RESULT`, whatever the game's `statEntryMode`. Who that is, and when, is in the backend repository: `docs/authorization.md`, "Scores".
 
 ### Sport-Specific Statistics
 
@@ -948,7 +948,6 @@ Adding, joining and leaving also depend on the state of the game, see [Sides and
 
 | Action                  | Owner or Editor | Participant (OPEN) | Participant (SELF_REPORT) | Participant (MANAGER_ONLY) | Participant (finalized) |
 | ----------------------- | --------------- | ------------------ | ------------------------- | -------------------------- | ----------------------- |
-| Update scores           | Yes             | No                 | No                        | No                         | No                      |
 | Save statistics         | Yes             | Yes                | Own only                  | No                         | No                      |
 | Add/remove athletes     | Yes             | —                  | —                         | —                          | No                      |
 | Add/remove sides        | Yes             | —                  | —                         | —                          | No                      |
