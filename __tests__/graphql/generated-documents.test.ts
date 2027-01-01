@@ -135,6 +135,7 @@ describe("generated documents", () => {
 
   it("ask for every action of each enum they ask an action of, but those whose screen is not built yet", () => {
     const withoutAScreenYet = [
+      "GameAction.REPORT_CANNOT_PLAY",
       "LeagueAction.UPDATE",
       "MemberAction.CLAIM",
       "MemberAction.RELEASE",
