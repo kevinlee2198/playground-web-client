@@ -808,6 +808,22 @@ describe("CreateGameForm's group", () => {
     expect(await createdInput()).toMatchObject({ groupId: "group-1" });
   });
 
+  it("is the one of the address when only the field could read the groups, and is read again after a refusal", async () => {
+    mockCreateGame.mockResolvedValueOnce({
+      kind: "refused",
+      error: { __typename: "RefusedError", reference: "reference-1" },
+    });
+    readGroupsToAddTo
+      .mockResolvedValueOnce({ kind: "loaded", data: groups })
+      .mockResolvedValueOnce({ kind: "loaded", data: [sundayTennis] });
+    renderForm({ groups: null, askedGroupId: "group-1" });
+    await waitFor(() => expect(group()).toHaveTextContent("Tuesday Hoops"));
+    await choose("Select a sport", "Baseball");
+
+    expect(await createdInput()).toMatchObject({ groupId: "group-1" });
+    expect(await screen.findByText(NO_LONGER)).toBeInTheDocument();
+  });
+
   it("stays chosen after a refusal, also when it is no longer among the person's groups", async () => {
     mockCreateGame.mockResolvedValueOnce({
       kind: "refused",

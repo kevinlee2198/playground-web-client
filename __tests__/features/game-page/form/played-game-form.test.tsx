@@ -620,6 +620,44 @@ describe("a game of a group", () => {
 
     expect((await savedInput()).groupId).toBe("group-1");
   });
+
+  it("is the one of the address once the field has read the groups the page could not", async () => {
+    readGroupsToAddTo.mockResolvedValue({ kind: "loaded", data: groups });
+    await open("Baseball", undefined, { groups: null, askedGroupId: "group-1" });
+
+    expect(await screen.findByRole("combobox", { name: "Group" })).toHaveTextContent(
+      "Tuesday Hoops",
+    );
+    expect(await savedInput()).toMatchObject({ groupId: "group-1", visibility: "PRIVATE" });
+  });
+
+  it("is not chosen for a person who has taken it back", async () => {
+    readGroupsToAddTo.mockResolvedValue({ kind: "loaded", data: groups });
+    const props = { viewerId: "me", askedGroupId: "group-1" };
+    const { rerender } = renderForm({ ...props, groups, openedFrom: tuesdayHoops });
+    await pickOption("Group", "None");
+    rerender(<PlayedGameForm {...props} groups={null} />);
+    await waitFor(() => expect(readGroupsToAddTo).toHaveBeenCalled());
+
+    expect(await screen.findByRole("combobox", { name: "Group" })).toHaveTextContent("None");
+  });
+
+  it("is said to take no more games after a refusal, also when only the field could read the groups", async () => {
+    logGame.mockResolvedValueOnce({
+      kind: "refused",
+      error: { __typename: "RefusedError", reference: "reference-1" },
+    });
+    readGroupsToAddTo
+      .mockResolvedValueOnce({ kind: "loaded", data: groups })
+      .mockResolvedValueOnce({ kind: "loaded", data: [sundayTennis] });
+    await open("Baseball", undefined, { groups: null, askedGroupId: "group-1" });
+    await screen.findByText("Who can see this: Only Tuesday Hoops");
+    await savedInput();
+
+    expect(
+      await screen.findByText("You can no longer add games to this group."),
+    ).toBeInTheDocument();
+  });
 });
 
 describe("the people of the group", () => {

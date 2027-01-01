@@ -65,9 +65,13 @@ describe("the page for a new game", () => {
   it("opens without the groups when they could not be read", async () => {
     loadGroupsToAddTo.mockResolvedValue({ kind: "failed" });
 
-    await open({});
+    await open({ group: "group-2" });
 
-    expect(formProps.mock.lastCall![0]).toMatchObject({ groups: null, openedFrom: undefined });
+    expect(formProps.mock.lastCall![0]).toMatchObject({
+      groups: null,
+      openedFrom: undefined,
+      askedGroupId: "group-2",
+    });
   });
 
   it("opens with the venue of the address", async () => {

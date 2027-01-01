@@ -110,7 +110,11 @@ describe("the page for a played game", () => {
     loadGroupsToAddTo.mockResolvedValue({ kind: "failed" });
     await open("group=group-2");
 
-    expect(formProps.mock.lastCall![0]).toMatchObject({ groups: null, openedFrom: undefined });
+    expect(formProps.mock.lastCall![0]).toMatchObject({
+      groups: null,
+      openedFrom: undefined,
+      askedGroupId: "group-2",
+    });
   });
 
   it("is not found for a venue that does not exist", async () => {
