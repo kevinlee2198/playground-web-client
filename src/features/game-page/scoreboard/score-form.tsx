@@ -28,7 +28,7 @@ import { getSetUnit, SportTypeConfig } from "@/lib/constants";
 import { rulesOf } from "@/features/game/game-rules";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
-import { type MouseEventHandler, useRef } from "react";
+import { type ReactNode, useRef } from "react";
 
 function setLimit(metadata: GameMetadataFragment, saved: ScoreDraft): number {
   if (saved.kind === "points") return 0;
@@ -41,8 +41,7 @@ interface ScoreFormProps {
   sideB: GameSideFragment;
   change: ReturnType<typeof useChange>;
   onClose: () => void;
-  onNobodyCounted?: MouseEventHandler<HTMLElement>;
-  onJustWrong?: MouseEventHandler<HTMLElement>;
+  children?: ReactNode;
 }
 
 export function ScoreForm({
@@ -51,8 +50,7 @@ export function ScoreForm({
   sideB,
   change: [isSaving, send],
   onClose,
-  onNobodyCounted,
-  onJustWrong,
+  children,
 }: ScoreFormProps) {
   const t = useTranslations();
   const settings = draftSettings(game);
@@ -167,28 +165,7 @@ export function ScoreForm({
       ) : null}
 
       <div className="flex flex-wrap justify-end gap-2">
-        {onNobodyCounted ? (
-          <Button
-            type="button"
-            variant="ghost"
-            className="mr-auto min-h-11"
-            onClick={onNobodyCounted}
-            disabled={isSaving}
-          >
-            {t("game.result.nobodyCounted")}
-          </Button>
-        ) : null}
-        {onJustWrong ? (
-          <Button
-            type="button"
-            variant="ghost"
-            className="mr-auto min-h-11"
-            onClick={onJustWrong}
-            disabled={isSaving}
-          >
-            {t("game.result.justWrong")}
-          </Button>
-        ) : null}
+        {children}
         <Button
           type="button"
           variant="outline"

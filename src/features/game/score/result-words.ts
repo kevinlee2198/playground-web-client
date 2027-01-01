@@ -1,3 +1,5 @@
+import { isLeagueGame } from "@/features/game/answers/answerable-game";
+import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { GameResultState, type GameStatus } from "@/graphql/enums.generated";
 import type { Translator } from "@/i18n/translator";
 import type { GameResultFragment } from "./game-result.generated";
@@ -7,20 +9,20 @@ interface GameWithResult extends GameResultFragment {
   sides: { id: string; score: object | null }[];
 }
 
+export function isScored({ sides }: Pick<GameWithResult, "sides">): boolean {
+  return sides.every(({ score }) => score !== null);
+}
+
 export function statusWords(
-  { gameStatus, result, sides }: GameWithResult,
+  game: GameWithResult,
   t: Translator,
-): { word: string; spoken: string | undefined } {
+): { word: string; spoken?: string } {
+  const { gameStatus, result } = game;
   switch (result?.state) {
     case GameResultState.FORFEIT:
-      return { word: t("game.result.forfeit"), spoken: undefined };
-    case GameResultState.NOT_CONFIRMED: {
-      const isScored = sides.every(({ score }) => score !== null);
-      return {
-        word: t(isScored ? "game.result.notConfirmed" : "game.result.noScoreYet"),
-        spoken: undefined,
-      };
-    }
+      return { word: t("game.result.forfeit") };
+    case GameResultState.NOT_CONFIRMED:
+      return { word: t(isScored(game) ? "game.result.notConfirmed" : "game.result.noScoreYet") };
     default:
       return {
         word: t(`game.status.${gameStatus}`),
@@ -44,11 +46,11 @@ export function isForfeit({ result }: Pick<GameResultFragment, "result">): boole
   return result?.state === GameResultState.FORFEIT;
 }
 
-export function hasSettledLeagueResult({
-  kind,
-  result,
-}: Pick<GameResultFragment, "result"> & { kind: string | null }): boolean {
-  return kind !== null && result !== null && result.state !== GameResultState.NOT_CONFIRMED;
+export function hasSettledLeagueResult(
+  game: Pick<GameDetailFragment, "kind" | "result">,
+): boolean {
+  const { result } = game;
+  return isLeagueGame(game) && result !== null && result.state !== GameResultState.NOT_CONFIRMED;
 }
 
 export type ScoreOutcome = "a" | "b" | "tie" | null;

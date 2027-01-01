@@ -12,14 +12,13 @@ import {
   scoreOutcome,
 } from "@/features/game/score/result-words";
 import { sideName } from "@/features/game/score/side-name";
-import { sidesScore, totalOf } from "@/features/game/score/side-scores";
+import { sidesScore } from "@/features/game/score/side-scores";
+import { ResultButtons } from "@/features/game-page/result-buttons";
 import { ResultDialogs, type ResultQuestion } from "@/features/game-page/result-dialogs";
-import { confirmGameResult, withdrawGameResult } from "@/features/game-page/score-actions";
 import {
   canEnterScore,
   draftSettings,
   isObjecting,
-  scoreButtonText,
 } from "@/features/game-page/scoreboard/score-entry";
 import { ScoreForm } from "@/features/game-page/scoreboard/score-form";
 import { WaitingScore } from "@/features/game-page/waiting-score";
@@ -28,7 +27,6 @@ import { TypographyMuted } from "@/components/ui/typography";
 import { GameStatus } from "@/graphql/enums.generated";
 import { useChange } from "@/hooks/use-change";
 import { isBeforePlay } from "@/lib/constants";
-import { isFocusLost } from "@/lib/focused-control";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 
 interface GameScoreBlockProps {
@@ -42,8 +40,6 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
   const [question, setQuestion] = useState<ResultQuestion | null>(null);
   const scoreChange = useChange();
   const [isSaving] = scoreChange;
-  const [isConfirming, sendConfirm] = useChange();
-  const [isTakingBack, sendTakeBack] = useChange();
   const editButtonRef = useRef<HTMLButtonElement>(null);
   const questionOpenerRef = useRef<HTMLElement>(null);
   const formContainerRef = useRef<HTMLDivElement>(null);
@@ -74,13 +70,6 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
     wasEditingRef.current = isEditing;
   }, [isEditing]);
 
-  const isButtonFocusedRef = useRef(false);
-  useEffect(() => {
-    if (!isButtonFocusedRef.current || !isFocusLost()) return;
-    isButtonFocusedRef.current = false;
-    document.getElementById("game-status")?.focus();
-  });
-
   const isSettled = hasSettledLeagueResult(game);
   useEffect(() => {
     if (canEdit || !isEditing || isSaving) return;
@@ -110,18 +99,6 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
     setIsEditing(false);
   }
 
-  function handleConfirm() {
-    const totals = sides.flatMap(({ id, score }) => {
-      const total = totalOf(score);
-      return total === null ? [] : [{ sideId: id, total }];
-    });
-    sendConfirm((owner) => confirmGameResult(owner, { gameId: game.id, totals }));
-  }
-
-  function handleTakeBack() {
-    sendTakeBack((owner) => withdrawGameResult(owner, game.id));
-  }
-
   const sidesHint = <TypographyMuted>{t("game.scoreboard.noParticipants")}</TypographyMuted>;
   if (sides.length === 0) return isUnplayed ? null : sidesHint;
 
@@ -129,52 +106,6 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
   const hasTwoSides = sides.length === 2;
   const showsTotals = !isForfeit(game);
   const score = hasTwoSides && showsTotals ? sidesScore(sideA.score, sideB.score) : null;
-
-  function renderButtons(): ReactNode {
-    const { canConfirmResult, canWithdrawResult, canReopenResult } = game;
-    if (!canEdit && !canConfirmResult && !canWithdrawResult && !canReopenResult) return null;
-
-    const text = scoreButtonText(game);
-    const isNew = text === "game.scoreboard.enterScore" || text === "game.scoreboard.enterResult";
-    const shared = {
-      className: "min-h-11",
-      disabled: isConfirming || isTakingBack,
-      focusableWhenDisabled: true,
-    };
-    return (
-      <div
-        className="flex flex-wrap items-center justify-center gap-2"
-        onFocus={() => (isButtonFocusedRef.current = true)}
-        onBlur={() => (isButtonFocusedRef.current = false)}
-      >
-        {canConfirmResult ? (
-          <Button {...shared} onClick={handleConfirm}>
-            {t(isConfirming ? "game.result.confirming" : "game.result.confirm")}
-          </Button>
-        ) : null}
-        {canEdit ? (
-          <Button
-            {...shared}
-            ref={editButtonRef}
-            variant={isNew ? "default" : "outline"}
-            onClick={() => setIsEditing(true)}
-          >
-            {t(text)}
-          </Button>
-        ) : null}
-        {canWithdrawResult ? (
-          <Button {...shared} variant="outline" onClick={handleTakeBack}>
-            {t(isTakingBack ? "game.result.takingBack" : "game.result.takeBack")}
-          </Button>
-        ) : null}
-        {canReopenResult ? (
-          <Button {...shared} variant="outline" onClick={(event) => ask("reopen", event)}>
-            {t("game.result.reopen")}
-          </Button>
-        ) : null}
-      </div>
-    );
-  }
 
   function renderScore(): ReactNode {
     return (
@@ -207,6 +138,20 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
     );
   }
 
+  function renderOtherAnswer(answers: ResultQuestion, label: string): ReactNode {
+    return (
+      <Button
+        type="button"
+        variant="ghost"
+        className="mr-auto min-h-11"
+        onClick={(event) => ask(answers, event)}
+        disabled={isSaving}
+      >
+        {label}
+      </Button>
+    );
+  }
+
   const isAnnounced = isLive && !isEditing;
 
   return (
@@ -220,14 +165,20 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
             sideB={sideB}
             change={scoreChange}
             onClose={handleClose}
-            onNobodyCounted={canAsk.whoWon ? (event) => ask("whoWon", event) : undefined}
-            onJustWrong={canAsk.objection ? (event) => ask("objection", event) : undefined}
-          />
+          >
+            {canAsk.whoWon ? renderOtherAnswer("whoWon", t("game.result.nobodyCounted")) : null}
+            {canAsk.objection ? renderOtherAnswer("objection", t("game.result.justWrong")) : null}
+          </ScoreForm>
         </div>
       ) : (
         <div className="flex flex-col items-center gap-3 text-center">
           {isUnplayed ? null : renderScore()}
-          {renderButtons()}
+          <ResultButtons
+            game={game}
+            editButtonRef={editButtonRef}
+            onEdit={() => setIsEditing(true)}
+            onReopen={(event) => ask("reopen", event)}
+          />
         </div>
       )}
       <ResultDialogs
