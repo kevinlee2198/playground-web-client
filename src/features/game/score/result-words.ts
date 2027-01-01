@@ -9,7 +9,7 @@ interface GameWithResult extends Pick<GameResultFragment, "result" | "winnerSide
   sides: { id: string; score: object | null }[];
 }
 
-export function isScored({ sides }: Pick<GameWithResult, "sides">): boolean {
+export function isScored({ sides }: { sides: { score: object | null }[] }): boolean {
   return sides.every(({ score }) => score !== null);
 }
 

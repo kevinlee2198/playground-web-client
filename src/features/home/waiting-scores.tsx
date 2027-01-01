@@ -1,10 +1,12 @@
 import { buttonVariants } from "@/components/ui/button-variants";
 import { TypographyH2, TypographyMuted, TypographySmall } from "@/components/ui/typography";
-import { isLeagueGame } from "@/features/game/answers/answerable-game";
 import { gamePath } from "@/features/game/game-link";
 import { gameName } from "@/features/game/game-name";
 import { GameTime } from "@/features/game/game-time";
+import { isScored } from "@/features/game/score/result-words";
+import { GameStatus, ScoreStep } from "@/graphql/enums.generated";
 import { Link } from "@/i18n/navigation";
+import type { Translator } from "@/i18n/translator";
 import { cn } from "@/lib/utils";
 import { ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -13,9 +15,13 @@ import type { WaitingScoreGameFragment } from "./waiting-scores.generated";
 
 const HEADING_ID = "waiting-scores";
 
-function nextStep(game: WaitingScoreGameFragment) {
-  if (!isLeagueGame(game)) return "enter";
-  return game.result?.waiting ? "confirm" : "send";
+function nextStep(game: WaitingScoreGameFragment, t: Translator): string | null {
+  const { viewerScoreStep, gameStatus } = game;
+  if (!viewerScoreStep) return null;
+
+  const onlyHasToEnd =
+    viewerScoreStep === ScoreStep.ENTER && gameStatus === GameStatus.IN_PROGRESS && isScored(game);
+  return onlyHasToEnd ? t("game.actions.end") : t(`home.score.${viewerScoreStep}`);
 }
 
 export function WaitingScores({ scores }: { scores: NextGamesQuery["waitingScores"] }) {
@@ -42,7 +48,7 @@ export function WaitingScores({ scores }: { scores: NextGamesQuery["waitingScore
                 </TypographyMuted>
               </div>
               <TypographySmall as="p" className="max-w-2/5 text-right leading-snug">
-                {t(`home.score.${nextStep(game)}`)}
+                {nextStep(game, t)}
               </TypographySmall>
               <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             </Link>

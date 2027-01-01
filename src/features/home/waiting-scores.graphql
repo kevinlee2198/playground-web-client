@@ -3,16 +3,14 @@ fragment WaitingScoreGame on Game {
   shareToken
   gameStatus
   sportType
-  kind
+  viewerScoreStep
   ...GameTime
   group {
     name
   }
   sides {
     ...SideName
-  }
-  result {
-    waiting {
+    score {
       __typename
     }
   }

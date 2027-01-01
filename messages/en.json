@@ -1680,9 +1680,10 @@
     "waitingScores": "Scores that wait for you",
     "showAll": "Show all",
     "score": {
-      "enter": "Enter the score",
-      "send": "Send the score",
-      "confirm": "Confirm the score"
+      "SEND": "Send the score",
+      "CONFIRM": "Confirm the score",
+      "DECIDE": "Decide the score",
+      "ENTER": "Enter the score"
     }
   },
   "feed": {

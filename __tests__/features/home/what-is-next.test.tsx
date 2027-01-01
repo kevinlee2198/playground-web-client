@@ -18,12 +18,13 @@ import { answerGame } from "@/features/game/answers/answer-game";
 import { NextGamesDocument, type NextGamesQuery } from "@/features/home/next-games.generated";
 import type { WaitingScoreGameFragment } from "@/features/home/waiting-scores.generated";
 import { WhatIsNext } from "@/features/home/what-is-next";
-import { GameAnswer, GameKind, GameStatus, SportType } from "@/graphql/enums.generated";
+import { GameAnswer, GameKind, GameStatus, ScoreStep, SportType } from "@/graphql/enums.generated";
 import { mockGameCard } from "../../../tests/fixtures/mock-data/game-cards";
 import {
   belongsToGroup,
   belongsToSeason,
   mockTeam,
+  pointsScore,
   startInNewYork,
 } from "../../../tests/fixtures/mock-data/games";
 import { answerableGame, hoursFromNow, viewer } from "../../helpers/answerable-game";
@@ -208,7 +209,7 @@ describe("the scores that wait", () => {
     shareToken: null,
     gameStatus: GameStatus.SCHEDULED,
     sportType: SportType.BASKETBALL,
-    kind: GameKind.REGULAR,
+    viewerScoreStep: ScoreStep.SEND,
     startDate: "2031-03-05T00:00:00Z",
     localStart: "2031-03-04T19:00",
     startDay: null,
@@ -216,14 +217,17 @@ describe("the scores that wait", () => {
     timeZone: "America/New_York",
     group: null,
     sides: teams,
-    result: null,
   };
-  const sent = { result: { waiting: { __typename: "WaitingScore" as const } } };
+  const live = { viewerScoreStep: ScoreStep.ENTER, gameStatus: GameStatus.IN_PROGRESS };
+  const scored = teams.map((team) => ({ ...team, score: pointsScore(21) }));
 
   it.each([
-    ["Send the score", "nobody sent one", {}],
-    ["Confirm the score", "one was sent", sent],
-    ["Enter the score", "the game is in no league", { kind: null }],
+    ["Send the score", "the person may send it", {}],
+    ["Confirm the score", "it was sent to them", { viewerScoreStep: ScoreStep.CONFIRM }],
+    ["Decide the score", "the teams disagree", { viewerScoreStep: ScoreStep.DECIDE }],
+    ["Enter the score", "nobody has to confirm it", { viewerScoreStep: ScoreStep.ENTER }],
+    ["Enter the score", "a live game has none yet", live],
+    ["End Game", "a live game has its score", { ...live, sides: scored }],
   ])("say %s when %s", (step, _when, overrides) => {
     show(lists([], [{ ...game, ...overrides }]));
 
