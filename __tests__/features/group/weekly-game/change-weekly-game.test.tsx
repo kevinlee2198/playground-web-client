@@ -5,6 +5,7 @@ import {
   mockTouchedGame,
 } from "../../../../tests/fixtures/mock-data/weekly-games";
 import { BOSTON_COMMON_LINE, bostonCommon } from "../../../helpers/location-search";
+import { pickDay } from "../../../helpers/pick-day";
 import { renderWithMessages } from "../../../helpers/render-with-messages";
 
 const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
@@ -61,11 +62,6 @@ const pressOtherDays = () =>
 const day = (name: string) => screen.getByRole("checkbox", { name });
 const dayField = (label: RegExp) => screen.getByRole("button", { name: label });
 const OLD_LAST_DAY = /^Last day of the old weekly game/;
-
-async function pickDay(label: RegExp, name: RegExp) {
-  fireEvent.click(dayField(label));
-  fireEvent.click(within(await screen.findByRole("grid")).getByRole("button", { name }));
-}
 
 async function sentNewOne() {
   save();

@@ -1,7 +1,8 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { BOSTON_COMMON_LINE } from "../../../helpers/location-search";
+import { pickDay } from "../../../helpers/pick-day";
 import { renderWithMessages } from "../../../helpers/render-with-messages";
 
 const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
@@ -41,12 +42,6 @@ function type(label: RegExp, value: string) {
 async function pick(placeholder: string, option: string) {
   fireEvent.keyDown(screen.getByPlaceholderText(placeholder), { key: "ArrowDown" });
   fireEvent.click(await screen.findByRole("option", { name: option }));
-}
-
-async function pickDay(label: RegExp, name: RegExp) {
-  fireEvent.click(screen.getByRole("button", { name: label }));
-  const calendar = await screen.findByRole("grid");
-  fireEvent.click(within(calendar).getByRole("button", { name }));
 }
 
 async function sentInput() {
