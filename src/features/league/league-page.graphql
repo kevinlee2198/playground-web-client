@@ -22,6 +22,7 @@ query LeaguePage($id: ID!) {
           name
           canUpdate: can(action: UPDATE)
           canAddTeams: can(action: ADD_TEAMS)
+          canAddDivisions: can(action: ADD_DIVISIONS)
           divisions {
             id
             name
@@ -33,11 +34,28 @@ query LeaguePage($id: ID!) {
   }
 }
 
-query SeasonStandings($leagueId: ID!, $seasonId: ID!) {
+query OwnTeams($leagueId: ID!, $seasonId: ID!) {
+  league(idOrSlug: $leagueId) {
+    viewerMember {
+      teams(seasonId: $seasonId) {
+        ...OwnTeam
+      }
+    }
+  }
+}
+
+fragment OwnTeam on LeagueTeam {
+  id
+  division {
+    id
+  }
+}
+
+query SeasonTables($leagueId: ID!, $seasonId: ID!) {
   league(idOrSlug: $leagueId) {
     season(id: $seasonId) {
-      standings {
-        ...StandingsRow
+      tables {
+        ...SeasonTable
       }
     }
   }

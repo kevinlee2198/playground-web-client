@@ -20,7 +20,7 @@ import {
   renameDivision,
   updateTeam,
 } from "./actions";
-import { DivisionTeams } from "./division-teams";
+import { DivisionSection } from "./division-section";
 import { EditMenu } from "./edit-menu";
 import type { LeaguePageQuery } from "./league-page.generated";
 import { NamesDialog } from "./names-dialog";
@@ -73,7 +73,7 @@ export function SeasonTeams({ leagueId, season, copyFrom, teams }: SeasonTeamsPr
   const isChosenGone = chosen.kind !== "season" && !chosenNow;
   const mayNoLonger =
     ((asked === "add" || asked === "copy") && !season.canAddTeams) ||
-    (asked === "divide" && !season.canUpdate) ||
+    (asked === "divide" && !season.canAddDivisions) ||
     (asked === "remove" && !chosenNow?.canDelete);
   if (asked && asked !== "lost" && (isChosenGone || mayNoLonger)) {
     setAsked(asked === "add" && !mayNoLonger ? "lost" : null);
@@ -153,7 +153,7 @@ export function SeasonTeams({ leagueId, season, copyFrom, teams }: SeasonTeamsPr
         const division: Chosen = { kind: "division", id, name };
         const shown = teamsIn(id);
         return (
-          <DivisionTeams
+          <DivisionSection
             key={id}
             name={name}
             menu={
@@ -183,12 +183,14 @@ export function SeasonTeams({ leagueId, season, copyFrom, teams }: SeasonTeamsPr
                 {t("leagues.teams.add")}
               </Button>
             ) : null}
-          </DivisionTeams>
+          </DivisionSection>
         );
       })}
 
       {isSplit && otherTeams.length > 0 ? (
-        <DivisionTeams name={t("leagues.divisions.otherTeams")}>{listOf(otherTeams)}</DivisionTeams>
+        <DivisionSection name={t("leagues.divisions.otherTeams")}>
+          {listOf(otherTeams)}
+        </DivisionSection>
       ) : null}
       {!isSplit && teams.length > 0 ? listOf(teams) : null}
       {!isSplit && teams.length === 0 ? <NothingYet missing="teams.none" /> : null}
@@ -213,7 +215,7 @@ export function SeasonTeams({ leagueId, season, copyFrom, teams }: SeasonTeamsPr
         </div>
       ) : null}
 
-      {season.canUpdate ? (
+      {season.canAddDivisions ? (
         <Button
           variant="ghost"
           className="min-h-11 text-muted-foreground"

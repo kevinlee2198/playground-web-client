@@ -23,7 +23,7 @@ import { openWithoutSession } from "../fixtures/sign-in-state";
 import { expect, test } from "../fixtures/test-fixtures";
 
 const openSeason = (overrides: Parameters<typeof mockSeason>[0] = {}) => ({
-  node: mockSeason({ canUpdate: true, canAddTeams: true, ...overrides }),
+  node: mockSeason({ canUpdate: true, canAddTeams: true, canAddDivisions: true, ...overrides }),
 });
 const ORGANIZER = {
   viewerMember: { id: "member-me" },

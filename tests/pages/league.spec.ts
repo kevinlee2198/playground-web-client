@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { LeaguePageDocument, SeasonStandingsDocument } from "@/features/league/league-page.generated";
+import { LeaguePageDocument, SeasonTablesDocument } from "@/features/league/league-page.generated";
 import {
   SeasonGamesDocument,
   type SeasonGamesQueryVariables,
@@ -15,6 +15,7 @@ import {
   mockSeason,
   mockSeasonGame,
   mockSeasonGames,
+  mockSeasonTable,
   mockSeasonTeam,
   mockSeasonTeams,
   mockSide,
@@ -66,7 +67,7 @@ test.describe("League Page", () => {
     ).toHaveAccessibleName("11:30 PM Reds Blues");
 
     const table = await openTab(page, "Table");
-    await expect(table.getByRole("row").nth(1)).toHaveText(/^1Reds0000–$/);
+    await expect(table.getByRole("row").nth(1)).toHaveText(/^1Reds00000000$/);
     await expect(page.getByRole("tabpanel")).toHaveCount(1);
 
     const teams = await openTab(page, "Teams");
@@ -119,7 +120,7 @@ test.describe("League Page", () => {
 
   const parts = [
     { tab: "Games", part: "games", document: SeasonGamesDocument },
-    { tab: "Table", part: "standings", document: SeasonStandingsDocument },
+    { tab: "Table", part: "tables", document: SeasonTablesDocument },
     { tab: "Teams", part: "teams", document: SeasonTeamsDocument },
   ] as const;
   for (const { tab, part, document } of parts) {
@@ -134,7 +135,7 @@ test.describe("League Page", () => {
         games: mockSeasonGames(
           variables.filter && askedList(variables) !== "coming" ? [] : undefined,
         ),
-        standings: [mockStandingsRow("Reds")],
+        tables: [mockSeasonTable([mockStandingsRow("Reds")])],
         ...mockSeasonTeams([mockSeasonTeam({ name: "Reds" })]),
       });
       next.onFetch(
@@ -214,11 +215,11 @@ test.describe("League Page", () => {
         return { data: { league } };
       }),
     );
-    answerSeason(next, {}, "standings");
+    answerSeason(next, {}, "tables");
     next.onFetch(
-      answer(SeasonStandingsDocument, ({ seasonId }) => {
-        const standings = [mockStandingsRow(`Team of ${seasonId}`)];
-        return { data: { league: { season: { standings } } } };
+      answer(SeasonTablesDocument, ({ seasonId }) => {
+        const tables = [mockSeasonTable([mockStandingsRow(`Team of ${seasonId}`)])];
+        return { data: { league: { season: { tables } } } };
       }),
     );
     await page.goto(LEAGUE);
@@ -256,17 +257,17 @@ test.describe("League Page", () => {
         ],
       },
     });
-    answerSeason(next, {}, "standings");
+    answerSeason(next, {}, "tables");
     const isAsked = Promise.withResolvers<void>();
     const mayAnswer = Promise.withResolvers<void>();
     next.onFetch(
-      answer(SeasonStandingsDocument, async ({ seasonId }) => {
+      answer(SeasonTablesDocument, async ({ seasonId }) => {
         if (seasonId === "71") {
           isAsked.resolve();
           await mayAnswer.promise;
         }
-        const standings = [mockStandingsRow(`Team of ${seasonId}`)];
-        return { data: { league: { season: { standings } } } };
+        const tables = [mockSeasonTable([mockStandingsRow(`Team of ${seasonId}`)])];
+        return { data: { league: { season: { tables } } } };
       }),
     );
     await page.goto(`${LEAGUE}?tab=table`);
@@ -299,8 +300,8 @@ test.describe("League Page", () => {
         ],
       },
     });
-    answerSeason(next, {}, "standings");
-    next.onFetch(answer(SeasonStandingsDocument, () => new Response(null, { status: 500 })));
+    answerSeason(next, {}, "tables");
+    next.onFetch(answer(SeasonTablesDocument, () => new Response(null, { status: 500 })));
     await page.goto(`${LEAGUE}?tab=table`);
     const season = page.getByRole("combobox", { name: "Season" });
     await waitUntilLive(season);
@@ -375,7 +376,7 @@ test.describe("League Page", () => {
 
   test("a season without games and teams says so", async ({ unauthenticatedPage: page, next }) => {
     answerLeague(next);
-    answerSeason(next, { games: [], standings: [], teams: [] });
+    answerSeason(next, { games: [], tables: [mockSeasonTable([])], teams: [] });
     await page.goto(LEAGUE);
 
     await expect(page.getByText("The schedule is not out yet")).toBeVisible();
@@ -466,7 +467,7 @@ test.describe("League Page", () => {
     await page.setViewportSize({ width: 320, height: 640 });
     const long = "Northside Wanderers and Friends";
     const unbroken = "Donaudampfschifffahrtsgesellschaft";
-    const played = { gamesPlayed: 12, wins: 10, ties: 1, losses: 1, winPct: 0.875 };
+    const played = { gamesPlayed: 12, wins: 10, ties: 1, losses: 1, points: null, winPct: 1 };
     answerLeague(next, {
       name: `${unbroken} League`,
       seasons: {
@@ -484,7 +485,12 @@ test.describe("League Page", () => {
           sides: [mockSide(long, 103), mockSide(unbroken, 98)],
         }),
       ],
-      standings: [mockStandingsRow(long, played), mockStandingsRow(unbroken, { ...played, rank: 12 })],
+      tables: [
+        mockSeasonTable([
+          mockStandingsRow(long, { ...played, aheadBy: "HEAD_TO_HEAD" }),
+          mockStandingsRow(unbroken, { ...played, rank: 12 }),
+        ]),
+      ],
       teams: [mockSeasonTeam({ name: unbroken, color: "red" })],
     });
     await page.goto(LEAGUE);
@@ -492,7 +498,9 @@ test.describe("League Page", () => {
     expect(await scrollsSideways(page)).toBe(false);
 
     const table = await openTab(page, "Table");
-    await expect(table.getByRole("columnheader", { name: "Lost" })).toBeInViewport({ ratio: 1 });
+    await expect(table.getByRole("columnheader", { name: "Win percentage" })).toBeInViewport({
+      ratio: 1,
+    });
     expect(await scrollsSideways(page)).toBe(false);
 
     const teams = await openTab(page, "Teams");

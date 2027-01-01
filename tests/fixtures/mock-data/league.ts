@@ -5,8 +5,11 @@ import type { SeasonGamesQuery } from "@/features/league/reads/season-games.gene
 import type { SeasonTeamsQuery } from "@/features/league/reads/season-teams.generated";
 import type { SeasonGameFragment } from "@/features/league/season-games.generated";
 import type { SeasonTeamFragment } from "@/features/league/season-teams.generated";
-import type { StandingsRowFragment } from "@/features/league/standings-table.generated";
-import type { TeamPageQuery } from "@/features/league/team-page.generated";
+import type {
+  SeasonTableFragment,
+  StandingsRowFragment,
+} from "@/features/league/standings-table.generated";
+import type { TeamPageQuery, TeamRecordsQuery } from "@/features/league/team-page.generated";
 import { mockEnd, startInNewYork } from "./games";
 
 type SeasonGameSide = SeasonGameFragment["sides"][number];
@@ -42,6 +45,7 @@ export function mockSeason(overrides: Partial<Season> = {}): Season {
     name: "Autumn 2026",
     canUpdate: false,
     canAddTeams: false,
+    canAddDivisions: false,
     divisions: [],
     ...overrides,
   };
@@ -159,7 +163,29 @@ export function mockStandingsRow(
     wins: 0,
     ties: 0,
     losses: 0,
+    points: 0,
     winPct: null,
+    scoreFor: 0,
+    scoreAgainst: 0,
+    aheadBy: null,
     ...overrides,
   };
+}
+
+type TeamRecordRow = NonNullable<
+  NonNullable<TeamRecordsQuery["league"]>["season"]
+>["tables"][number]["rows"][number];
+
+export function mockTeamRecord(
+  teamId: string,
+  overrides: Partial<TeamRecordRow> = {},
+): TeamRecordRow {
+  return { team: { id: teamId }, rank: 1, wins: 0, ties: 0, losses: 0, gamesPlayed: 0, ...overrides };
+}
+
+export function mockSeasonTable(
+  rows: StandingsRowFragment[],
+  division: SeasonTableFragment["division"] = null,
+): SeasonTableFragment {
+  return { division, rows };
 }

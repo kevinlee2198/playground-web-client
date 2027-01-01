@@ -1,13 +1,13 @@
 import { TypographyH2 } from "@/components/ui/typography";
 import { useId, type ReactNode } from "react";
 
-interface DivisionTeamsProps {
+interface DivisionSectionProps {
   name: string;
   menu?: ReactNode;
   children: ReactNode;
 }
 
-export function DivisionTeams({ name, menu, children }: DivisionTeamsProps) {
+export function DivisionSection({ name, menu, children }: DivisionSectionProps) {
   const headingId = useId();
 
   return (
