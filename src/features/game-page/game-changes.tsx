@@ -50,7 +50,9 @@ export function GameChanges({ game }: GameChangesProps) {
           <DialogTitle id={titleId}>{t("title")}</DialogTitle>
         </DialogHeader>
         <ScrollArea className="max-h-[60dvh]">
-          <ChangeList game={game} titleId={titleId} />
+          <div className="pr-3">
+            <ChangeList game={game} titleId={titleId} />
+          </div>
         </ScrollArea>
       </DialogContent>
     </Dialog>

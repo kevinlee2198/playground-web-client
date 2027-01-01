@@ -53,6 +53,9 @@ test("the list of changes opens, loads more and closes by the keyboard, which ke
   const dialog = page.getByRole("dialog", { name: "Changes" });
   await expect(dialog.getByRole("listitem")).toHaveCount(20);
   await expect(dialog.locator(":focus")).toHaveCount(1);
+  const entry = (await dialog.getByRole("listitem").first().boundingBox())!;
+  const scrollBar = (await dialog.locator("[data-slot=scroll-area-scrollbar]").boundingBox())!;
+  expect(entry.x + entry.width).toBeLessThanOrEqual(scrollBar.x);
 
   await dialog.getByRole("button", { name: "Load More" }).press("Enter");
   await expect(dialog.getByRole("listitem")).toHaveCount(22);
