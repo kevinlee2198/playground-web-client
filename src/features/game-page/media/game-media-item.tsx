@@ -134,6 +134,7 @@ function VideoMediaItem({
 
 function LinkCardFallback({ media, ...buttons }: MediaButtonsProps) {
   const t = useTranslations("media");
+  const tCommon = useTranslations("common");
   const provider = getMediaSiteName(media.source);
   const openText = provider ? t("openInProvider", { provider }) : t("openOnAnotherSite");
 
@@ -150,7 +151,7 @@ function LinkCardFallback({ media, ...buttons }: MediaButtonsProps) {
             {/* eslint-disable-next-line @next/next/no-img-element -- link preview thumbnail on arbitrary third-party hosts; cannot be pre-declared in images.remotePatterns */}
             <img
               src={media.thumbnailUrl}
-              alt={media.title ?? t("opensInNewTab")}
+              alt={media.title ?? tCommon("labels.opensInNewTab")}
               loading="lazy"
               className="flex-1 w-full object-cover"
             />
@@ -178,6 +179,7 @@ function LinkCardFallback({ media, ...buttons }: MediaButtonsProps) {
 
 export function GameMediaItem({ media, gameVisibility, ...buttons }: GameMediaItemProps) {
   const t = useTranslations("media");
+  const tCommon = useTranslations("common");
 
   if (media.__typename === "VideoMedia") {
     if (media.embedUrl && !isEmbeddable(media.embedUrl)) {
@@ -199,7 +201,7 @@ export function GameMediaItem({ media, gameVisibility, ...buttons }: GameMediaIt
             // eslint-disable-next-line @next/next/no-img-element -- link media thumbnail on arbitrary third-party hosts; cannot be pre-declared in images.remotePatterns
             <img
               src={media.thumbnailUrl}
-              alt={media.title ?? t("opensInNewTab")}
+              alt={media.title ?? tCommon("labels.opensInNewTab")}
               loading="lazy"
               className="h-full w-full object-cover"
             />

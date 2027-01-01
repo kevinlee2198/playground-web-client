@@ -40,6 +40,7 @@
       "none": "None",
       "new": "New",
       "required": "(required)",
+      "opensInNewTab": "(opens in new tab)",
       "noResults": "No results found"
     },
     "success": {
@@ -917,7 +918,6 @@
     },
     "openInProvider": "Open in {provider}",
     "openOnAnotherSite": "Open on another site",
-    "opensInNewTab": "(opens in new tab)",
     "privacyDisclosure": "Loading this video will share data with {provider}.",
     "privacyDisclosureAnotherSite": "Loading this video will share data with another site.",
     "authRequiredNote": "Viewers may need to sign in to {provider} to watch this video.",

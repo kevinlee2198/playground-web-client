@@ -48,6 +48,8 @@ function GameOfDay({ game }: { game: GroupGameOfDayFragment }) {
   return (
     <Link
       href={`/game/${game.id}`}
+      target="_blank"
+      rel="noopener noreferrer"
       className="inline-flex min-h-11 items-center rounded-sm text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >
       <span className="min-w-0 wrap-anywhere">
@@ -62,6 +64,7 @@ function GameOfDay({ game }: { game: GroupGameOfDayFragment }) {
           : t(`sports.${game.sportType}`)}
         {" · "}
         {totals.length === 2 ? totals.join("–") : t("game.scoreboard.noScoreRecorded")}
+        <span className="sr-only"> {t("common.labels.opensInNewTab")}</span>
       </span>
     </Link>
   );

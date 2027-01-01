@@ -813,7 +813,7 @@ describe("what the group already has on the day", () => {
     return () => void vi.useRealTimers();
   });
 
-  it("is said with each game as a link, with its score or that it has none", async () => {
+  it("is said with each game as a link into a new tab, with its score or that it has none", async () => {
     readGroupGamesOfDay.mockResolvedValue(
       games({ sides: mockScoredSides }, { startDay: "2026-12-29" }),
     );
@@ -821,10 +821,13 @@ describe("what the group already has on the day", () => {
 
     expect(await screen.findByText("Tuesday Hoops has games that day:")).toBeInTheDocument();
     expect(links()).toEqual([
-      "7:00 PM · Reds vs Blues · 21–18",
-      "Basketball · No score recorded",
+      "7:00 PM · Reds vs Blues · 21–18 (opens in new tab)",
+      "Basketball · No score recorded (opens in new tab)",
     ]);
-    expect(screen.getAllByRole("link")[0]).toHaveAttribute("href", "/game/game-of-day-1");
+    const [first] = screen.getAllByRole("link");
+    expect(first).toHaveAttribute("href", "/game/game-of-day-1");
+    expect(first).toHaveAttribute("target", "_blank");
+    expect(first).toHaveAttribute("rel", "noopener noreferrer");
     expect(readGroupGamesOfDay).toHaveBeenCalledExactlyOnceWith(
       { groupId: "group-1", day: "2026-12-29", timezone: "America/Los_Angeles" },
       expect.any(AbortSignal),
@@ -841,7 +844,7 @@ describe("what the group already has on the day", () => {
     expect(await screen.findByText("Tuesday Hoops has a game that day:")).toBeInTheDocument();
     await act(async () => late.resolve(games({ sides: mockScoredSides }, {})));
 
-    expect(links()).toEqual(["7:00 PM · Basketball · No score recorded"]);
+    expect(links()).toEqual(["7:00 PM · Basketball · No score recorded (opens in new tab)"]);
     expect(readGroupGamesOfDay.mock.calls.map(([{ day }]) => day)).toEqual([
       "2026-12-29",
       "2026-12-28",
