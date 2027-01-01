@@ -437,6 +437,8 @@ export function FormOptionalTimeField({
 
   function remove() {
     const input = inputRef.current!;
+    // WebKit keeps an unfinished time on the screen when "" replaces "".
+    input.value = "00:00";
     input.value = "";
     field.handleChange("");
     input.focus();

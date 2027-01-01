@@ -246,6 +246,7 @@ test("with the keyboard an earlier name is added and an unfinished time correcte
   await expect(time).toBeFocused();
   await page.getByRole("button", { name: "Remove the time" }).press("Enter");
   await expect(time).toBeFocused();
+  expect(await time.evaluate((box: HTMLInputElement) => box.validity.badInput)).toBe(false);
   await time.fill("19:30");
   await save.press("Enter");
 
