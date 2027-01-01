@@ -20,7 +20,11 @@ function tomorrowInTheBrowser(page: Page) {
         month: "short",
         day: "numeric",
       }),
-      shortDay: evening.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+      shortDay: evening.toLocaleDateString("en-US", {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+      }),
       pacific: zoneLetters(),
       eastern: zoneLetters("America/New_York"),
     };
