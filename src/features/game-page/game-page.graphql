@@ -4,5 +4,8 @@ query GamePage($id: ID!, $token: String) {
     media(first: 12) {
       ...GameMediaPage
     }
+    changes(first: 1) {
+      __typename
+    }
   }
 }

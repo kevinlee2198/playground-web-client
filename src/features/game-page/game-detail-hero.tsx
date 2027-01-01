@@ -1,5 +1,6 @@
 "use client";
 
+import { GameChanges } from "@/features/game-page/game-changes";
 import { GameDescription } from "@/features/game-page/game-description";
 import { GameAudience } from "@/features/game/game-audience";
 import { GameBelongsTo } from "@/features/game/game-belongs-to";
@@ -28,9 +29,14 @@ import { useTranslations } from "next-intl";
 interface GameDetailHeroProps {
   game: GameDetailFragment;
   hasNames?: boolean;
+  seesChanges?: boolean;
 }
 
-export function GameDetailHero({ game, hasNames = true }: GameDetailHeroProps) {
+export function GameDetailHero({
+  game,
+  hasNames = true,
+  seesChanges = false,
+}: GameDetailHeroProps) {
   const t = useTranslations();
 
   const sportFormat = getFormatFromMetadata(game.metadata);
@@ -75,6 +81,8 @@ export function GameDetailHero({ game, hasNames = true }: GameDetailHeroProps) {
         ) : null}
 
         <GameHeroContent game={game} />
+
+        {seesChanges ? <GameChanges game={game} /> : null}
 
         <GameRulesLine sportType={game.sportType} metadata={game.metadata} />
 

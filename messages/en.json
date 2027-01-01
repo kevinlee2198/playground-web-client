@@ -41,7 +41,8 @@
       "new": "New",
       "required": "(required)",
       "opensInNewTab": "(opens in new tab)",
-      "noResults": "No results found"
+      "noResults": "No results found",
+      "nothingYet": "Nothing here yet."
     },
     "success": {
       "contentUpdated": "Content updated",
@@ -246,6 +247,22 @@
         "title": "Which team did not play?",
         "description": "That team loses, and everybody in the game is told.",
         "both": "Both Teams"
+      },
+      "changes": {
+        "title": "Changes",
+        "someScore": "a score",
+        "line": {
+          "RESULT_SENT": "{hasName, select, yes {<who>{name}</who> sent {score}} other {Sent: {score}}}{hasBefore, select, yes { (before {before})} other {}}",
+          "RESULT_OBJECTED": "{hasName, select, yes {<who>{name}</who> said it's wrong} other {The score was called wrong}}",
+          "RESULT_TAKEN_BACK": "{hasName, select, yes {<who>{name}</who> took the score back} other {The score was taken back}}",
+          "RESULT_CONFIRMED": "{hasName, select, yes {<who>{name}</who> confirmed {score}} other {Confirmed. Nobody objected for 7 days.}}",
+          "RESULT_REOPENED": "{hasName, select, yes {<who>{name}</who> reopened the result} other {The result was reopened}}",
+          "SCORE_SET": "{hasName, select, yes {<who>{name}</who> set {score}} other {Set: {score}}}{hasBefore, select, yes { (before {before})} other {}}",
+          "WINNER_STATED": "{hasName, select, yes {<who>{name}</who> said {hasWinner, select, yes {{winner} won} other {nobody counted}}} other {{hasWinner, select, yes {{winner} won} other {Nobody counted}}}}{hasBefore, select, yes { (before {before})} other {}}",
+          "GAME_FORFEITED": "Forfeit{hasWinner, select, yes {: {winner} {participationType, select, INDIVIDUAL {wins} other {win}}} other {}}{hasName, select, yes {, by <who>{name}</who>} other {}}",
+          "KIND_CHANGED": "{hasName, select, yes {<who>{name}</who> changed what kind of game this is} other {The kind of game was changed}}",
+          "other": "{hasName, select, yes {<who>{name}</who> changed something} other {Something was changed}}"
+        }
       }
     },
     "yourTime": "{time} your time",
@@ -1428,6 +1445,22 @@
     "titleWithNew": "Notifications, {number} new",
     "empty": "All caught up.",
     "templates": {
+      "result": {
+        "title": {
+          "GameResultReportedNotification": "Score Sent",
+          "GameResultDisputedNotification": "Score Called Wrong",
+          "GameResultConfirmedNotification": "Score Confirmed",
+          "GameResultReopenedNotification": "Result Reopened",
+          "GameForfeitedNotification": "Game Forfeited"
+        },
+        "body": {
+          "GameResultReportedNotification": "{asks, select, yes {<link>{score}</link>. Right?{hasTime, select, yes { Final {time} unless somebody objects.} other {}}} other {<link>{name}</link> sent the score of {hasGame, select, yes {a {sportType} game on {date}} other {a game}}}}",
+          "GameResultDisputedNotification": "<link>{name}</link> said the score of {hasGame, select, yes {a {sportType} game on {date}} other {a game}} was wrong",
+          "GameResultConfirmedNotification": "The score of {hasGame, select, yes {a <link>{sportType}</link> game on {date}} other {a game}} was confirmed{hasName, select, yes { by {name}} other {. Nobody objected for 7 days.}}",
+          "GameResultReopenedNotification": "<link>{name}</link> reopened the result of {hasGame, select, yes {a {sportType} game on {date}} other {a game}}{isAhead, select, yes {. It's on after all.} other {}}",
+          "GameForfeitedNotification": "{isForfeit, select, yes {<link>{sportType}</link>, {date}: Forfeit. {outcome}} other {{hasGame, select, yes {A <link>{sportType}</link> game on {date}} other {A game}} was forfeited}}"
+        }
+      },
       "title": {
         "NewFollowerNotification": "New Follower",
         "GameStartedNotification": "Game Started",

@@ -1,0 +1,30 @@
+query GameChanges($gameId: ID!, $after: String) {
+  game(id: $gameId) {
+    changes(first: 20, after: $after) {
+      edges {
+        node {
+          ...GameChange
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+}
+
+fragment GameChange on GameChange {
+  id
+  action
+  by {
+    name
+  }
+  changedAt
+  winnerSide {
+    id
+  }
+  scoreBefore
+  scoreAfter
+  note
+}

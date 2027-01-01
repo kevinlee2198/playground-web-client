@@ -54,6 +54,7 @@ type Game = NonNullable<GamePageQuery["game"]>;
 const game: Game = {
   ...basketballGameDetail(),
   media: { edges: [], pageInfo: { hasNextPage: true, endCursor: "m1" } },
+  changes: null,
   stats: mockGameStats({ BASKETBALL: [] }),
 };
 const answers = new Map<unknown, unknown>();
@@ -101,6 +102,15 @@ describe("the game page for someone who is signed in", () => {
     expect(props.initialStats).toEqual(game.stats);
     expect(props.game).not.toHaveProperty("media");
     expect(props.game).not.toHaveProperty("stats");
+  });
+
+  it.each([
+    ["offers", { __typename: "GameChangeConnection" as const }, true],
+    ["does not offer", null, false],
+  ])("%s the list of changes where the server answers %o for it", async (_what, changes, sees) => {
+    answers.set(GamePageDocument, answerOf({ game: { ...game, changes } }));
+
+    expect((await openPage()).seesChanges).toBe(sees);
   });
 
   it("asks for the viewer without waiting for the game", async () => {

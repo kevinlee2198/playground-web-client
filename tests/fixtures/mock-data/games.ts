@@ -220,13 +220,14 @@ export function mockGame(overrides: Partial<MockGame> = {}): MockGame {
     court: null,
     sides,
     media: emptyConnection(),
+    changes: null,
     ...overrides,
   };
   return { ...ownerCan(game), ...game };
 }
 
 export function eventGameOf(game: MockGame): GameDetailFragment {
-  const { media: _media, ...eventGame } = game;
+  const { media: _media, changes: _changes, ...eventGame } = game;
   return eventGame;
 }
 
