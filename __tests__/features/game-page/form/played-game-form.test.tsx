@@ -771,6 +771,23 @@ describe("the people of the group", () => {
 
     await waitFor(() => expect(readGroupPeople).toHaveBeenCalledTimes(4));
   });
+
+  it("are neither listed nor searched once the group takes no more games, and the chosen ones stay", async () => {
+    const { rerender } = renderForm({ groups, openedFrom: tuesdayHoops });
+    await choose("Select a sport", "Baseball");
+    await waitFor(() => expect(ofTheGroup("Team 1").getByText("Kim")).toBeInTheDocument());
+    fireEvent.click(ofTheGroup("Team 1").getByRole("button", { name: "Kim" }));
+    readGroupPeople.mockResolvedValue({ kind: "failed" });
+    rerender(
+      <PlayedGameForm viewerId="me" groups={[sundayTennis]} openedFrom={tuesdayHoops} />,
+    );
+
+    expect(screen.queryByRole("list", { name: "Tuesday Hoops" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove Kim" })).toBeInTheDocument();
+    await addPriya("Team 2");
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+    expect((await savedInput()).groupId).toBe("group-1");
+  });
 });
 
 describe("what the group already has on the day", () => {

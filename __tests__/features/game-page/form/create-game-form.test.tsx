@@ -719,6 +719,7 @@ describe("CreateGameForm after the sport was changed", () => {
 });
 
 describe("CreateGameForm's group", () => {
+  const NO_LONGER = "You can no longer add games to this group.";
   const groups = [tuesdayHoops, sundayTennis];
   const group = () => screen.queryByRole("combobox", { name: "Group" });
   const audience = () => screen.queryByRole("radiogroup", { name: "Who can see this" });
@@ -818,12 +819,24 @@ describe("CreateGameForm's group", () => {
     await choose("Select a sport", "Baseball");
     const first = await createdInput();
     await waitFor(() => expect(toast.add).toHaveBeenCalledOnce());
+    expect(screen.queryByText(NO_LONGER)).toBeNull();
+    const readOut = screen.getAllByRole("status");
 
     rerender(<CreateGameForm startDate={startDate} groups={[]} />);
     expect(group()).toHaveTextContent("Tuesday Hoops");
+    expect(group()).toHaveAccessibleDescription(NO_LONGER);
+    expect(readOut).toContain(screen.getByText(NO_LONGER).closest("[role=status]"));
     fireEvent.click(await screen.findByRole("button", { name: "Create Game" }));
     await waitFor(() => expect(mockCreateGame).toHaveBeenCalledTimes(2));
     expect(mockCreateGame.mock.calls[1][1]).toEqual(first);
+  });
+
+  it("is not called lost while the groups could not be read", async () => {
+    readGroupsToAddTo.mockResolvedValueOnce({ kind: "failed" });
+    renderForm({ groups: null, openedFrom: tuesdayHoops });
+    await screen.findByRole("button", { name: "Try again" });
+
+    expect(screen.queryByText(NO_LONGER)).toBeNull();
   });
 
   it("leaves the choice of who can see the game to nobody who is no longer its admin after a refusal", async () => {

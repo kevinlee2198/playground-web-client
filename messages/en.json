@@ -168,6 +168,7 @@
       "everyoneWillSee": "Everyone will see the place and {count, plural, =0 {who is in} one {the # who is in} other {the # who are in}}.",
       "group": "Group",
       "groupWillSee": "Everyone in {name} will see this game.",
+      "groupTakesNoMoreGames": "You can no longer add games to this group.",
       "takeOutOfGroup": "Take out of the group",
       "peopleOutsideCanOpen": "People outside the group will be able to open this game.",
       "pointsPerSet": "Points Per Set",

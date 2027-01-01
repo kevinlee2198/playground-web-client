@@ -35,7 +35,7 @@ import {
   showFirstComplaint,
   SportField,
 } from "./game-form-fields";
-import { GroupField } from "./group-field";
+import { GroupField, isStillOffered } from "./group-field";
 import { GroupGamesOfDay } from "./group-games-of-day";
 import { PlaceFields } from "./place-fields";
 import { PlayedDayField, useToday } from "./played-day-field";
@@ -272,7 +272,7 @@ export function PlayedGameForm({
                         places={placesOnSide(format)}
                         chosenIds={chosenIds}
                         viewer={viewer}
-                        group={group}
+                        group={isStillOffered(group, groups) ? group : null}
                         refusals={refusals}
                         complaint={
                           (typed.state.meta.errors[0] ?? field.state.meta.errors[0])?.message ??

@@ -120,9 +120,9 @@ export function PlacesField({ field, readOnly }: GameFieldProps) {
   );
 }
 
-export function Consequence({ children }: { children: ReactNode }) {
+export function Consequence({ id, children }: { id?: string; children: ReactNode }) {
   return (
-    <div role="status">
+    <div id={id} role="status">
       {children ? (
         <TypographyMuted className="mt-2 text-pretty wrap-anywhere">{children}</TypographyMuted>
       ) : null}
