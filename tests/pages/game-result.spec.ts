@@ -1,0 +1,164 @@
+import type { NextFixture } from "next/experimental/testmode/playwright";
+import {
+  ConfirmGameResultDocument,
+  ReportGameResultDocument,
+} from "@/features/game-page/game-score.generated";
+import type { ConfirmGameResultInput, ReportGameResultInput } from "@/graphql/inputs.generated";
+import { answerGamePage } from "../fixtures/game-answers";
+import { answer } from "../fixtures/graphql-mock";
+import { waitUntilLive } from "../fixtures/live-control";
+import {
+  belongsToSeason,
+  mockResult,
+  mockTeam,
+  type MockGame,
+  nothingAllowed,
+  pointsScore,
+} from "../fixtures/mock-data/games";
+import { expect, test } from "../fixtures/test-fixtures";
+
+const noScore = [mockTeam({ id: "reds", name: "Reds" }), mockTeam({ id: "blues", name: "Blues" })];
+
+const scored = (reds: number, blues: number) => [
+  mockTeam({ id: "reds", name: "Reds", score: pointsScore(reds) }),
+  mockTeam({ id: "blues", name: "Blues", score: pointsScore(blues) }),
+];
+
+const totals = (reds: number, blues: number) => [
+  { sideId: "reds", total: reds },
+  { sideId: "blues", total: blues },
+];
+
+const sentBy = (id: "reds" | "blues", isDisputed = false) =>
+  mockResult({
+    state: "NOT_CONFIRMED",
+    waiting: { sentBy: { id }, countsAt: null, isDisputed },
+  });
+
+function answerLeagueGame(next: NextFixture, game: Partial<MockGame>) {
+  answerGamePage(next, {
+    ...nothingAllowed,
+    ...belongsToSeason,
+    kind: "REGULAR",
+    gameStatus: "COMPLETE",
+    ...game,
+  });
+}
+
+test("one captain sends a score, and the other confirms it", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  const sent: ReportGameResultInput[] = [];
+  const confirmed: ConfirmGameResultInput[] = [];
+  const main = page.getByRole("main");
+
+  answerLeagueGame(next, {
+    revision: 1,
+    sides: noScore,
+    result: mockResult({ state: "NOT_CONFIRMED" }),
+    canReportResult: true,
+  });
+  next.onFetch(
+    answer(ReportGameResultDocument, ({ input }) => {
+      sent.push(input);
+      answerLeagueGame(next, {
+        revision: 2,
+        sides: scored(21, 18),
+        result: sentBy("reds"),
+        canReportResult: true,
+        canWithdrawResult: true,
+      });
+      return { data: { reportGameResult: { __typename: "ReportGameResultResponse" as const } } };
+    }),
+  );
+  await page.goto("/en/game/game-1");
+  await expect(main.getByText("No score yet")).toBeVisible();
+  const enterScore = page.getByRole("button", { name: "Enter Score" });
+  await waitUntilLive(enterScore);
+  await enterScore.click();
+  await page.getByRole("spinbutton", { name: "Reds" }).fill("21");
+  await page.getByRole("spinbutton", { name: "Blues" }).fill("18");
+  await page.getByRole("button", { name: "Send Score" }).click();
+
+  await expect(main.getByText("Sent by Reds. Blues have to confirm it.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Change Score" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Take Back" })).toBeVisible();
+  expect(sent).toEqual([{ gameId: "game-1", totals: totals(21, 18) }]);
+
+  answerLeagueGame(next, {
+    revision: 2,
+    sides: scored(21, 18),
+    result: sentBy("reds"),
+    canReportResult: true,
+    canConfirmResult: true,
+    canDisputeResult: true,
+  });
+  next.onFetch(
+    answer(ConfirmGameResultDocument, ({ input }) => {
+      confirmed.push(input);
+      answerLeagueGame(next, {
+        revision: 3,
+        sides: scored(21, 18),
+        result: mockResult(),
+      });
+      return { data: { confirmGameResult: { __typename: "ConfirmGameResultResponse" as const } } };
+    }),
+  );
+  await page.reload();
+  const confirm = page.getByRole("button", { name: "Confirm" });
+  await waitUntilLive(confirm);
+  await confirm.press("Enter");
+
+  await expect(main.getByText("Final", { exact: true })).toBeVisible();
+  await expect(confirm).toHaveCount(0);
+  await expect(page.locator("#game-status")).toBeFocused();
+  expect(confirmed).toEqual([{ gameId: "game-1", totals: totals(21, 18) }]);
+});
+
+test("a player of the other team says it is not right, and sends another score", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  const sent: ReportGameResultInput[] = [];
+  const main = page.getByRole("main");
+  answerLeagueGame(next, {
+    revision: 1,
+    sides: scored(21, 18),
+    result: sentBy("reds"),
+    canReportResult: true,
+    canDisputeResult: true,
+  });
+  next.onFetch(
+    answer(ReportGameResultDocument, ({ input }) => {
+      sent.push(input);
+      answerLeagueGame(next, {
+        revision: 2,
+        sides: scored(21, 23),
+        result: sentBy("blues", true),
+        canReportResult: true,
+        canWithdrawResult: true,
+      });
+      return { data: { reportGameResult: { __typename: "ReportGameResultResponse" as const } } };
+    }),
+  );
+  await page.goto("/en/game/game-1");
+  const notRight = page.getByRole("button", { name: "Not Right" });
+  await waitUntilLive(notRight);
+  await expect(page.getByRole("button", { name: "Confirm" })).toHaveCount(0);
+
+  await notRight.click();
+  await expect(main.getByText("Reds sent 21–18. Nothing is sent yet.")).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(notRight).toBeFocused();
+  expect(sent).toEqual([]);
+
+  await notRight.click();
+  await page.getByRole("spinbutton", { name: "Reds" }).fill("21");
+  await page.getByRole("spinbutton", { name: "Blues" }).fill("23");
+  await page.getByRole("button", { name: "Send Score" }).click();
+
+  await expect(main.getByText("The teams disagree.")).toBeVisible();
+  await expect(main.getByText("23", { exact: true })).toBeVisible();
+  expect(sent).toEqual([{ gameId: "game-1", totals: totals(21, 23) }]);
+});

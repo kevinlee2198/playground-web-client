@@ -110,7 +110,7 @@ async function openGameMenu(page: Page) {
 }
 
 async function openScoreForm(page: Page) {
-  const editButton = page.getByRole("button", { name: "Edit Score" });
+  const editButton = page.getByRole("button", { name: /^Change (Score|Result)$/ });
   await waitUntilLive(editButton);
   await editButton.click();
 }
@@ -487,7 +487,7 @@ test.describe("Game Detail Page", () => {
     await expect(authenticatedPage).toHaveTitle("Game Details");
   });
 
-  test("authenticated: owner sees Confirm Results for a finished game", async ({
+  test("authenticated: owner sees Close for Players for a finished game", async ({
     authenticatedPage,
     next,
   }) => {
@@ -497,11 +497,11 @@ test.describe("Game Detail Page", () => {
     await authenticatedPage.goto("/en/game/game-1");
     await openGameMenu(authenticatedPage);
     await expect(
-      authenticatedPage.getByRole("menuitem", { name: /confirm results/i }),
+      authenticatedPage.getByRole("menuitem", { name: /close for players/i }),
     ).toBeVisible();
   });
 
-  test("authenticated: owner sees Reopen Results for a closed game", async ({
+  test("authenticated: owner sees Open for Players for a closed game", async ({
     authenticatedPage,
     next,
   }) => {
@@ -512,11 +512,11 @@ test.describe("Game Detail Page", () => {
     await authenticatedPage.goto("/en/game/game-1");
     await openGameMenu(authenticatedPage);
     await expect(
-      authenticatedPage.getByRole("menuitem", { name: /reopen results/i }),
+      authenticatedPage.getByRole("menuitem", { name: /open for players/i }),
     ).toBeVisible();
   });
 
-  test("authenticated: Confirm Results hidden for scheduled game", async ({
+  test("authenticated: Close for Players hidden for scheduled game", async ({
     authenticatedPage,
     next,
   }) => {
@@ -526,7 +526,7 @@ test.describe("Game Detail Page", () => {
     await authenticatedPage.goto("/en/game/game-1");
     await openGameMenu(authenticatedPage);
     await expect(
-      authenticatedPage.getByRole("menuitem", { name: /confirm results/i }),
+      authenticatedPage.getByRole("menuitem", { name: /close for players/i }),
     ).not.toBeVisible();
   });
 
@@ -1486,7 +1486,7 @@ test.describe("Game Detail Page", () => {
     expect(requests).toBe(1);
   });
 
-  test("authenticated: a failed Confirm Results leaves the keyboard on the button of its menu", async ({
+  test("authenticated: a failed Close for Players leaves the keyboard on the button of its menu", async ({
     authenticatedPage: page,
     next,
   }) => {
@@ -1495,7 +1495,7 @@ test.describe("Game Detail Page", () => {
     next.onFetch(answer(FinalizeGameResultsDocument, () => failure));
     await page.goto("/en/game/game-1");
     await openGameMenu(page);
-    await page.getByRole("menuitem", { name: "Confirm Results" }).press("Enter");
+    await page.getByRole("menuitem", { name: "Close for Players" }).press("Enter");
     await expect(page.getByRole("menu")).toHaveCount(0);
     const menuButton = page.getByRole("button", { name: "More options" });
     await expect(menuButton).toBeDisabled();
@@ -1619,7 +1619,7 @@ test.describe("Game Detail Page", () => {
     );
     await authenticatedPage.goto("/en/game/game-1");
 
-    const editButton = authenticatedPage.getByRole("button", { name: "Edit Score" });
+    const editButton = authenticatedPage.getByRole("button", { name: "Change Result" });
     await waitUntilLive(editButton);
     await editButton.click();
     await authenticatedPage.getByRole("button", { name: "Save Score" }).click();
@@ -1651,7 +1651,7 @@ test.describe("Game Detail Page", () => {
   });
 });
 
-test("authenticated: adding the score of a complete game shows it, with the focus on the pencil", async ({
+test("authenticated: adding the score of a complete game shows it, with the focus on its button", async ({
   authenticatedPage,
   next,
 }) => {
@@ -1669,7 +1669,7 @@ test("authenticated: adding the score of a complete game shows it, with the focu
       data: { saveGameScore: { __typename: "SaveGameScoreResponse" as const } },
     })),
   );
-  const addButton = authenticatedPage.getByRole("button", { name: "Add Score" });
+  const addButton = authenticatedPage.getByRole("button", { name: "Enter Result" });
   await waitUntilLive(addButton);
   await addButton.click();
   await authenticatedPage.getByRole("spinbutton", { name: "Team A" }).fill("45");
@@ -1679,7 +1679,7 @@ test("authenticated: adding the score of a complete game shows it, with the focu
   const main = authenticatedPage.getByRole("main");
   await expect(main.getByText("45", { exact: true })).toBeVisible();
   await expect(main.getByText("38", { exact: true })).toBeVisible();
-  await expect(authenticatedPage.getByRole("button", { name: "Edit Score" })).toBeFocused();
+  await expect(authenticatedPage.getByRole("button", { name: "Change Result" })).toBeFocused();
 });
 
 test("authenticated: a click at the edge of a score does not change it", async ({

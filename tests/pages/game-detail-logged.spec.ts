@@ -67,7 +67,7 @@ test("owner sees the matchup, and can enter the score", async ({
   await expect(
     authenticatedPage.getByText("Alice Example vs Bob Example"),
   ).toBeVisible();
-  const addButton = authenticatedPage.getByRole("button", { name: "Add Score" });
+  const addButton = authenticatedPage.getByRole("button", { name: "Enter Result" });
   await waitUntilLive(addButton);
   await addButton.click();
   await expect(
@@ -96,7 +96,7 @@ test("a non-member sees the matchup, and can't enter the score", async ({
     authenticatedPage.getByText("Alice Example vs Bob Example"),
   ).toBeVisible();
   await expect(
-    authenticatedPage.getByRole("button", { name: "Add Score" }),
+    authenticatedPage.getByRole("button", { name: "Enter Result" }),
   ).toHaveCount(0);
 });
 

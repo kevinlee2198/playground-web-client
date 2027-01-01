@@ -49,16 +49,19 @@ import {
   Trash2,
   UserPlus,
   Users,
+  UserX,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { CancelGameDialog } from "./cancel-game-dialog";
 import { DeleteGameDialog } from "./delete-game-dialog";
+import { ForfeitDialog } from "./forfeit-dialog";
 import { InviteUsersDialog } from "./invite-users-dialog";
 import { ManageEditorsDialog } from "./manage-editors-dialog";
 import { ShareGame } from "./share-game";
 import { StillRunsGame } from "./still-runs-game";
 import { UpdateGameForm } from "./form/update-game-form";
+import { canEnterScore } from "./scoreboard/score-entry";
 
 interface GameDetailActionsProps {
   game: GameDetailFragment;
@@ -78,6 +81,7 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
   const [showEndDialog, setShowEndDialog] = useState(false);
   const endButtonRef = useRef<HTMLButtonElement>(null);
   const [showCancelDialog, setShowCancelDialog] = useState(false);
+  const [showForfeitDialog, setShowForfeitDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showUpdateDialog, setShowUpdateDialog] = useState(false);
   const [showEditorsDialog, setShowEditorsDialog] = useState(false);
@@ -91,6 +95,9 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
 
   const isStartFixed = game.recording !== null || game.startedAt !== null;
 
+  const canForfeit = game.canForfeit && game.sides.length === 2;
+
+  if (showForfeitDialog && !canForfeit) setShowForfeitDialog(false);
   if (showCancelDialog && !game.canCancel) setShowCancelDialog(false);
   if (showDeleteDialog && !game.canDelete) setShowDeleteDialog(false);
   if (showInviteDialog && !game.canInvite) setShowInviteDialog(false);
@@ -140,6 +147,7 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
             <Button
               onClick={handleStart}
               disabled={isSaving}
+              variant={canEnterScore(game) ? "outline" : "default"}
               className="flex-1 md:flex-none w-full min-h-11 md:w-auto"
             >
               <Play className="mr-2 h-4 w-4" />
@@ -220,7 +228,16 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
                 <Flag className="h-4 w-4" />
                 {t("report.report")}
               </DropdownMenuItem>
-              {(game.canCancel || game.canDelete) && <DropdownMenuSeparator />}
+              {(canForfeit || game.canCancel || game.canDelete) && <DropdownMenuSeparator />}
+              {canForfeit && (
+                <DropdownMenuItem
+                  variant="destructive"
+                  onClick={() => setShowForfeitDialog(true)}
+                >
+                  <UserX className="h-4 w-4" />
+                  {t("game.result.forfeit")}
+                </DropdownMenuItem>
+              )}
               {game.canCancel && (
                 <DropdownMenuItem
                   variant="destructive"
@@ -281,6 +298,10 @@ export function GameDetailActions({ game, isSignedIn }: GameDetailActionsProps) 
         onOpenChange={setShowCancelDialog}
         finalFocus={menuIfOpenerIsGone}
       />
+
+      {game.sides.length === 2 && (
+        <ForfeitDialog game={game} open={showForfeitDialog} onOpenChange={setShowForfeitDialog} />
+      )}
 
       <DeleteGameDialog
         gameId={game.id}

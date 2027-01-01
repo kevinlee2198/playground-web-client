@@ -211,7 +211,39 @@
       "forfeit": "Forfeit",
       "wins": "{team} win.",
       "bothLose": "Both teams lose.",
-      "wonNotCounted": "{name} won. Nobody counted."
+      "wonNotCounted": "{name} won. Nobody counted.",
+      "waiting": "Sent by {sender}. {other} have to confirm it.",
+      "waitingUntil": "Sent by {sender}. Final {time} unless {other} say it is not right.",
+      "disputed": "The teams disagree.",
+      "nothingSent": "{sender} sent {score}. Nothing is sent yet.",
+      "confirm": "Confirm",
+      "confirming": "Confirming…",
+      "notRight": "Not Right",
+      "takeBack": "Take Back",
+      "takingBack": "Taking Back…",
+      "reopen": "Reopen",
+      "reopening": "Reopening…",
+      "justWrong": "Just Say It's Wrong",
+      "nobodyCounted": "Nobody Counted",
+      "objection": {
+        "title": "Say the score is wrong?",
+        "description": "The score goes away. Whoever sent it, their captain and the admins are told.",
+        "note": "What is wrong? (optional)"
+      },
+      "reopenQuestion": {
+        "title": "Reopen this result?",
+        "description": "The result goes away, and the game can get a new one. Both captains read why.",
+        "note": "Why?"
+      },
+      "whoWon": {
+        "title": "Who won?",
+        "nobody": "We Just Played"
+      },
+      "forfeitQuestion": {
+        "title": "Which team did not play?",
+        "description": "That team loses, and everybody in the game is told.",
+        "both": "Both Teams"
+      }
     },
     "yourTime": "{time} your time",
     "statusAriaLabel": {
@@ -242,10 +274,10 @@
       "cancel": "Cancel the game",
       "cancelling": "Cancelling…",
       "resume": "It's on after all",
-      "finalizeResults": "Confirm Results",
-      "unfinalizeResults": "Reopen Results",
-      "finalizing": "Confirming…",
-      "unfinalizing": "Reopening…",
+      "finalizeResults": "Close for Players",
+      "unfinalizeResults": "Open for Players",
+      "finalizing": "Closing…",
+      "unfinalizing": "Opening…",
       "createPrompt": "Create a game"
     },
     "endConfirmation": {
@@ -431,10 +463,15 @@
     },
     "scoreboard": {
       "noParticipants": "Add participants to track scores",
-      "edit": "Edit Score",
-      "addScore": "Add Score",
+      "enterScore": "Enter Score",
+      "enterResult": "Enter Result",
+      "changeScore": "Change Score",
+      "changeResult": "Change Result",
       "tie": "Tie",
       "save": "Save Score",
+      "send": "Send Score",
+      "sendingEnds": "Sending the score ends the game.",
+      "won": "{unit, select, game {Games won} other {Sets won}}",
       "noScoreRecorded": "No score recorded",
       "checkScore": "Check the score.",
       "set": "{unit, select, game {Game} other {Set}} {number, number}",

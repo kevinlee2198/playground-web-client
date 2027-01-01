@@ -17,8 +17,10 @@ vi.mock("next-intl", () => ({
       "game.endConfirmation.title": "End this game?",
       "game.editors.title": "Manage Editors",
       "game.answers.stillRunsGame": "You still run this game",
-      "game.actions.finalizeResults": "Confirm Results",
-      "game.actions.unfinalizeResults": "Reopen Results",
+      "game.actions.finalizeResults": "Close for Players",
+      "game.actions.unfinalizeResults": "Open for Players",
+      "game.result.forfeit": "Forfeit",
+      "game.result.forfeitQuestion.title": "Which team did not play?",
       "invitations.inviteUsers": "Invite Users",
       "report.report": "Report",
       refused: "That's no longer possible.",
@@ -37,6 +39,8 @@ vi.mock("@/features/game-page/actions", () => ({
   unfinalizeGameResults: vi.fn(),
   updateGame: vi.fn(),
 }));
+
+vi.mock("@/features/game-page/score-actions", () => ({ forfeitGame: vi.fn() }));
 
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 
@@ -118,6 +122,7 @@ import type { GameDetailFragment } from "@/features/game/game-detail.generated";
 import { MADE_UP_TOKEN, nothingAllowed } from "../../../tests/fixtures/mock-data/games";
 import { hoursFromNow, viewer } from "../../helpers/answerable-game";
 import { plannedGameFields } from "../../helpers/planned-game-fields";
+import { teamSides } from "../../helpers/team-sides";
 
 function makeGame(overrides: Partial<GameDetailFragment> = {}): GameDetailFragment {
   return {
@@ -260,7 +265,23 @@ describe("GameDetailActions", () => {
     expect(screen.queryByTestId("invite-dialog")).not.toBeInTheDocument();
   });
 
-  it("shows Confirm Results only when canFinalizeResults", () => {
+  it("asks which team did not play only while the person may say so", async () => {
+    const sides = teamSides(null, null);
+    const { rerender } = render(<GameDetailActions isSignedIn game={makeGame({ sides })} />);
+    openMenu();
+    expect(screen.queryByRole("menuitem", { name: "Forfeit" })).not.toBeInTheDocument();
+
+    rerender(<GameDetailActions isSignedIn game={makeGame({ sides, canForfeit: true })} />);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Forfeit" }));
+    expect(
+      await screen.findByRole("alertdialog", { name: "Which team did not play?" }),
+    ).toBeInTheDocument();
+
+    rerender(<GameDetailActions isSignedIn game={makeGame({ sides })} />);
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+  });
+
+  it("shows Close for Players only when canFinalizeResults", () => {
     const { rerender } = render(
       <GameDetailActions
         isSignedIn
@@ -271,7 +292,7 @@ describe("GameDetailActions", () => {
       />,
     );
     openMenu();
-    expect(screen.queryByRole("menuitem", { name: /Confirm Results/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /Close for Players/i })).not.toBeInTheDocument();
     rerender(
       <GameDetailActions
         isSignedIn
@@ -281,11 +302,11 @@ describe("GameDetailActions", () => {
         })}
       />,
     );
-    expect(screen.getByRole("menuitem", { name: /Confirm Results/i })).toBeInTheDocument();
-    expect(screen.queryByRole("menuitem", { name: /Reopen Results/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /Close for Players/i })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /Open for Players/i })).not.toBeInTheDocument();
   });
 
-  it("shows Reopen Results only when canUnfinalizeResults", () => {
+  it("shows Open for Players only when canUnfinalizeResults", () => {
     const { rerender } = render(
       <GameDetailActions
         isSignedIn
@@ -296,7 +317,7 @@ describe("GameDetailActions", () => {
       />,
     );
     openMenu();
-    expect(screen.queryByRole("menuitem", { name: /Reopen Results/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /Open for Players/i })).not.toBeInTheDocument();
     rerender(
       <GameDetailActions
         isSignedIn
@@ -306,7 +327,7 @@ describe("GameDetailActions", () => {
         })}
       />,
     );
-    expect(screen.getByRole("menuitem", { name: /Reopen Results/i })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /Open for Players/i })).toBeInTheDocument();
   });
 
   it("shows Manage Editors and Delete only from their flags", () => {
@@ -489,7 +510,7 @@ describe("GameDetailActions", () => {
     });
   });
 
-  describe("start, on after all, confirm and reopen", () => {
+  describe("start, on after all, close and open for players", () => {
     const everything = makeGame({
       canStart: true,
       canEnd: true,
@@ -509,8 +530,8 @@ describe("GameDetailActions", () => {
     it.each([
       ["Start Game", startGame, pressStart, "Starting…"],
       ["It's on after all", resumeGame, pressResume, "Start Game"],
-      ["Confirm Results", finalizeGameResults, pressMenuItem("Confirm Results"), "Start Game"],
-      ["Reopen Results", unfinalizeGameResults, pressMenuItem("Reopen Results"), "Start Game"],
+      ["Close for Players", finalizeGameResults, pressMenuItem("Close for Players"), "Start Game"],
+      ["Open for Players", unfinalizeGameResults, pressMenuItem("Open for Players"), "Start Game"],
     ])(
       "%s sends its own change and disables every button until it is answered, without a message",
       async (_name, action, press, startText) => {

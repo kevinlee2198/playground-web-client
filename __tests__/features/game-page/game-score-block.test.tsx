@@ -46,16 +46,16 @@ function listed() {
 }
 
 function editButton() {
-  return screen.queryByRole("button", { name: "Edit Score" });
+  return screen.queryByRole("button", { name: /^Change (Score|Result)$/ });
 }
 
 function addButton() {
-  return screen.queryByRole("button", { name: "Add Score" });
+  return screen.queryByRole("button", { name: /^Enter (Score|Result)$/ });
 }
 
 function openForm(overrides?: Partial<GameDetailFragment>) {
   const view = renderWithMessages(block(overrides));
-  fireEvent.click(screen.getByRole("button", { name: /^(Edit|Add) Score$/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^(Change|Enter) Score$/ }));
   return view;
 }
 
@@ -201,8 +201,8 @@ describe("GameScoreBlock", () => {
   });
 
   it.each([
-    ["Edit Score", "45", aWinner],
-    ["Add Score", "Team Alpha vs Team Beta", noScore],
+    ["Change Score", "45", aWinner],
+    ["Enter Score", "Team Alpha vs Team Beta", noScore],
   ])(
     "%s opens the form in place of %s, and Cancel brings both back with the focus on the button",
     async (name, shown, sides) => {

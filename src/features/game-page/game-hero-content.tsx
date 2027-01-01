@@ -22,6 +22,7 @@ export function GameHeroContent({ game }: GameHeroContentProps) {
   const t = useTranslations();
 
   const isLive = game.gameStatus === GameStatus.IN_PROGRESS;
+  const isUnplayed = isBeforePlay(game.gameStatus);
   const isComing = useIsComing(game);
   const isLate = game.gameStatus === GameStatus.SCHEDULED && !isComing;
   const badgeVariant = GameStatusBadgeVariant[game.gameStatus];
@@ -40,26 +41,6 @@ export function GameHeroContent({ game }: GameHeroContentProps) {
     </Badge>
   ) : null;
 
-  if (isBeforePlay(game.gameStatus)) {
-    return (
-      <div className="flex flex-col items-center gap-2 py-4 text-center">
-        <TypographyMuted>{t("game.detail.hero.scheduled")}</TypographyMuted>
-        <TypographyLarge className="text-2xl font-bold font-heading">
-          <span id={isLate ? "game-status" : undefined} tabIndex={isLate ? -1 : undefined}>
-            <GameTime game={game} style="hero" />
-          </span>
-        </TypographyLarge>
-        <GameAudience game={game} />
-        {statusPill}
-        {game.cancelNote ? (
-          <TypographyP className="max-w-prose whitespace-pre-line text-pretty wrap-anywhere">
-            {game.cancelNote}
-          </TypographyP>
-        ) : null}
-      </div>
-    );
-  }
-
   return (
     <div
       className={cn(
@@ -67,7 +48,24 @@ export function GameHeroContent({ game }: GameHeroContentProps) {
         isLive && "rounded-2xl ring-1 ring-live/12 bg-secondary/80 p-4",
       )}
     >
-      <GameScoreBlock game={game} statusPill={statusPill} />
+      {isUnplayed ? (
+        <div className="flex flex-col items-center gap-2 py-4 text-center">
+          <TypographyMuted>{t("game.detail.hero.scheduled")}</TypographyMuted>
+          <TypographyLarge className="text-2xl font-bold font-heading">
+            <span id={isLate ? "game-status" : undefined} tabIndex={isLate ? -1 : undefined}>
+              <GameTime game={game} style="hero" />
+            </span>
+          </TypographyLarge>
+          <GameAudience game={game} />
+          {statusPill}
+          {game.cancelNote ? (
+            <TypographyP className="max-w-prose whitespace-pre-line text-pretty wrap-anywhere">
+              {game.cancelNote}
+            </TypographyP>
+          ) : null}
+        </div>
+      ) : null}
+      <GameScoreBlock game={game} statusPill={isUnplayed ? null : statusPill} />
     </div>
   );
 }

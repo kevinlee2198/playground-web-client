@@ -1,7 +1,15 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
-vi.mock("@/features/game-page/score-actions", () => ({ saveGameScore: vi.fn() }));
+vi.mock("@/features/game-page/score-actions", () => ({
+  confirmGameResult: vi.fn(),
+  disputeGameResult: vi.fn(),
+  recordGameWithoutScore: vi.fn(),
+  reopenGameResult: vi.fn(),
+  reportGameResult: vi.fn(),
+  saveGameScore: vi.fn(),
+  withdrawGameResult: vi.fn(),
+}));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 
@@ -55,7 +63,7 @@ function block(overrides: Partial<GameDetailFragment> = {}) {
 
 function editScore(overrides?: Partial<GameDetailFragment>) {
   const view = renderWithMessages(block(overrides));
-  fireEvent.click(screen.getByRole("button", { name: "Edit Score" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Change (Score|Result)$/ }));
   return view;
 }
 

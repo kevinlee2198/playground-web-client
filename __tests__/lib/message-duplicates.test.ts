@@ -25,6 +25,10 @@ const ALLOWED: { keys: string[]; reason: string }[] = [
     reason: "the state of the follow button; the list of people someone follows",
   },
   {
+    keys: ["game.result.takeBack", "invitations.takeBack"],
+    reason: "a button under a score, in title case; a small button in a list of people",
+  },
+  {
     keys: ["game.answers.bring.team", "leagues.table.team"],
     reason: "a form field; the heading of a column",
   },
