@@ -1,4 +1,4 @@
-# From the backend at 8ac2fcd5764ad0b204d1ee07873ec6f6d13186c9
+# From the backend at a4756ed4bc6ed3e021a7088524562cde8c651383
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -2910,8 +2910,10 @@ type GameSeriesConnection implements Connection {
 }
 
 extend type Group {
-  """Game series in this group, newest first, ended ones included."""
+  """Game series in this group, newest first."""
   gameSeries(
+    """Leave out the series whose last day has passed in their time zone. Otherwise they are in the list too."""
+    onlyRunning: Boolean! = false
     first: Int
     after: String
     last: Int
@@ -2960,6 +2962,7 @@ Omitted fields are unchanged. Other days are a new series: end this one on a las
 """
 input UpdateGameSeriesInput {
   seriesId: ID!
+  """Omit to leave it unchanged. Null takes the name away."""
   name: String
   """Clock time as typed, in the series' time zone."""
   startTime: LocalTime
@@ -3312,6 +3315,11 @@ type InviteLinkPage {
   sport: SportType
   """Whether everybody can see who is in it, as in a PUBLIC League. Otherwise only those who are in it can."""
   namesArePublic: Boolean!
+  """
+  Whether the viewer is in already, so that there is nothing to join: in the League or the Group, and for a team's link
+  on that team. Somebody who is in the League but not on the team is not in. False for who is not signed in.
+  """
+  viewerIsIn: Boolean!
   """The team that whoever joins is put on. Null for the link of a League or a Group."""
   team: InviteLinkTeam
   """
@@ -3319,7 +3327,10 @@ type InviteLinkPage {
   somebody on a second team.
   """
   viewerTeam: InviteLinkTeam
-  """Whether the team has no captain yet, so that who joins can be it. False for the link of a League or a Group."""
+  """
+  Whether the team has no captain yet, so that who joins can be it, and so can who is on it already. False for the link
+  of a League or a Group.
+  """
   canBeCaptain: Boolean!
 }
 
@@ -3588,6 +3599,17 @@ enum DivisionAction {
   archived stands in it, and once the League is archived.
   """
   DELETE
+  """
+  Publish a schedule for this Division, for the admins of its League and of that League's Organization. False while two
+  of its teams have a coming Game against each other, with fewer than two teams, when one person plays alone, and once
+  the League is archived.
+  """
+  PUBLISH_SCHEDULE
+  """
+  Take back this Division's coming Games, for the same people. True while two of its teams have a coming Game against
+  each other. False once the League is archived.
+  """
+  TAKE_BACK_SCHEDULE
 }
 
 extend type Season {
@@ -3938,7 +3960,7 @@ input CreateLeagueTeamInput {
   """
   requestId: ID!
   seasonId: ID!
-  """Spaces around it are left out."""
+  """1 to 60 characters. Spaces around it are left out."""
   name: String!
   color: String
   """A Division of the Season."""
@@ -3948,7 +3970,7 @@ input CreateLeagueTeamInput {
 """What is left out stays as it is."""
 input UpdateLeagueTeamInput {
   teamId: ID!
-  """Spaces around it are left out. A team always has a name."""
+  """1 to 60 characters. Spaces around it are left out. A team always has a name."""
   name: String
   """Null for a team without a color."""
   color: String
@@ -3990,14 +4012,14 @@ union CopyTeamsResult = CopyTeamsResponse | RefusedError
 extend type Mutation {
   """
   Creates a team in a Season. League admins only.
-  Refused once the Season is over or the League is archived. An empty name and a Division of another Season must be
-  fixed.
+  Refused once the Season is over or the League is archived. An empty or too long name and a Division of another Season
+  must be fixed.
   """
   createLeagueTeam(input: CreateLeagueTeamInput!): CreateLeagueTeamResult!
   """
   Changes a team's name, color and Division. League admins only. A team that changes its Division keeps its record.
   Refused once the team or the League is archived or the Season is over, and into another Division while the team has a
-  coming Game that is not cancelled. An empty name and a Division of another Season must be fixed.
+  coming Game that is not cancelled. An empty or too long name and a Division of another Season must be fixed.
   """
   updateLeagueTeam(input: UpdateLeagueTeamInput!): UpdateLeagueTeamResult!
   """
@@ -4856,16 +4878,57 @@ extend type Mutation {
   createScheduledGame(input: CreateScheduledGameInput!): CreateScheduledGameResult!
 
   """
-  Schedules up to 50 Games in a single call. Each row runs in its own
-  transaction (`REQUIRES_NEW`) so a per-row failure surfaces in that row's
-  `result` (as one of the same error variants the single-row mutation
-  returns) without aborting siblings. Empty input or > 50 rows returns
-  `BatchCapExceededError`. Caller must be an admin of the league of every
-  Season referenced.
-  A row whose League is archived returns LeagueArchivedError in its `result`.
+  Makes all Games of a schedule, or none of them. They are public, and each has the players who are on its two teams now;
+  somebody on both plays at home. Until a Game starts, whoever joins or leaves a team does so in the Game too.
+  Refused for who may not manage the League, while `can(action: PUBLISH_SCHEDULE)` of the Division, or of the Season when
+  no Division is sent, is false, and when a team is archived or does not stand where the schedule is for: so a second
+  press makes no second schedule. Games that were played, and coming Games between two Divisions, are in nobody's way.
+  To be fixed: no Game or too many, a team against itself, a start in the past, and a court without a place.
   """
-  createScheduledGames(input: CreateScheduledGamesBatchInput!): CreateScheduledGamesBatchResult!
+  publishSchedule(input: PublishScheduleInput!): PublishScheduleResult!
+
+  """
+  Deletes the coming Games of a Division, or of the whole Season when no Division is sent: also the cancelled ones that
+  are still ahead, those added one by one, and play-offs. What was started, or has a result, a score or a statistic,
+  stays, and for a Division also every Game with a team from elsewhere. Possible at any time of the Season.
+  Refused for who may not manage the League, and while `can(action: TAKE_BACK_SCHEDULE)` of the Division or the Season is
+  false.
+  """
+  takeBackSchedule(seasonId: ID!, divisionId: ID): TakeBackScheduleResult!
 }
+
+input PublishScheduleInput {
+  seasonId: ID!
+  """The Division both teams of every Game stand in. Left out: the whole Season, which then has no team in a Division."""
+  divisionId: ID
+  """Where all the Games are played."""
+  place: PlaceInput
+  """1 to 400."""
+  games: [ScheduledGameInput!]!
+}
+
+input ScheduledGameInput {
+  homeTeamId: ID!
+  awayTeamId: ID!
+  """
+  The day and clock time at the place, as typed. Read in the league's time zone when the place has no coordinates.
+  """
+  localStart: LocalDateTime!
+  """Where at the place, such as "Court 3". At most 50 characters, and only together with a place."""
+  court: String
+}
+
+type PublishScheduleResponse {
+  season: Season!
+}
+
+union PublishScheduleResult = PublishScheduleResponse | RefusedError | InputError
+
+type TakeBackScheduleResponse {
+  season: Season!
+}
+
+union TakeBackScheduleResult = TakeBackScheduleResponse | RefusedError
 
 input CreateScheduledGameInput {
   seasonId: ID!
@@ -4885,48 +4948,8 @@ input CreateScheduledGameInput {
   kind: GameKind
 }
 
-"""
-Batch wrapper for `createScheduledGames`. Cap: 50 rows per call (server-
-enforced). Empty input is rejected with `BatchCapExceededError` so clients
-get a typed signal instead of a silent no-op.
-"""
-input CreateScheduledGamesBatchInput {
-  games: [CreateScheduledGameInput!]!
-}
-
 type CreateScheduledGameResponse {
   game: Game!
-}
-
-"""
-Successful invocation of `createScheduledGames`. Per-row outcomes live in
-`results`, one entry per input row in the same order. A row's `result` is
-the same union the single-row `createScheduledGame` mutation returns.
-"""
-type CreateScheduledGamesBatchResponse {
-  results: [CreateScheduledGameRowOutcome!]!
-}
-
-"""
-One row's outcome inside `createScheduledGames`. `rowIndex` is the 0-based
-position in the input batch — clients use it to correlate failures with
-the originating input row.
-"""
-type CreateScheduledGameRowOutcome {
-  rowIndex: Int!
-  result: CreateScheduledGameResult!
-}
-
-"""
-A batch mutation was invoked with zero rows or with more rows than the
-server-side per-call cap allows.
-"""
-type BatchCapExceededError implements Error {
-  message: String!
-  """Number of rows the caller submitted."""
-  submittedCount: Int!
-  """Server-enforced maximum (currently 50 for `createScheduledGames`)."""
-  maxCount: Int!
 }
 
 """
@@ -4949,10 +4972,6 @@ union CreateScheduledGameResult =
   | InsufficientLeagueRoleError
   | InvalidScheduleInputError
   | RefusedError
-
-union CreateScheduledGamesBatchResult =
-    CreateScheduledGamesBatchResponse
-  | BatchCapExceededError
 
 """
 Lifecycle status for a `Season`.
@@ -5024,6 +5043,27 @@ enum SeasonAction {
   its Games was started, forfeited or got a score or a result, and once the League is archived.
   """
   DELETE
+  """
+  Publish a schedule for the whole Season, for the admins of its League and of that League's Organization. False while
+  the Season has a coming Game, once a team that is not archived stands in a Division, with fewer than two teams, when
+  one person plays alone, and once the League is archived.
+  """
+  PUBLISH_SCHEDULE
+  """
+  Take back the coming Games of the whole Season, for the same people. True while the Season has a coming Game and none
+  of its Divisions has one of its own; then each Division takes back its schedule. False once the League is archived.
+  """
+  TAKE_BACK_SCHEDULE
+  """
+  Change this Season's name and dates, and add and rename its Divisions, for the same admins. Still true once the Season
+  is over. False once the League is archived.
+  """
+  UPDATE
+  """
+  Make teams in this Season or copy them from another one, for the same admins. False once the Season is over or the
+  League is archived.
+  """
+  ADD_TEAMS
 }
 
 type StandingRow {
