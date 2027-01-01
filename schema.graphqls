@@ -1,4 +1,4 @@
-# From the backend at 8014f43688b7b95ee54dc78a43a5689712fec5de
+# From the backend at d0aa86cd20d0324d1aa83190f4622420146717fc
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -2910,8 +2910,10 @@ type GameSeriesConnection implements Connection {
 }
 
 extend type Group {
-  """Game series in this group, newest first, ended ones included."""
+  """Game series in this group, newest first."""
   gameSeries(
+    """Leave out the series whose last day has passed in their time zone. Otherwise they are in the list too."""
+    onlyRunning: Boolean! = false
     first: Int
     after: String
     last: Int
@@ -2960,6 +2962,7 @@ Omitted fields are unchanged. Other days are a new series: end this one on a las
 """
 input UpdateGameSeriesInput {
   seriesId: ID!
+  """Omit to leave it unchanged. Null takes the name away."""
   name: String
   """Clock time as typed, in the series' time zone."""
   startTime: LocalTime
@@ -3312,6 +3315,11 @@ type InviteLinkPage {
   sport: SportType
   """Whether everybody can see who is in it, as in a PUBLIC League. Otherwise only those who are in it can."""
   namesArePublic: Boolean!
+  """
+  Whether the viewer is in already, so that there is nothing to join: in the League or the Group, and for a team's link
+  on that team. Somebody who is in the League but not on the team is not in. False for who is not signed in.
+  """
+  viewerIsIn: Boolean!
   """The team that whoever joins is put on. Null for the link of a League or a Group."""
   team: InviteLinkTeam
   """
@@ -3319,7 +3327,10 @@ type InviteLinkPage {
   somebody on a second team.
   """
   viewerTeam: InviteLinkTeam
-  """Whether the team has no captain yet, so that who joins can be it. False for the link of a League or a Group."""
+  """
+  Whether the team has no captain yet, so that who joins can be it, and so can who is on it already. False for the link
+  of a League or a Group.
+  """
   canBeCaptain: Boolean!
 }
 
@@ -3938,7 +3949,7 @@ input CreateLeagueTeamInput {
   """
   requestId: ID!
   seasonId: ID!
-  """Spaces around it are left out."""
+  """1 to 60 characters. Spaces around it are left out."""
   name: String!
   color: String
   """A Division of the Season."""
@@ -3948,7 +3959,7 @@ input CreateLeagueTeamInput {
 """What is left out stays as it is."""
 input UpdateLeagueTeamInput {
   teamId: ID!
-  """Spaces around it are left out. A team always has a name."""
+  """1 to 60 characters. Spaces around it are left out. A team always has a name."""
   name: String
   """Null for a team without a color."""
   color: String
@@ -3990,14 +4001,14 @@ union CopyTeamsResult = CopyTeamsResponse | RefusedError
 extend type Mutation {
   """
   Creates a team in a Season. League admins only.
-  Refused once the Season is over or the League is archived. An empty name and a Division of another Season must be
-  fixed.
+  Refused once the Season is over or the League is archived. An empty or too long name and a Division of another Season
+  must be fixed.
   """
   createLeagueTeam(input: CreateLeagueTeamInput!): CreateLeagueTeamResult!
   """
   Changes a team's name, color and Division. League admins only. A team that changes its Division keeps its record.
   Refused once the team or the League is archived or the Season is over, and into another Division while the team has a
-  coming Game that is not cancelled. An empty name and a Division of another Season must be fixed.
+  coming Game that is not cancelled. An empty or too long name and a Division of another Season must be fixed.
   """
   updateLeagueTeam(input: UpdateLeagueTeamInput!): UpdateLeagueTeamResult!
   """
@@ -5024,6 +5035,16 @@ enum SeasonAction {
   its Games was started, forfeited or got a score or a result, and once the League is archived.
   """
   DELETE
+  """
+  Change this Season's name and dates, and add and rename its Divisions, for the same admins. Still true once the Season
+  is over. False once the League is archived.
+  """
+  UPDATE
+  """
+  Make teams in this Season or copy them from another one, for the same admins. False once the Season is over or the
+  League is archived.
+  """
+  ADD_TEAMS
 }
 
 type StandingRow {
