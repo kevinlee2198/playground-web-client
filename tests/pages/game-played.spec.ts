@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 import { ViewerIdDocument } from "@/components/auth/viewer-id.generated";
 import { LogGameDocument } from "@/features/game-page/game-lifecycle.generated";
+import { ChosenVenueDocument } from "@/features/game-page/reads/chosen-venue.generated";
 import { GroupsToAddToDocument } from "@/features/game-page/reads/groups-to-add-to.generated";
 import { GuestsDocument } from "@/features/game-page/reads/guests.generated";
 import { SearchUsersDocument } from "@/features/search/reads/search-users.generated";
@@ -11,6 +12,7 @@ import { answer } from "../fixtures/graphql-mock";
 import { answerGroupsToAddTo } from "../fixtures/group-answers";
 import { MADE_UP_TOKEN, mockLoggedGame } from "../fixtures/mock-data/games";
 import { mockFoundUser, mockFoundUsers } from "../fixtures/mock-data/search";
+import { mockVenue } from "../fixtures/mock-data/venue";
 import { scrollsSideways } from "../fixtures/scrolls-sideways";
 import { openWithoutSession } from "../fixtures/sign-in-state";
 import { expect, test } from "../fixtures/test-fixtures";
@@ -184,7 +186,27 @@ test("a 5v5 game with an account and a typed name is saved, and opens with its l
   ]);
 });
 
-test("a planned start that has passed leads to the played form, with what was chosen", async ({
+test("Enter in the court does not save a game that is not finished", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  next.onFetch(answer(ChosenVenueDocument,() => ({ data: { venue: mockVenue() } })));
+  answerGamePage(next, mockLoggedGame());
+  const sent = answerSave(next);
+  await page.goto(`${ADDRESS}?venue=9`);
+  await choose(page, "Select a sport", "Baseball");
+  await page.getByLabel("Court or field").fill("Court 3");
+  await page.getByLabel("Court or field").press("Enter");
+  await page.getByLabel("Note").fill("Rain in the third.");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+
+  await expect(page.getByText("Alice Example vs Bob Example")).toBeVisible();
+  expect(sent.map(({ court, description }) => [court, description])).toEqual([
+    ["Court 3", "Rain in the third."],
+  ]);
+});
+
+test("a planned start that has passed leads to the played form, with what was chosen",async ({
   authenticatedPage: page,
   next,
 }) => {

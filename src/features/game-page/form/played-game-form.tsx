@@ -145,6 +145,7 @@ export function PlayedGameForm({
     <form
       ref={formRef}
       noValidate
+      onKeyDown={keepEnterFromSaving}
       onSubmit={(event) => {
         event.preventDefault();
         form.handleSubmit();
@@ -174,20 +175,18 @@ export function PlayedGameForm({
         {(field) => <PlayedDayField field={field} readOnly={isSaving} />}
       </form.Field>
 
-      <div onKeyDown={keepEnterFromSaving}>
-        <form.Field name="time">
-          {(field) => (
-            <FormOptionalTimeField
-              field={field}
-              label={t("game.form.startTime")}
-              removeLabel={t("game.played.removeTime")}
-              readOnly={isSaving}
-            />
-          )}
-        </form.Field>
-      </div>
+      <form.Field name="time">
+        {(field) => (
+          <FormOptionalTimeField
+            field={field}
+            label={t("game.form.startTime")}
+            removeLabel={t("game.played.removeTime")}
+            readOnly={isSaving}
+          />
+        )}
+      </form.Field>
 
-      <FieldSet disabled={isSaving} onKeyDown={keepEnterFromSaving}>
+      <FieldSet disabled={isSaving}>
         <FieldLegend>{t("game.played.who")}</FieldLegend>
         {headings.map((heading, index) => {
           const headingId = `${id}-side-${index}`;
