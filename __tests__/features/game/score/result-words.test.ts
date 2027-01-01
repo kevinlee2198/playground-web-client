@@ -1,7 +1,7 @@
 import { createTranslator } from "next-intl";
 import { expect, it } from "vitest";
 import { resultSentence, statusWords } from "@/features/game/score/result-words";
-import { GameResultState, GameStatus } from "@/graphql/enums.generated";
+import { GameResultState, GameStatus, ParticipationType } from "@/graphql/enums.generated";
 import { getMessageFallback } from "@/i18n/message-fallback";
 import messages from "../../../../messages/en.json";
 import { mockResult, pointsScore } from "../../../../tests/fixtures/mock-data/games";
@@ -45,13 +45,16 @@ it.each([
   expect(statusWords({ gameStatus, result, winnerSide: null, sides }, t)).toEqual({ word, spoken });
 });
 
+const { INDIVIDUAL, TEAM } = ParticipationType;
+
 it.each([
-  ["one team forfeited", forfeit, "Reds", "Reds win."],
-  ["both teams forfeited", forfeit, null, "Both teams lose."],
-  ["a winner was stated", mockResult({ isStated: true }), "Reds", "Reds won. Nobody counted."],
-  ["nobody said who won", final, null, null],
-  ["the score says who won", final, "Reds", null],
-  ["the game is not over", null, null, null],
-])("when %s", (_what, result, winner, sentence) => {
-  expect(resultSentence(result, winner, t)).toBe(sentence);
+  ["one team forfeited", forfeit, TEAM, "Reds", "Reds win."],
+  ["one person forfeited", forfeit, INDIVIDUAL, "Sam", "Sam wins."],
+  ["both teams forfeited", forfeit, TEAM, null, "Both teams lose."],
+  ["a winner was stated", mockResult({ isStated: true }), TEAM, "Reds", "Reds won. Nobody counted."],
+  ["nobody said who won", final, TEAM, null, null],
+  ["the score says who won", final, TEAM, "Reds", null],
+  ["the game is not over", null, TEAM, null, null],
+])("when %s", (_what, result, participationType, winner, sentence) => {
+  expect(resultSentence({ result, participationType }, winner, t)).toBe(sentence);
 });

@@ -84,6 +84,7 @@ export function mockSeasonGame({
     startDay: null,
     gameStatus,
     ...mockEnd({ gameStatus, sides }),
+    participationType: "TEAM",
     sides,
     ...overrides,
   };

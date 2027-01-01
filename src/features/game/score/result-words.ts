@@ -4,7 +4,7 @@ import { GameResultState, type GameStatus } from "@/graphql/enums.generated";
 import type { Translator } from "@/i18n/translator";
 import type { GameResultFragment } from "./game-result.generated";
 
-interface GameWithResult extends GameResultFragment {
+interface GameWithResult extends Pick<GameResultFragment, "result" | "winnerSide"> {
   gameStatus: GameStatus;
   sides: { id: string; score: object | null }[];
 }
@@ -32,12 +32,14 @@ export function statusWords(
 }
 
 export function resultSentence(
-  result: GameResultFragment["result"],
+  { result, participationType }: Pick<GameResultFragment, "result" | "participationType">,
   winner: string | null,
   t: Translator,
 ): string | null {
   if (result?.state === GameResultState.FORFEIT) {
-    return winner ? t("game.result.wins", { team: winner }) : t("game.result.bothLose");
+    return winner
+      ? t("game.result.wins", { name: winner, participationType })
+      : t("game.result.bothLose");
   }
   return result?.isStated && winner ? t("game.result.wonNotCounted", { name: winner }) : null;
 }

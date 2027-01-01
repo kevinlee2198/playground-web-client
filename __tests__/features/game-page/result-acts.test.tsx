@@ -361,6 +361,7 @@ describe("the acts of a league result", () => {
     press("Reopen");
     const dialog = within(await screen.findByRole("alertdialog"));
     const reopen = () => fireEvent.click(dialog.getByRole("button", { name: "Reopen" }));
+    expect(dialog.getByText(/Both teams may read why\.$/)).toBeInTheDocument();
 
     reopen();
     expect(await dialog.findByRole("alert")).toHaveTextContent("Required");
@@ -388,7 +389,9 @@ describe("Not Right", () => {
   it("opens an empty form that says nothing is sent yet, and sends nothing when it is left", () => {
     openObjection();
 
-    expect(screen.getByText("Team Alpha sent 21–18. Nothing is sent yet.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Team Alpha sent 21–18. You have not sent anything yet."),
+    ).toBeInTheDocument();
     expect(entered()).toEqual(["", ""]);
 
     press("Cancel");
@@ -424,7 +427,9 @@ describe("Not Right", () => {
       block({ ...sent, ...OTHER_CAPTAIN, sides: teamSides(pointsScore(22), pointsScore(18)) }),
     );
 
-    expect(screen.getByText("Team Alpha sent 22–18. Nothing is sent yet.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Team Alpha sent 22–18. You have not sent anything yet."),
+    ).toBeInTheDocument();
     expect(entered()).toEqual(["20", ""]);
   });
 
@@ -433,7 +438,7 @@ describe("Not Right", () => {
 
     rerender(block({ ...league, sides: noScore, result: notConfirmed(), ...PLAYER }));
 
-    expect(screen.queryByText(/Nothing is sent yet/)).toBeNull();
+    expect(screen.queryByText(/You have not sent anything yet/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Just Say It's Wrong" })).toBeNull();
     expect(screen.getByRole("button", { name: "Send Score" })).toBeInTheDocument();
   });

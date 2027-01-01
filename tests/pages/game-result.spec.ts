@@ -154,7 +154,7 @@ test("a player of the other team says it is not right, and sends another score",
   await expect(page.getByRole("button", { name: "Confirm" })).toHaveCount(0);
 
   await notRight.click();
-  await expect(main.getByText("Reds sent 21–18. Nothing is sent yet.")).toBeVisible();
+  await expect(main.getByText("Reds sent 21–18. You have not sent anything yet.")).toBeVisible();
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(notRight).toBeFocused();
   expect(sent).toEqual([]);

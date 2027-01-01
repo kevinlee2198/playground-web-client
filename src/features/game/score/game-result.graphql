@@ -6,4 +6,5 @@ fragment GameResult on Game {
   winnerSide {
     id
   }
+  participationType
 }

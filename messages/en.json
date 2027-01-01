@@ -210,13 +210,13 @@
       "notConfirmed": "Not confirmed yet",
       "noScoreYet": "No score yet",
       "forfeit": "Forfeit",
-      "wins": "{team} win.",
+      "wins": "{participationType, select, INDIVIDUAL {{name} wins.} other {{name} win.}}",
       "bothLose": "Both teams lose.",
       "wonNotCounted": "{name} won. Nobody counted.",
       "waiting": "Sent by {sender}. {other} have to confirm it.",
       "waitingUntil": "Sent by {sender}. Final {time} unless {other} say it is not right.",
       "disputed": "The teams disagree.",
-      "nothingSent": "{sender} sent {score}. Nothing is sent yet.",
+      "nothingSent": "{sender} sent {score}. You have not sent anything yet.",
       "confirm": "Confirm",
       "confirming": "Confirming…",
       "notRight": "Not Right",
@@ -233,7 +233,7 @@
       },
       "reopenQuestion": {
         "title": "Reopen this result?",
-        "description": "The result goes away, and the game can get a new one. Both captains read why.",
+        "description": "The result goes away, and the game can get a new one. Both teams may read why.",
         "note": "Why?"
       },
       "whoWon": {
