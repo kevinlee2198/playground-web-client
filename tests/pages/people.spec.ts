@@ -176,6 +176,36 @@ test("an organizer of a league invites somebody, and makes a member scorekeeper"
   expect(invited).toEqual([{ in: { leagueId: "7" }, userIds: ["bob-id"] }]);
 });
 
+test("a change far down in a list of sixty people shows where it was made", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  let members = Array.from({ length: 60 }, (_, index) =>
+    mockMember({ name: `Person ${index + 1}`, canChangeRole: true }),
+  );
+  answerLeague(next, { viewerMember: { id: ada.id }, canAddMember: true });
+  answerSeason(next);
+  answerLeagueMembers(next, () => members);
+  next.onFetch(
+    answer(ChangeMemberRoleDocument, ({ memberId, role }) => {
+      members = members.map((member) => (member.id === memberId ? { ...member, role } : member));
+      return { data: { changeMemberRole: { __typename: "ChangeMemberRoleResponse" as const } } };
+    }),
+  );
+  await page.goto(`${LEAGUE}?tab=people`);
+  await waitUntilLive(page.getByRole("tab", { name: "People" }));
+  const row = people(page).filter({ hasText: "Person 50" });
+  while ((await row.count()) === 0) {
+    await people(page).last().scrollIntoViewIfNeeded();
+  }
+
+  await row.getByRole("button", { name: "Options for Person 50" }).click();
+  await page.getByRole("menuitem", { name: "Make scorekeeper" }).click();
+
+  await expect(row).toHaveText(/Scorekeeper$/);
+  await expect(row).toBeInViewport();
+});
+
 test("People fits on a phone of 320 pixels, also with long names", async ({
   authenticatedPage: page,
   next,

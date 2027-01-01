@@ -20,9 +20,9 @@ import { addMember, changeMemberRole, removeMember, renameMember } from "./actio
 import { InviteDialog } from "./invite-dialog";
 import { memberMenuId, MemberRow } from "./member-row";
 import type { ListedMember, MembersPage, PeopleOf } from "./reads/load-members";
+import { PEOPLE_AT_ONCE } from "./reads/people-at-once";
 import { readMembers } from "./reads/read-members";
 
-const MOST_FOUND = 100;
 const IN_A_GROUP = [MemberRole.ADMIN, MemberRole.MEMBER];
 const IN_A_LEAGUE = [MemberRole.ADMIN, MemberRole.SCOREKEEPER, MemberRole.MEMBER];
 
@@ -45,13 +45,13 @@ export function People({ of, headingId, firstPage, canInvite, canAddMember }: Pe
   const [shownPage, setShownPage] = useState(firstPage);
 
   const { edges, ...endOfList } = useNextPages(firstPage, (after) =>
-    readMembers({ ...of, after }),
+    readMembers({ ...of, first: PEOPLE_AT_ONCE, after }),
   );
   const [findByName] = useState(
     () => (nameContains: string, first: number, signal: AbortSignal) =>
       readMembers({ ...of, nameContains, first }, signal),
   );
-  const search = useSearch(text, MOST_FOUND, findByName);
+  const search = useSearch(text, PEOPLE_AT_ONCE, findByName);
   if (firstPage !== shownPage) {
     setShownPage(firstPage);
     search.searchAgain();

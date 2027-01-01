@@ -1,4 +1,4 @@
-query GroupMembers($groupId: ID!, $nameContains: String, $first: Int = 20, $after: String) {
+query GroupMembers($groupId: ID!, $nameContains: String, $first: Int!, $after: String) {
   group(id: $groupId) {
     members(first: $first, after: $after, filter: { nameContains: $nameContains }) {
       edges {
@@ -18,7 +18,7 @@ query LeagueMembers(
   $leagueId: ID!
   $seasonId: ID!
   $nameContains: String
-  $first: Int = 20
+  $first: Int!
   $after: String
 ) {
   league(idOrSlug: $leagueId) {

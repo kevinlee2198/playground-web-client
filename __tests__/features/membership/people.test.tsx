@@ -98,12 +98,12 @@ it("calls somebody whose name is not shown an athlete, without a link and withou
 
 it("adds the next people when the end of the list comes into view", async () => {
   readMembers.mockResolvedValue(loaded([mockMember({ name: "Ben" })]));
-  renderWithMessages(<People of={GROUP} firstPage={mockMembers([mockMember()], "cursor-20")} />);
+  renderWithMessages(<People of={GROUP} firstPage={mockMembers([mockMember()], "cursor-100")} />);
 
   await triggers.intersect();
 
   await waitFor(() => expect(rows()).toHaveLength(2));
-  expect(readMembers).toHaveBeenCalledExactlyOnceWith({ ...GROUP, after: "cursor-20" });
+  expect(readMembers).toHaveBeenCalledExactlyOnceWith({ ...GROUP, first: 100, after: "cursor-100" });
 });
 
 it("asks the server for the names that hold what was typed, and comes back to everybody", async () => {
