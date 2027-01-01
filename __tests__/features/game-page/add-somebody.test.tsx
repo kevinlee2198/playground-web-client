@@ -204,6 +204,22 @@ describe("somebody added to a played game afterwards", () => {
   });
 });
 
+it.each<[string, Partial<MockGame>, string]>([
+  ["in a played game, where they can be added again", {}, "Are you sure you want to remove Bob from this team?"],
+  [
+    "in a planned game",
+    { recording: null },
+    "Are you sure you want to remove Bob from this team? This action cannot be undone.",
+  ],
+])("the question before somebody is taken off a team: %s", (_where, overrides, question) => {
+  renderGame({ sides: [blues], ...overrides });
+  fireEvent.click(screen.getByRole("button", { name: "Remove member Bob" }));
+
+  expect(screen.getByRole("alertdialog", { name: "Remove member" })).toHaveAccessibleDescription(
+    question,
+  );
+});
+
 describe("Add somebody", () => {
   const doubles = { ...teamGame, ...tennisDoubles } as Partial<MockGame>;
   const pair = mockTeam({ id: "reds", name: "Reds", athletes: mockAthletes(me, mockGuest("Gus")) });

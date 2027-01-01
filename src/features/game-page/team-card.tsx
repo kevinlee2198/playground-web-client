@@ -249,6 +249,7 @@ export function TeamCard({
               gameId={gameId}
               sideId={team.id}
               isComing={isComing}
+              isLogged={isLogged}
               currentUserId={currentUserId}
               hasNumbers={hasNumbers}
               change={change}
