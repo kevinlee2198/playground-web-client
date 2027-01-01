@@ -24,8 +24,8 @@ export function mockTypedName(name: string, overrides: Partial<ListedMember> = {
   return mockMember({ name, gameCount: 0, person: { name, user: null }, ...overrides });
 }
 
-export function mockHiddenMember(overrides: Partial<ListedMember> = {}): ListedMember {
-  return mockMember({ id: "member-hidden", person: { name: null, user: null }, ...overrides });
+export function mockHiddenMember(): ListedMember {
+  return mockMember({ id: "member-hidden", person: { name: null, user: null } });
 }
 
 export function mockMembers(

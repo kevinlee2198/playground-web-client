@@ -27,7 +27,6 @@ query LeagueMembers(
         node {
           ...MemberRow
           teams(seasonId: $seasonId) {
-            id
             name
           }
         }

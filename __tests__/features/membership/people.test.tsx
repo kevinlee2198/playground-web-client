@@ -73,12 +73,9 @@ it("says who runs it, who keeps the score, who has no account, and who plays whe
         mockMember({
           name: "Ben",
           role: "SCOREKEEPER",
-          teams: [
-            { id: "1", name: "Reds" },
-            { id: "2", name: "Owls" },
-          ],
+          teams: [{ name: "Reds" }, { name: "Owls" }],
         }),
-        mockTypedName("Sam", { teams: [{ id: "1", name: "Reds" }] }),
+        mockTypedName("Sam", { teams: [{ name: "Reds" }] }),
         mockMember({ name: "Cleo", teams: [] }),
       ])}
     />,

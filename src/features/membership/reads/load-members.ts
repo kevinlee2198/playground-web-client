@@ -11,7 +11,7 @@ import {
 export type PeopleOf = { groupId: string } | { leagueId: string; seasonId: string };
 
 export interface ListedMember extends MemberRowFragment {
-  teams?: { id: string; name: string }[];
+  teams?: { name: string }[];
 }
 
 export type MembersPage = Page<{ node: ListedMember }>;

@@ -57,7 +57,7 @@ test("a member of a league sees its people with their teams", async ({
   answerLeague(next, { viewerMember: { id: ben.id } });
   answerSeason(next);
   answerLeagueMembers(next, () => [
-    { ...ada, teams: [{ id: "1", name: "Reds" }] },
+    { ...ada, teams: [{ name: "Reds" }] },
     mockMember({ name: "Cleo", role: "SCOREKEEPER" }),
   ]);
   await openPeople(page, LEAGUE);
@@ -185,7 +185,7 @@ test("People fits on a phone of 320 pixels, also with long names", async ({
   answerLeague(next, { viewerMember: { id: ben.id } });
   answerSeason(next);
   answerLeagueMembers(next, () => [
-    mockMember({ name: long, role: "SCOREKEEPER", teams: [{ id: "1", name: long }] }),
+    mockMember({ name: long, role: "SCOREKEEPER", teams: [{ name: long }] }),
     mockTypedName(long, { canUpdate: true }),
   ]);
   await openPeople(page, LEAGUE);
