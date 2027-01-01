@@ -141,6 +141,7 @@ describe("generated documents", () => {
       "LeagueTeamAction.ADD_PLAYER",
       "MemberAction.CLAIM",
       "MemberAction.RELEASE",
+      "SeasonAction.ADD_DIVISIONS",
       "SeasonAction.DELETE",
       "SeasonAction.PUBLISH_SCHEDULE",
       "SeasonAction.TAKE_BACK_SCHEDULE",
