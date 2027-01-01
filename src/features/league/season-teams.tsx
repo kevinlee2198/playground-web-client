@@ -43,8 +43,8 @@ interface Chosen {
   name: string;
 }
 
-function menuIdOf(id: string) {
-  return `season-teams-menu-${id}`;
+function menuIdOf({ kind, id }: Chosen) {
+  return `${kind}-menu-${id}`;
 }
 
 export function SeasonTeams({ leagueId, season, copyFrom, teams }: SeasonTeamsProps) {
@@ -59,8 +59,9 @@ export function SeasonTeams({ leagueId, season, copyFrom, teams }: SeasonTeamsPr
   const wholeSeason: Chosen = { kind: "season", id: season.id, name: season.name };
   const [chosen, setChosen] = useState(wholeSeason);
   const stopAsking = () => setAsked(null);
+  const chosenMenuId = menuIdOf(chosen);
   const menuOrTeams = () =>
-    document.getElementById(menuIdOf(chosen.id)) ?? document.getElementById(pagePanelId("teams"));
+    document.getElementById(chosenMenuId) ??document.getElementById(pagePanelId("teams"));
 
   const { divisions } = season;
   const teamsIn = (divisionId: string) => teams.filter(({ division }) => division?.id === divisionId);
@@ -77,8 +78,8 @@ export function SeasonTeams({ leagueId, season, copyFrom, teams }: SeasonTeamsPr
   if (asked && (isChosenGone || mayNoLonger)) stopAsking();
 
   useEffect(() => {
-    if (!isSaving && isFocusLost()) document.getElementById(menuIdOf(chosen.id))?.focus();
-  }, [isSaving, chosen.id]);
+    if (!isSaving && isFocusLost()) document.getElementById(chosenMenuId)?.focus();
+  }, [isSaving, chosenMenuId]);
 
   function ask(question: typeof asked, about: Chosen = wholeSeason) {
     setChosen(about);
@@ -123,7 +124,7 @@ export function SeasonTeams({ leagueId, season, copyFrom, teams }: SeasonTeamsPr
               leagueId={leagueId}
               team={team}
               divisions={divisions}
-              menuId={menuIdOf(team.id)}
+              menuId={menuIdOf(thisTeam)}
               isSaving={isSaving}
               onRename={() => ask("rename", thisTeam)}
               onMove={(divisionId) => move(thisTeam, divisionId)}
@@ -150,7 +151,7 @@ export function SeasonTeams({ leagueId, season, copyFrom, teams }: SeasonTeamsPr
             name={name}
             menu={
               <EditMenu
-                id={menuIdOf(id)}
+                id={menuIdOf(division)}
                 name={name}
                 isSaving={isSaving}
                 canRename={season.canUpdate}

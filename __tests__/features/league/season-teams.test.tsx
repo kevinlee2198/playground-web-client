@@ -284,6 +284,16 @@ it("shows the teams under their divisions, and those in none last", () => {
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
 });
 
+it("keeps the menus of a team and a division with the same id apart, and leaves the keyboard alone", () => {
+  const sameAsTeam = { ...NORTH, id: reds.id };
+  const sameAsSeason = mockSeasonTeam({ id: OPEN_SEASON.id, name: "Blues", ...ORGANIZED });
+  show({ season: { ...SPLIT, divisions: [sameAsTeam] }, teams: [reds, sameAsSeason] });
+
+  const ids = screen.getAllByRole("button", { name: /^Options for/ }).map(({ id }) => id);
+  expect(new Set(ids).size).toBe(3);
+  expect(document.body).toHaveFocus();
+});
+
 it("types new teams under their division, where another division may have the same name", async () => {
   show({ season: SPLIT, teams: [{ ...reds, division: NORTH }] });
   async function typeUnder(division: string) {
