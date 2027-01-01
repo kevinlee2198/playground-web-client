@@ -156,7 +156,12 @@ function getNotificationContent(
       const { __typename: kind, game } = notification;
       return {
         title: tNotif(`result.title.${kind}`),
-        body: <ResultNotificationBody notification={notification} />,
+        body: (
+          <ResultNotificationBody
+            notification={notification}
+            gameValues={{ ...gameAndDate(game), link: renderLink }}
+          />
+        ),
         href: game ? `/game/${game.id}` : null,
       };
     }

@@ -6,38 +6,31 @@ import { sideName } from "@/features/game/score/side-name";
 import { totalOf } from "@/features/game/score/side-scores";
 import { useFormatCountsAt } from "@/features/game/score/use-format-counts-at";
 import { GameResultState } from "@/graphql/enums.generated";
-import { formatGameDate } from "@/lib/game-date";
-import { useFormatter, useNow, useTranslations } from "next-intl";
+import { useNow, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import type {
   ResultNotificationFragment,
-  ResultNotificationGameFragment,
   ResultNotificationScoreFragment,
 } from "./result-notification.generated";
 
-export type ResultNotificationEntry = Extract<ResultNotificationFragment, { game: unknown }>;
+interface ResultNotificationBodyProps {
+  notification: Extract<ResultNotificationFragment, { game: unknown }>;
+  gameValues: {
+    hasGame: string;
+    sportType: string;
+    date: string;
+    link: (chunks: ReactNode) => ReactNode;
+  };
+}
 
 export function ResultNotificationBody({
   notification,
-}: {
-  notification: ResultNotificationEntry;
-}) {
+  gameValues,
+}: ResultNotificationBodyProps) {
   const t = useTranslations();
   const tBody = useTranslations("notifications.templates.result.body");
-  const format = useFormatter();
   const formatCountsAt = useFormatCountsAt();
   const now = useNow();
-
-  const link = (chunks: ReactNode) => <strong className="font-semibold">{chunks}</strong>;
-
-  function gameAndDate(game: ResultNotificationGameFragment | null) {
-    return {
-      hasGame: game ? "yes" : "no",
-      sportType: game ? t(`sports.${game.sportType}`) : "",
-      date: game ? formatGameDate(format, game, "short") : "",
-      link,
-    };
-  }
 
   function scoreOf(game: ResultNotificationScoreFragment): string | null {
     const totals = game.sides.map(({ score }) => totalOf(score));
@@ -54,7 +47,7 @@ export function ResultNotificationBody({
       const score = waiting ? scoreOf(game) : null;
       const time = waiting?.countsAt ? formatCountsAt(waiting.countsAt) : "";
       return tBody.rich("GameResultReportedNotification", {
-        ...gameAndDate(game),
+        ...gameValues,
         asks: score ? "yes" : "no",
         score: score ?? "",
         hasTime: time ? "yes" : "no",
@@ -63,11 +56,11 @@ export function ResultNotificationBody({
       });
     }
     case "GameResultDisputedNotification": {
-      const { game, disputedBy, note } = notification;
+      const { disputedBy, note } = notification;
       return (
         <>
           {tBody.rich("GameResultDisputedNotification", {
-            ...gameAndDate(game),
+            ...gameValues,
             name: personName(disputedBy, t),
           })}
           {note ? <Note>{note}</Note> : null}
@@ -78,7 +71,7 @@ export function ResultNotificationBody({
       const { game, confirmedBy } = notification;
       const score = game?.result?.state === GameResultState.FINAL ? scoreOf(game) : null;
       return tBody.rich("GameResultConfirmedNotification", {
-        ...gameAndDate(game),
+        ...gameValues,
         hasScore: score ? "yes" : "no",
         score: score ?? "",
         hasName: confirmedBy ? "yes" : "no",
@@ -90,7 +83,7 @@ export function ResultNotificationBody({
       return (
         <>
           {tBody.rich("GameResultReopenedNotification", {
-            ...gameAndDate(game),
+            ...gameValues,
             name: personName(reopenedBy, t),
             isAhead: game && isComing(game, now) ? "yes" : "no",
           })}
@@ -110,7 +103,7 @@ export function ResultNotificationBody({
             )
           : null;
       return tBody.rich("GameForfeitedNotification", {
-        ...gameAndDate(game),
+        ...gameValues,
         isForfeit: outcome ? "yes" : "no",
         outcome: outcome ?? "",
       });
