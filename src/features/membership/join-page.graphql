@@ -1,0 +1,22 @@
+query JoinPage($token: String!) {
+  inviteLink(token: $token) {
+    community {
+      ...CommunityLink
+    }
+    sport
+    namesArePublic
+  }
+}
+
+query AlreadyIn($id: ID!, $isGroup: Boolean!) {
+  group(id: $id) @include(if: $isGroup) {
+    viewerMember {
+      id
+    }
+  }
+  league(idOrSlug: $id) @skip(if: $isGroup) {
+    viewerMember {
+      id
+    }
+  }
+}

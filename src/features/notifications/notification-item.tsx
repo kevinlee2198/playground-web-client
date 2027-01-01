@@ -13,6 +13,8 @@ import { cn } from "@/lib/utils";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { useState } from "react";
 import { ChangedGames } from "./changed-games";
+import { InvitationAnswer } from "./invitation-answer";
+import { membershipHref, MembershipSentence } from "./membership-sentence";
 import type { NotificationEntryFragment } from "./notification-item.generated";
 import { ResultNotificationBody } from "./result-notification";
 
@@ -297,6 +299,17 @@ function getNotificationContent(
         }),
         href: null,
       };
+    case "InvitationReceivedNotification":
+    case "MemberJoinedNotification":
+    case "MemberRemovedNotification":
+    case "NameTakenNotification":
+    case "TeamPlayerJoinedNotification":
+    case "TeamPlayerLeftNotification":
+      return {
+        title: null,
+        body: <MembershipSentence notification={notification} />,
+        href: membershipHref(notification),
+      };
     default:
       return { title: null, body: tNotif("unknown"), href: null };
   }
@@ -416,6 +429,9 @@ export function NotificationItem({ notification, isNew, readAgain }: Notificatio
         {relativeTime}
       </TypographyMuted>
       {isFollowRequestReceived && renderFollowRequestActions()}
+      {notification.__typename === "InvitationReceivedNotification" ? (
+        <InvitationAnswer notification={notification} readAgain={readAgain} />
+      ) : null}
     </div>
   );
 

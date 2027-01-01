@@ -31,6 +31,15 @@ it("no other site learns the whole address of a page", async () => {
   expect(response.headers.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
 });
 
+it("the address of an invite link goes to nobody, not even to the app itself", async () => {
+  const response = await unstable_getResponseFromNextConfig({
+    url: `${APP_URL}/en/join/made-up-link-token`,
+    nextConfig,
+  });
+
+  expect(response.headers.get("Referrer-Policy")).toBe("strict-origin");
+});
+
 it.each([
   ["/foo.bar", "/en/not-found"],
   ["/foo.bar/game/1", "/en/not-found"],

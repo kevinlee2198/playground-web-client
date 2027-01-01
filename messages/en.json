@@ -1127,6 +1127,22 @@
       "titleOrClose": "Make somebody else an organizer first, or close the group",
       "description": "You are the only organizer.",
       "action": "Show the people"
+    },
+    "link": {
+      "share": "Share link",
+      "description": "Anyone with this link can join for the next 30 days.",
+      "text": "Join us on Playground",
+      "end": "End this link",
+      "endTitle": "End this link?",
+      "endDescription": "Nobody can join with it any more. People who joined stay."
+    },
+    "join": {
+      "invitedTo": "You are invited to",
+      "action": "Join",
+      "signIn": "Sign in to join",
+      "needsAccount": "You need an account. It takes a minute.",
+      "namesArePublic": "Everyone can see who is in it.",
+      "gone": "This link doesn't work any more. Ask for a new one."
     }
   },
   "venues": {
@@ -1495,6 +1511,19 @@
         "FollowRequestReceivedNotification": "<link>{displayName}</link> requested to follow you",
         "FollowRequestApprovedNotification": "<link>{displayName}</link> approved your follow request",
         "ReportDecidedNotification": "{actionTaken, select, yes {We looked at your report and took action.} other {We looked at your report and took no action.}}"
+      },
+      "membership": {
+        "InvitationReceivedNotification": "{hasName, select, yes {<link>{name}</link> invited you} other {You were invited}} to {hasCommunity, select, yes {<link>{community}</link>} other {a group or a league}}",
+        "MemberJoinedNotification": "{hasName, select, yes {<link>{name}</link>} other {Somebody}} joined {hasCommunity, select, yes {<link>{community}</link>} other {a group or a league}}",
+        "MemberRemovedNotification": "You were removed from <link>{community}</link>",
+        "NameTakenNotification": "{hasTypedName, select, yes {{hasName, select, yes {<link>{name}</link> is {typedName}} other {<link>{typedName}</link> has an account now}}} other {{hasName, select, yes {<link>{name}</link>} other {Somebody}} took a name}} in {hasCommunity, select, yes {<link>{community}</link>} other {a group or a league}}",
+        "TeamPlayerJoinedNotification": "{who, select, you {You are} named {<link>{name}</link> is} other {Somebody is}} on {hasTeam, select, yes {<link>{team}</link> in {league}} other {a team}} now{isCaptain, select, yes {, as captain} other {}}",
+        "TeamPlayerLeftNotification": "{who, select, you {You are} named {<link>{name}</link> is} other {Somebody is}} no longer on {hasTeam, select, yes {<link>{team}</link> in {league}} other {a team}}"
+      },
+      "invitation": {
+        "join": "Join {name}",
+        "joined": "You joined",
+        "goTo": "Go to {name}"
       },
       "answerNow": "{answer, select, IN {You're in} WAITING {You're waiting} other {You're not in}}",
       "unknown": "You have a new notification"

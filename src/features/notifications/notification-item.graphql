@@ -158,4 +158,5 @@ fragment NotificationEntry on Notification {
   ... on ReportDecidedNotification {
     actionTaken
   }
+  ...MembershipNotification
 }

@@ -14,6 +14,9 @@ const knownStarts = [...routing.locales, "api", "\\[locale\\]"].join("|");
 const nextConfig: NextConfig = {
   output: "standalone",
   agentRules: false,
+  // The development server prints the address of a request and the arguments of a server action,
+  // and both can hold the token of an invite link.
+  logging: { incomingRequests: { ignore: [/\/join\//] }, serverFunctions: false },
   experimental: {
     testProxy: !!process.env.PLAYWRIGHT,
     agentUpgrade: false,
@@ -46,6 +49,10 @@ const nextConfig: NextConfig = {
             value: "strict-origin-when-cross-origin",
           },
         ],
+      },
+      {
+        source: "/:locale/join/:token",
+        headers: [{ key: "Referrer-Policy", value: "strict-origin" }],
       },
     ];
   },

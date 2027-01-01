@@ -23,6 +23,7 @@ import { memberMenuId, MemberRow } from "./member-row";
 import type { ListedMember, MembersPage, PeopleOf } from "./reads/load-members";
 import { PEOPLE_AT_ONCE } from "./reads/people-at-once";
 import { readMembers } from "./reads/read-members";
+import { ShareLink } from "./share-link";
 
 const IN_A_GROUP = [MemberRole.ADMIN, MemberRole.MEMBER];
 const IN_A_LEAGUE = [MemberRole.ADMIN, MemberRole.SCOREKEEPER, MemberRole.MEMBER];
@@ -93,9 +94,12 @@ export function People({
       {canInvite || canAddMember ? (
         <div className="flex flex-wrap gap-2">
           {canInvite ? (
-            <Button className="min-h-11" onClick={() => setAsked("invite")}>
-              {t("membership.invite")}
-            </Button>
+            <>
+              <Button className="min-h-11" onClick={() => setAsked("invite")}>
+                {t("membership.invite")}
+              </Button>
+              <ShareLink community={community} />
+            </>
           ) : null}
           {canAddMember ? (
             <Button

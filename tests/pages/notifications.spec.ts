@@ -1,6 +1,12 @@
 import type { Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 import { NotificationsDocument } from "@/features/notifications/reads/notifications.generated";
+import { GroupPageDocument } from "@/features/group/group-page.generated";
+import { LeaguePageDocument } from "@/features/league/league-page.generated";
+import {
+  AcceptInvitationDocument,
+  DeclineInvitationDocument,
+} from "@/features/membership/actions.generated";
 import { ReadNotificationsDocument } from "@/features/notifications/actions.generated";
 import {
   ApproveFollowRequestDocument,
@@ -15,8 +21,25 @@ import { answer } from "../fixtures/graphql-mock";
 import { buildConnection } from "../fixtures/mock-data/connection";
 import { mockFollowRequestNotification } from "../fixtures/mock-data/follow-requests";
 import { mockGame, startInNewYork } from "../fixtures/mock-data/games";
+import {
+  AUTUMN_LEAGUE,
+  mockInvitationNotification,
+  TUESDAY_HOOPS,
+} from "../fixtures/mock-data/membership-notifications";
+import { answerGroup, answerGroupGames } from "../fixtures/group-answers";
+import { answerLeague, answerSeason } from "../fixtures/league-answers";
 import { noticeOfReported } from "../fixtures/mock-data/result-notices";
 import { serveNotificationEvents } from "../fixtures/notification-events";
+
+function answerGroupWithGames(next: NextFixture) {
+  answerGroup(next);
+  answerGroupGames(next);
+}
+
+function answerLeagueWithSeason(next: NextFixture) {
+  answerLeague(next);
+  answerSeason(next);
+}
 
 const started: NotificationEntryFragment = {
   __typename: "GameStartedNotification",
@@ -189,6 +212,122 @@ test.describe("Notifications", () => {
     await expect(
       panel.getByRole("link", { name: /Already answered or withdrawn$/ }),
     ).toBeFocused();
+  });
+
+  for (const { kind, community, answerPage } of [
+    { kind: "group", community: TUESDAY_HOOPS, answerPage: answerGroupWithGames },
+    { kind: "league", community: AUTUMN_LEAGUE, answerPage: answerLeagueWithSeason },
+  ]) {
+    test(`Join in the bell, then the link to the ${kind} puts the keyboard at its name`, async ({
+      authenticatedPage: page,
+      next,
+    }) => {
+      answerNotifications(next, () => [mockInvitationNotification({ community })]);
+      next.onFetch(
+        answer(AcceptInvitationDocument, (variables) => {
+          expect(variables).toEqual({ invitationId: "invitation-1" });
+          return {
+            data: { acceptInvitation: { __typename: "AcceptInvitationResponse" as const } },
+          };
+        }),
+      );
+      answerFeed(next);
+      await page.goto("/en");
+      await page.getByRole("button", { name: "Notifications" }).click();
+      const panel = page.getByRole("dialog");
+
+      await panel.getByRole("button", { name: `Join ${community.name}` }).press("Enter");
+      await expect(panel.getByText("You joined", { exact: true })).toBeVisible();
+      const link = panel.getByRole("link", { name: `Go to ${community.name}` });
+      await expect(link).toBeFocused();
+
+      answerPage(next);
+      await page.addStyleTag({
+        content: "[data-slot=popover-content][data-closed] { animation-duration: 3s !important; }",
+      });
+      await link.press("Enter");
+      await expect(page).toHaveURL(`/en/${kind}/${community.id}`);
+      await expect(panel).toHaveCount(0);
+      await expect(
+        page.getByRole("heading", { level: 1, name: community.name }),
+      ).toBeFocused();
+    });
+  }
+
+  test("who joins in the bell on the page of a hidden group gets to the group by the link", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    answerNotifications(next, () => [mockInvitationNotification()]);
+    next.onFetch(answer(GroupPageDocument, () => ({ data: { group: null } })));
+    next.onFetch(
+      answer(AcceptInvitationDocument, () => {
+        answerGroupWithGames(next);
+        return {
+          data: { acceptInvitation: { __typename: "AcceptInvitationResponse" as const } },
+        };
+      }),
+    );
+    await page.goto("/en/group/group-1");
+    await expect(page.getByRole("heading", { level: 1, name: "404" })).toBeVisible();
+    await page.getByRole("button", { name: "Notifications" }).click();
+    const panel = page.getByRole("dialog");
+    await panel.getByRole("button", { name: "Join Tuesday Hoops" }).press("Enter");
+
+    await panel.getByRole("link", { name: "Go to Tuesday Hoops" }).press("Enter");
+
+    await expect(page.getByRole("heading", { level: 1, name: "Tuesday Hoops" })).toBeVisible();
+    await expect(page.getByText("No games yet")).toBeVisible();
+    await expect(panel).toHaveCount(0);
+  });
+
+  test("the keyboard stays at an invitation that is declined, and at one that is not open any more", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const second = { id: "notif-second", community: AUTUMN_LEAGUE };
+    let isOpen = true;
+    answerNotifications(next, () => [
+      mockInvitationNotification(),
+      mockInvitationNotification({
+        ...second,
+        invitation: isOpen ? { id: "invitation-2" } : null,
+      }),
+    ]);
+    next.onFetch(
+      answer(DeclineInvitationDocument, ({ invitationId }) => {
+        if (invitationId === "invitation-1") {
+          return {
+            data: { declineInvitation: { __typename: "DeclineInvitationResponse" as const } },
+          };
+        }
+        isOpen = false;
+        return {
+          data: {
+            declineInvitation: { __typename: "RefusedError" as const, reference: "reference-1" },
+          },
+        };
+      }),
+    );
+    answerFeed(next);
+    await page.goto("/en");
+    await page.getByRole("button", { name: "Notifications" }).click();
+    const panel = page.getByRole("dialog");
+
+    await panel.getByRole("button", { name: "Decline Tuesday Hoops" }).press("Enter");
+    const declined = panel.getByText("Declined", { exact: true });
+    await expect(declined).toBeVisible();
+    await expect(panel.locator(":focus")).toContainText("Declined");
+
+    await panel.getByRole("button", { name: "Decline Autumn League" }).press("Enter");
+    await expect(panel.getByText("Already answered or withdrawn")).toBeVisible();
+    const link = panel.getByRole("link", { name: "Go to Autumn League" });
+    await expect(link).toBeFocused();
+    await expect(declined).toBeVisible();
+
+    next.onFetch(answer(LeaguePageDocument, () => ({ data: { league: null } })));
+    await link.press("Enter");
+    await expect(page.getByRole("heading", { level: 1, name: "404" })).toBeFocused();
   });
 
   test("what the app asks and tells about a game leads to that game", async ({

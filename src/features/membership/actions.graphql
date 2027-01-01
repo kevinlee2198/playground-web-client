@@ -58,6 +58,57 @@ mutation InviteMembers($in: CommunityRefInput!, $userIds: [ID!]!) {
   }
 }
 
+mutation ShareInviteLink($in: InviteLinkPlaceInput!) {
+  shareInviteLink(in: $in) {
+    __typename
+    ... on ShareInviteLinkResponse {
+      inviteLink {
+        id
+      }
+      token
+    }
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation RevokeInviteLink($linkId: ID!) {
+  revokeInviteLink(linkId: $linkId) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation JoinByLink($token: String!) {
+  joinByLink(token: $token) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation AcceptInvitation($invitationId: ID!) {
+  acceptInvitation(invitationId: $invitationId) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation DeclineInvitation($invitationId: ID!) {
+  declineInvitation(invitationId: $invitationId) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
 mutation LeaveCommunity($in: CommunityRefInput!) {
   leaveCommunity(in: $in) {
     __typename
