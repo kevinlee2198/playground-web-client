@@ -5,6 +5,7 @@ import { GroupPageDocument } from "@/features/group/group-page.generated";
 import { GroupDatesDocument } from "@/features/group/reads/group-dates.generated";
 import { GroupGamesDocument } from "@/features/group/reads/group-games.generated";
 import { MyGroupsDocument } from "@/features/group/reads/my-groups.generated";
+import { WeeklyGamesDocument } from "@/features/group/reads/weekly-games.generated";
 import { MyLeaguesDocument } from "@/features/league/reads/my-leagues.generated";
 import { LeaveCommunityDocument } from "@/features/membership/actions.generated";
 import { answer } from "../fixtures/graphql-mock";
@@ -19,6 +20,8 @@ import {
   mockMyGroups,
 } from "../fixtures/mock-data/group-page";
 import { mockMyLeagues } from "../fixtures/mock-data/league";
+import { mockMember } from "../fixtures/mock-data/members";
+import { mockWeeklyGame, mockWeeklyGames } from "../fixtures/mock-data/weekly-games";
 import { scrollsSideways } from "../fixtures/scrolls-sideways";
 import { openWithoutSession } from "../fixtures/sign-in-state";
 import { expect, test } from "../fixtures/test-fixtures";
@@ -41,7 +44,7 @@ test("a member answers a date, sees the cancelled one, and finds the results", a
 }) => {
   answerGroup(next);
   answerGroupGames(next, {
-    dates: [
+    dates: () => [
       mockGroupDate(),
       mockGroupDate({
         id: "date-2",
@@ -233,6 +236,9 @@ test("dates that cannot be read leave the page standing, and can be tried again"
   next.onFetch(
     answer(GroupGamesDocument, () => ({ data: { group: { games: mockGameList([]) } } })),
   );
+  next.onFetch(
+    answer(WeeklyGamesDocument, () => ({ data: { group: { gameSeries: mockWeeklyGames() } } })),
+  );
   let isBroken = true;
   next.onFetch(
     answer(GroupDatesDocument, () =>
@@ -260,16 +266,23 @@ test("the page fits on a phone of 320 pixels, also with long names", async ({
   const long = "Donaudampfschifffahrtsgesellschaft Basketball";
   answerGroup(next, { ...ORGANIZER, name: long });
   answerGroupGames(next, {
-    dates: [
+    dates: () => [
       mockGroupDate({
         court: long,
         place: { name: long, address: null, coordinates: null, venue: null },
       }),
       mockGroupDate({ id: "date-2", gameStatus: "CANCELLED", cancelNote: long }),
     ],
+    weeklyGames: () => [
+      mockWeeklyGame({
+        name: long,
+        canUpdate: true,
+        regulars: [mockMember({ name: long })],
+      }),
+    ],
   });
   await page.goto(GROUP);
-  await expect(nextPart(page).getByRole("listitem")).toHaveCount(2);
+  await expect(nextPart(page).getByRole("listitem")).toHaveCount(3);
 
   expect(await scrollsSideways(page)).toBe(false);
   await expect(page.getByRole("button", { name: "More options" })).toBeInViewport({ ratio: 1 });

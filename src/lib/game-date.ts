@@ -159,6 +159,13 @@ export function formatCalendarDay(format: GameDateFormatter, day: string): strin
   });
 }
 
+export function formatDayOfGame(
+  format: GameDateFormatter,
+  { localStart }: Pick<GamePlan, "localStart">,
+): string {
+  return formatAsWritten(format, localStart, { month: "long", day: "numeric" });
+}
+
 export function monthNames(format: GameDateFormatter): string[] {
   return Array.from({ length: 12 }, (_, index) =>
     formatAsWritten(format, `2000-${String(index + 1).padStart(2, "0")}-01T00:00`, {

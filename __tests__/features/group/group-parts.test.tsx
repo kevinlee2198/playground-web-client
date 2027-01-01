@@ -4,12 +4,19 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const reads = vi.hoisted(() => ({
   loadGroupDates: vi.fn(),
   loadGroupGames: vi.fn(),
+  loadWeeklyGames: vi.fn(),
   readGroupDates: vi.fn(),
   readGroupGames: vi.fn(),
 }));
 
 vi.mock("@/features/group/reads/load-group-dates", () => reads);
 vi.mock("@/features/group/reads/load-group-games", () => reads);
+vi.mock("@/features/group/reads/load-weekly-games", () => reads);
+vi.mock("@/features/group/weekly-game/weekly-game", () => ({
+  WeeklyGame: ({ weeklyGame }: { weeklyGame: { name: string | null } }) => (
+    <h3>{weeklyGame.name}</h3>
+  ),
+}));
 vi.mock("@/features/group/reads/read-group-dates", () => reads);
 vi.mock("@/features/group/reads/read-group-games", () => reads);
 vi.mock("@/features/group/group-date", () => ({
@@ -28,6 +35,7 @@ import { ResultsPart } from "@/features/group/results-part";
 import { GameStatus } from "@/graphql/enums.generated";
 import { mockGameCard, mockGameList } from "../../../tests/fixtures/mock-data/game-cards";
 import { mockGroup, mockGroupDate, mockGroupDates } from "../../../tests/fixtures/mock-data/group-page";
+import { mockWeeklyGame, mockWeeklyGames } from "../../../tests/fixtures/mock-data/weekly-games";
 import { stubIntersectionObserver } from "../../helpers/intersection-observer";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
@@ -53,6 +61,7 @@ function answerResults(today: unknown, earlier: unknown) {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  reads.loadWeeklyGames.mockResolvedValue(loaded(mockWeeklyGames()));
   triggers = stubIntersectionObserver();
 });
 
@@ -87,7 +96,11 @@ it("adds the next dates when the end comes into view, with the same question", a
 });
 
 it.each([
-  ["an organizer, who can plan a game", true, ["/game?group=group-1"]],
+  [
+    "an organizer, who can make a weekly game or plan one game",
+    true,
+    ["/group/group-1/weekly-game", "/game?group=group-1"],
+  ],
   ["a member", false, []],
 ])("says that nothing is planned to %s", async (_who, canUpdate, offered) => {
   reads.loadGroupGames.mockResolvedValue(loaded(mockGameList([])));
@@ -98,12 +111,32 @@ it.each([
   expect(links()).toEqual(offered);
 });
 
+it("shows the weekly games that still run under the dates, also while they have no game", async () => {
+  reads.loadGroupGames.mockResolvedValue(loaded(mockGameList([])));
+  reads.loadGroupDates.mockResolvedValue(loaded(mockGroupDates([])));
+  reads.loadWeeklyGames.mockResolvedValue(
+    loaded(
+      mockWeeklyGames([
+        mockWeeklyGame({ name: "Running" }),
+        mockWeeklyGame({ id: "series-2", name: "Ended", canAlwaysIn: false }),
+      ]),
+    ),
+  );
+  await show(NextPart);
+
+  expect(screen.getByRole("heading", { name: "Running" })).toBeInTheDocument();
+  expect(screen.queryByText("Ended")).not.toBeInTheDocument();
+  expect(screen.queryByText("No games yet.")).not.toBeInTheDocument();
+});
+
 it.each([
-  ["the dates", loaded(mockGameList([])), FAILED],
-  ["what is being played", FAILED, loaded(mockGroupDates([]))],
-])("offers another try when %s cannot be read", async (_what, underWay, dates) => {
+  ["the dates", loaded(mockGameList([])), FAILED, loaded(mockWeeklyGames())],
+  ["what is being played", FAILED, loaded(mockGroupDates([])), loaded(mockWeeklyGames())],
+  ["the weekly games", loaded(mockGameList([])), loaded(mockGroupDates([])), FAILED],
+])("offers another try when %s cannot be read", async (_what, underWay, dates, weeklyGames) => {
   reads.loadGroupGames.mockResolvedValue(underWay);
   reads.loadGroupDates.mockResolvedValue(dates);
+  reads.loadWeeklyGames.mockResolvedValue(weeklyGames);
   await show(NextPart);
 
   expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
