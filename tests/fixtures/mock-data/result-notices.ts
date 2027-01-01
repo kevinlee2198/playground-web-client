@@ -24,8 +24,8 @@ const plan = {
 const points = (total: number) => ({ __typename: "PointsScore" as const, points: total });
 
 const scoredSides: GameOf<Reported>["sides"] = [
-  { id: "reds", name: "Reds", athletes: [], score: points(21) },
-  { id: "blues", name: "Blues", athletes: [], score: points(18) },
+  { name: "Reds", athletes: [], score: points(21) },
+  { name: "Blues", athletes: [], score: points(18) },
 ];
 
 const entry = { isRead: false, createdDate: "2026-11-20T09:00:00.123456Z" };
@@ -102,7 +102,7 @@ export function noticeOfForfeited({ game, ...overrides }: Overrides<Forfeited> =
           { id: "reds", name: "Reds", athletes: [] },
           { id: "blues", name: "Blues", athletes: [] },
         ],
-        result: { state: "FORFEIT", isStated: false },
+        result: { state: "FORFEIT", isStated: true },
         winnerSide: { id: "reds" },
       },
       game,

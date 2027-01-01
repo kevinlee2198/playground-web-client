@@ -6,13 +6,10 @@ import { toast } from "@/components/ui/toast";
 import { GameScore } from "@/features/game/score/game-score";
 import { Matchup } from "@/features/game/score/matchup";
 import { ResultSentence } from "@/features/game/score/result-sentence";
-import {
-  hasSettledLeagueResult,
-  isForfeit,
-  scoreOutcome,
-} from "@/features/game/score/result-words";
+import { isForfeit, notSavedSentence, scoreOutcome } from "@/features/game/score/result-words";
 import { sideName } from "@/features/game/score/side-name";
 import { sidesScore } from "@/features/game/score/side-scores";
+import { gameStatusElement } from "@/features/game-page/game-status";
 import { ResultButtons } from "@/features/game-page/result-buttons";
 import { ResultDialogs, type ResultQuestion } from "@/features/game-page/result-dialogs";
 import {
@@ -65,25 +62,20 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
         (input ?? form?.querySelector("input"))?.focus();
       });
     } else if (wasEditingRef.current) {
-      (editButtonRef.current ?? document.getElementById("game-status"))?.focus();
+      (editButtonRef.current ?? gameStatusElement())?.focus();
     }
     wasEditingRef.current = isEditing;
   }, [isEditing]);
 
-  const isSettled = hasSettledLeagueResult(game);
+  const notSaved = notSavedSentence(game, t);
   useEffect(() => {
     if (canEdit || !isEditing || isSaving) return;
     const frame = requestAnimationFrame(() => {
       setIsEditing(false);
-      toast.add({
-        title: t(
-          isSettled ? "game.live.resultsFinalizedWhileEditing" : "common.outcomes.refused",
-        ),
-        type: "error",
-      });
+      toast.add({ title: notSaved, type: "error" });
     });
     return () => cancelAnimationFrame(frame);
-  }, [canEdit, isSettled, isEditing, isSaving, t]);
+  }, [canEdit, notSaved, isEditing, isSaving]);
 
   function handleClose() {
     setIsEditing(false);
@@ -189,7 +181,7 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
         finalFocus={() =>
           questionOpenerRef.current?.isConnected === false
             ? (editButtonRef.current ??
-              document.getElementById("game-status") ??
+              gameStatusElement() ??
               formContainerRef.current?.querySelector("input") ??
               null)
             : null
