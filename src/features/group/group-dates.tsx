@@ -1,6 +1,7 @@
 "use client";
 
 import { EndOfList } from "@/components/playground/end-of-list";
+import type { AnsweredGame } from "@/features/game/answers/answer-buttons";
 import { readGroupDates } from "@/features/group/reads/read-group-dates";
 import type { SportType } from "@/graphql/enums.generated";
 import { useNextPages, type Page } from "@/hooks/use-next-pages";
@@ -12,13 +13,14 @@ function dateId(gameId: string) {
   return `group-date-${gameId}`;
 }
 
-interface GroupDatesProps {
+export interface GroupDatesProps {
   list: GroupGameList;
   firstPage: Page<{ node: GroupDateFragment }>;
   sportOfGroup: SportType | null;
+  onAnswered: (game: AnsweredGame) => void;
 }
 
-export function GroupDates({ list, firstPage, sportOfGroup }: GroupDatesProps) {
+export function GroupDates({ list, firstPage, sportOfGroup, onAnswered }: GroupDatesProps) {
   const { edges, ...endOfList } = useNextPages(firstPage, (after) =>
     readGroupDates({ ...list, after }),
   );
@@ -28,7 +30,7 @@ export function GroupDates({ list, firstPage, sportOfGroup }: GroupDatesProps) {
       <ul className="space-y-4">
         {edges.map(({ node }) => (
           <li key={node.id} id={dateId(node.id)}>
-            <GroupDate game={node} sportOfGroup={sportOfGroup} />
+            <GroupDate game={node} sportOfGroup={sportOfGroup} onAnswered={onAnswered} />
           </li>
         ))}
       </ul>

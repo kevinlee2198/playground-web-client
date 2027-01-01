@@ -1,0 +1,27 @@
+fragment WeeklyGame on GameSeries {
+  id
+  name
+  sportType
+  everyWeeks
+  days
+  firstDay
+  lastDay
+  viewerAlwaysIn
+  canAlwaysIn: can(action: ALWAYS_IN)
+  canUpdate: can(action: UPDATE)
+  comingGames {
+    id
+    revision
+    gameStatus
+    localStart
+    viewerAthlete {
+      answer
+    }
+  }
+  regulars {
+    id
+    person {
+      ...Person
+    }
+  }
+}

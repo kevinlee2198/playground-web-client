@@ -10,9 +10,12 @@ import type { GroupDateFragment } from "@/features/group/group-date.generated";
 import { GroupPageDocument } from "@/features/group/group-page.generated";
 import { GroupDatesDocument } from "@/features/group/reads/group-dates.generated";
 import { GroupGamesDocument } from "@/features/group/reads/group-games.generated";
+import { WeeklyGamesDocument } from "@/features/group/reads/weekly-games.generated";
+import type { WeeklyGameFragment } from "@/features/group/weekly-game/weekly-game.generated";
 import type { ListedMember } from "@/features/membership/reads/load-members";
 import { answer } from "./graphql-mock";
 import { answerGroupMembers } from "./member-answers";
+import { mockWeeklyGames } from "./mock-data/weekly-games";
 import { mockMember } from "./mock-data/members";
 import { mockGameList } from "./mock-data/game-cards";
 import { mockGroup, mockGroupDates } from "./mock-data/group-page";
@@ -26,19 +29,26 @@ export function answerGroupGames(
   next: NextFixture,
   {
     underWay = [],
-    dates = [],
+    dates = () => [],
     results = [],
+    weeklyGames = () => [],
     people = () => [mockMember()],
   }: {
     underWay?: GameCardFragment[];
-    dates?: GroupDateFragment[];
+    dates?: () => GroupDateFragment[];
     results?: GameCardFragment[];
+    weeklyGames?: () => WeeklyGameFragment[];
     people?: () => ListedMember[];
   } = {},
 ) {
   answerGroupMembers(next, people);
   next.onFetch(
-    answer(GroupDatesDocument, () => ({ data: { group: { games: mockGroupDates(dates) } } })),
+    answer(WeeklyGamesDocument, () => ({
+      data: { group: { gameSeries: mockWeeklyGames(weeklyGames()) } },
+    })),
+  );
+  next.onFetch(
+    answer(GroupDatesDocument, () => ({ data: { group: { games: mockGroupDates(dates()) } } })),
   );
   next.onFetch(
     answer(GroupGamesDocument, ({ filter }) => {
