@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "@/i18n/navigation";
-import { focusPageTitle } from "@/lib/focus-heading";
+import { focusPageTitleIfLost } from "@/lib/focus-heading";
 import { useEffect } from "react";
 
 let isMoving = false;
@@ -19,7 +19,7 @@ export function FocusOnArrival() {
   useEffect(() => {
     if (!isMoving) return;
     isMoving = false;
-    focusPageTitle();
+    focusPageTitleIfLost();
   }, []);
 
   return null;
