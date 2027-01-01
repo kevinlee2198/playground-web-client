@@ -280,7 +280,7 @@ test("a change far down in a list of sixty people shows where it was made", asyn
   }
 
   await row.getByRole("button", { name: "Options for Person 50" }).click();
-  await page.getByRole("menuitem", { name: "Make scorekeeper" }).click();
+  await page.getByRole("menuitem", { name: "Make scorekeeper" }).click({ scroll: "none" });
 
   await expect(row).toHaveText(/Scorekeeper$/);
   await expect(row).toBeInViewport();
