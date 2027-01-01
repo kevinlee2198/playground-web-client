@@ -1,4 +1,4 @@
-# From the backend at 5bbfb01514f0778d75a79f79d3a5fb6d347d9937
+# From the backend at 4eed8672badcdf38b775285f361e427a0f25a756
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -1087,12 +1087,85 @@ extend type Game {
   for a tie, when nobody won or nobody said who did, and when both teams forfeited.
   """
   winnerSide: GameSide
+  """
+  What was done to the result, newest first. Null when it is not for the viewer: it is for the people of the game and
+  the members of its League or Group. Ask it on the page of one game, not in a list.
+  """
+  changes(first: Int, after: String): GameChangeConnection
 }
 
 type GameResult {
   state: GameResultState!
   """Nobody counted: who won, or that a team forfeited, was stated without a score."""
   isStated: Boolean!
+  """
+  A score that was sent and that nobody has confirmed yet. Null when none waits, and for everybody but the rosters of
+  the two teams and the League's admins and scorekeepers.
+  """
+  waiting: WaitingScore
+}
+
+"""The score that waits is the score on the game's sides."""
+type WaitingScore {
+  sentBy: GameSide!
+  """When the score counts although nobody confirmed it. Null when it counts only once somebody confirms it."""
+  countsAt: DateTime
+  """
+  One team said that the other's score was wrong, or sent a different one. Stays true for every later score of the game.
+  """
+  isDisputed: Boolean!
+}
+
+type GameChange implements Node {
+  id: ID!
+  action: GameChangeKind!
+  """Null when nobody did it, but the app itself."""
+  by: Person
+  changedAt: DateTime!
+  """The side that was stated as the winner. Null when none was, and when that side is gone from the game."""
+  winnerSide: GameSide
+  """
+  One total for each side the game had then, in the order of Game.sides. Null when there was no score, and for
+  RESULT_CONFIRMED and KIND_CHANGED, which leave the score as it was.
+  """
+  scoreBefore: [Int]
+  """As scoreBefore. Null when no score was left, and for KIND_CHANGED."""
+  scoreAfter: [Int]
+  """
+  What somebody wrote when they objected or reopened the result. Null when there is none, when you are neither a
+  captain, nor an admin, nor who wrote it, and when you and who wrote it have blocked each other in either direction.
+  """
+  note: String
+}
+
+enum GameChangeKind {
+  """A team sent a score, which then waited."""
+  RESULT_SENT
+  """The other team said that the score was wrong. The score was taken away."""
+  RESULT_OBJECTED
+  """The team that sent the score took it back."""
+  RESULT_TAKEN_BACK
+  RESULT_CONFIRMED
+  """An admin took the result away, so that the game can get a new one."""
+  RESULT_REOPENED
+  """Somebody whose score counts at once entered it or corrected it."""
+  SCORE_SET
+  """Somebody said who won without a score, or that nobody counted. Then there is no winnerSide."""
+  WINNER_STATED
+  """Without a winnerSide both teams forfeited, or the side that won is gone from the game."""
+  GAME_FORFEITED
+  """The kind of a league game was changed after its start."""
+  KIND_CHANGED
+}
+
+type GameChangeEdge implements Edge {
+  cursor: String!
+  node: GameChange!
+}
+
+type GameChangeConnection implements Connection {
+  edges: [GameChangeEdge!]!
+  pageInfo: PageInfo!
 }
 
 enum GameResultState {
@@ -1116,31 +1189,36 @@ extend type Mutation {
   reportGameResult(input: ReportGameResultInput!): ReportGameResultResult!
   """
   Confirms the score that waits (GameAction.CONFIRM_RESULT), which then counts in the table.
-  Refused when no score waits any more, another one waits than the caller saw, the caller may not confirm it, or its
+  Once it is confirmed, the same score again changes nothing.
+  Refused when there is no score any more or another one than the caller saw, the caller may not confirm it, or its
   League is archived.
   """
   confirmGameResult(input: ConfirmGameResultInput!): ConfirmGameResultResult!
   """
   Says that the score the other team sent is wrong, without sending another one (GameAction.DISPUTE_RESULT). The score is
-  taken away, and whoever sent it, their captain and the League's admins are told.
+  taken away, and whoever sent it, their captain and the admins of the League and its Organization are told.
   Refused when no score waits, the caller may not object to it, or its League is archived.
   """
   disputeGameResult(input: DisputeGameResultInput!): DisputeGameResultResult!
   """
-  Takes back the score that waits (GameAction.WITHDRAW_RESULT).
-  Refused when no score waits, the caller may not take it back, or its League is archived.
+  Takes back the score that waits (GameAction.WITHDRAW_RESULT). When it is gone already, this changes nothing.
+  Refused when the result is confirmed or a forfeit, the game is being played or cancelled or has a score that nobody
+  sent, the caller may not take it back, or its League is archived.
   """
   withdrawGameResult(input: WithdrawGameResultInput!): WithdrawGameResultResult!
   """
   Takes a waiting or confirmed score, or a forfeit, away (GameAction.REOPEN_RESULT), so that the game can get a new
-  result. Both captains are told the reason.
-  Refused when the game has no result, the caller may not reopen it, or its League is archived.
+  result. Both captains are told the reason, and while the game is still ahead everybody who plays in it too.
+  When the game has no result and no score, this changes nothing and nobody is told.
+  Refused when the game is being played or cancelled or has a score that nobody sent, the caller may not reopen it, or
+  its League is archived.
   """
   reopenGameResult(input: ReopenGameResultInput!): ReopenGameResultResult!
   """
   Ends a league game that one team, or both, did not play (GameAction.FORFEIT). A score that was entered is removed.
-  Refused when the game is gone or cancelled, has a confirmed result or was forfeited already, the caller may not do
-  this, the winner is not one of its teams, or its League is archived.
+  The same forfeit again changes nothing.
+  Refused when the game is gone or cancelled, has a confirmed result or another forfeit, the caller may not do this, the
+  winner is not one of its teams, or its League is archived.
   """
   forfeitGame(input: ForfeitGameInput!): ForfeitGameResult!
   """
@@ -1172,7 +1250,7 @@ input ConfirmGameResultInput {
 
 input DisputeGameResultInput {
   gameId: ID!
-  """At most 1000 characters. For the captains and the League's admins."""
+  """At most 1000 characters. For the captains and the admins of the League and its Organization."""
   note: String
 }
 
@@ -1182,7 +1260,7 @@ input WithdrawGameResultInput {
 
 input ReopenGameResultInput {
   gameId: ID!
-  """1 to 1000 characters. Shown to both captains."""
+  """1 to 1000 characters. Shown to both captains, and while the game is still ahead to everybody who plays in it."""
   reason: String!
 }
 
@@ -1262,16 +1340,15 @@ type GameMemberConnection implements Connection {
 }
 
 """
-What state a game is in.
+What state a game is in. How it ended is its result (Game.result).
 """
 enum GameStatus {
   SCHEDULED
   IN_PROGRESS
+  """Over: it was played, or it was forfeited, also when nobody played it."""
   COMPLETE
-  FINALIZED
   """Called off. Until its start it can be on after all, with resumeGame."""
   CANCELLED
-  FORFEITED
 }
 
 """What a game belongs to. A SEASON is a season of a League."""
@@ -1306,9 +1383,9 @@ enum GameVisibility {
 Which participants can enter a Game's statistics, next to the people who run it (see GameAction) and its League's
 scorekeepers, who can enter anyone's in every mode.
 
-Entry is open while the Game is IN_PROGRESS or COMPLETE, and while it is SCHEDULED once a result was reported, confirmed
-or not. While it is FINALIZED, only the people who run it and the scorekeepers can enter statistics. Nobody can while it
-is SCHEDULED without a result, CANCELLED or FORFEITED.
+Entry is open while the Game is IN_PROGRESS or COMPLETE. Once its result is confirmed, or finalizeGameResults closed it,
+only the people who run it and the scorekeepers can enter statistics. Nobody can while it is SCHEDULED or CANCELLED, or
+once it was forfeited.
 
 A save is checked in this order. It is refused at the first check that fails, with the same answer for each of them:
 1. The rules on the input alone.
@@ -1949,8 +2026,8 @@ enum GameAction {
   BRING_GUEST
   """
   Take oneself off a game that has begun or was cancelled. Before the start always false: a viewer who does not come says
-  OUT with answerGame. False in a league game that has begun: its start time has passed, or it was started, finalized or
-  forfeited before that. Whoever may ADD_PARTICIPANTS, to the game or to the side they are on, can take themselves off such
+  OUT with answerGame. False in a league game that has begun: its start time has passed, or it was started or got a
+  result before that. Whoever may ADD_PARTICIPANTS, to the game or to the side they are on, can take themselves off such
   a game, too.
   """
   LEAVE
@@ -2002,9 +2079,8 @@ input GameFilterInput {
   Only games that are current from this moment on:
   - every game that is IN_PROGRESS, however long ago it started;
   - a SCHEDULED game whose startDate is at or after this moment;
-  - a game that is over (COMPLETE, FINALIZED, CANCELLED or FORFEITED) and whose endedAt is at or after this moment, or
-    startDate when it was never started. A game cancelled ahead of its date is therefore listed until that date has
-    passed.
+  - a game that is COMPLETE or CANCELLED and whose endedAt is at or after this moment, or startDate when it was never
+    started. A game cancelled ahead of its date is therefore listed until that date has passed.
   """
   activeAfter: DateTime
   """
@@ -2016,7 +2092,10 @@ input GameFilterInput {
   Returns no games unless that user's game list is visible to the viewer (User.gameHistoryVisible); your own id always lists.
   """
   userId: ID
-  """Only games in one of these statuses. Null or empty: every status."""
+  """
+  Only games in one of these statuses. Null or empty: every status. COMPLETE is every game that is over, whatever its
+  result is, a forfeited one included.
+  """
   gameStatuses: [GameStatus!]
   """
   When true, only returns games where the current viewer is an OWNER or EDITOR.
@@ -2507,9 +2586,8 @@ type EndGameResponse {
 }
 
 """
-Finalize game results. Participants can then no longer change statistics or rosters. The people who
-run the Game (see GameAction) can still change what they could while it was COMPLETE, and can undo this with
-unfinalizeGameResults.
+Close a game that is over for its participants, who can then no longer change statistics or rosters. The people who run
+the Game (see GameAction) can still change what they could before, and can undo this with unfinalizeGameResults.
 """
 input FinalizeGameResultsInput {
   id: ID!
@@ -2520,7 +2598,7 @@ type FinalizeGameResultsResponse {
 }
 
 """
-Reverse finalization, allowing participants to edit statistics again.
+Open a closed game again, so that participants can change statistics and rosters.
 """
 input UnfinalizeGameResultsInput {
   id: ID!
@@ -3419,7 +3497,10 @@ type ArchivedLeagueTeamError implements Error {
 
 """Which games of a Season or a Group. A game is listed when it matches every field that is given."""
 input GamesOfInput {
-  """Only games in one of these statuses. Null or empty: every status."""
+  """
+  Only games in one of these statuses. Null or empty: every status. COMPLETE is every game that is over, whatever its
+  result is, a forfeited one included.
+  """
   statuses: [GameStatus!]
   """
   Only games planned to start at or after this moment. Like SCHEDULED_AT_ASC, this goes by the planned start, also once
@@ -4457,8 +4538,8 @@ type GameIssueReportedNotification implements Notification & Node {
 }
 
 """
-#16 — The other team of a league game you captain for sent its score. To the League's admins when no captain may
-confirm it, and after somebody said that a score was wrong.
+#16 — The other team of a league game you captain for sent its score. To the admins of the League and its Organization
+when no captain may confirm it, and after somebody said that a score was wrong.
 """
 type GameResultReportedNotification implements Notification & Node {
   id: ID!
@@ -4492,7 +4573,10 @@ type GameResultDisputedNotification implements Notification & Node {
   note: String
 }
 
-"""An admin of the League took the result of a game away that your team played."""
+"""
+An admin of the League took the result of a game away that you captain for. While the game is still ahead, as after a
+forfeit, to everybody who plays in it too: it is on again.
+"""
 type GameResultReopenedNotification implements Notification & Node {
   id: ID!
   isRead: Boolean!
@@ -5703,7 +5787,7 @@ type Query {
   ): UserConnection!
   """
   Activity feed: games the current user plays in, and games played by people they follow whose Show game history is on.
-  Leaves out every game whose owner, or whoever entered its result after it was played, has blocked or been blocked by the current user, except games they play in.
+  Leaves out every game whose owner, or whoever entered its result after it was played, has blocked or been blocked by the current user, except games they play in and games of their Groups.
   Latest start first, games still to come included: startedAt, or startDate while nobody has started the game.
   User must be authenticated.
   """
@@ -5723,7 +5807,7 @@ type Query {
   Filters are AND-ed together
   Sort entries are sorted in-order of the list
   Leaves out games whose owner has blocked you or whom you have blocked, except games you play in, wait for
-  or have said you can't come to.
+  or have said you can't come to, and games of your Groups.
   Without userId, myGames, organizedByMe, notAnsweredByMe or venueId this is the list for everybody, without a game whose
   visibility is LINK or PRIVATE, not even one of yours. Every other list has a PLANNED game with the visibility LINK only
   for its own people.
@@ -5936,8 +6020,8 @@ type Mutation {
   When a League's game that should have started is put off to a time that is still ahead, whoever joined or left one of
   its teams since its old start is added or taken off, and whoever left the League since then is taken off.
   Refused when the game is gone, cancelled or forfeited, the caller may not edit it, its League or Group is archived,
-  the game does not take the setting, or a game that has a result, a score or anybody's stats is put off to a time that is
-  still ahead.
+  the game does not take the setting, or a game that is over or has a result, a score or anybody's stats is put off to a
+  time that is still ahead.
   """
   updateGame(input: UpdateGameInput!): UpdateGameResult!
   """
@@ -5951,8 +6035,8 @@ type Mutation {
   saveGameScore(input: SaveGameScoreInput!): SaveGameScoreResult!
   """
   Delete a game.
-  Refused when the game is gone, the caller may not delete it, it is a League's game that was finalized or forfeited, or
-  its League or Group is archived and the game is not cancelled.
+  Refused when the game is gone, the caller may not delete it, it is a League's game whose result is confirmed or a
+  forfeit, or its League or Group is archived and the game is not cancelled.
   """
   deleteGame(input: DeleteGameInput!): DeleteGameResult!
   """
@@ -6072,17 +6156,16 @@ type Mutation {
   """
   endGame(input: EndGameInput!): EndGameResult!
   """
-  Finalize the game. Transitions status from COMPLETE to FINALIZED.
-  Participants can then no longer change statistics or rosters. The people who run the Game (see GameAction) can still
-  change what they could while it was COMPLETE.
-  Refused when the game is not COMPLETE, its result was entered after it was played, it belongs to a League, the caller
-  may not finalize it, or its Group is archived.
+  Close a game that is over for its participants: they can then no longer change statistics or rosters. The people who run
+  the Game (see GameAction) can still change what they could before. Its status stays COMPLETE;
+  can(action: UNFINALIZE_RESULTS) tells them that it is closed.
+  Refused when the game is not COMPLETE or is closed already, its result was entered after it was played, it belongs to a
+  League, the caller may not finalize it, or its Group is archived.
   """
   finalizeGameResults(input: FinalizeGameResultsInput!): FinalizeGameResultsResult!
   """
-  Reverse finalization. Transitions status from FINALIZED back to COMPLETE,
-  allowing participants to edit statistics again.
-  Refused when the game is not FINALIZED, it belongs to a League, the caller may not reopen it, or its Group is archived.
+  Open a game again that finalizeGameResults closed, so that participants can change statistics and rosters.
+  Refused when the game is not closed, it belongs to a League, the caller may not reopen it, or its Group is archived.
   """
   unfinalizeGameResults(input: UnfinalizeGameResultsInput!): UnfinalizeGameResultsResult!
   """
@@ -6354,8 +6437,8 @@ type Mutation {
   Confirm a game media upload. Creates the GameMedia record.
   Phase 2 of the upload flow for game media specifically.
   Confirming again answers with the same GameMedia, as long as it is there and the caller may see the game. Otherwise
-  refused when the game is gone or is not IN_PROGRESS, COMPLETE or FINALIZED, the caller may not add media to it, or the
-  upload is gone, is not the caller's or was not requested for game media.
+  refused when the game is gone, is not IN_PROGRESS or COMPLETE, or was forfeited, the caller may not add media to it, or
+  the upload is gone, is not the caller's or was not requested for game media.
   The stored bytes are verified, and a photo is cleaned, as for confirmUpload.
   """
   confirmGameMediaUpload(input: ConfirmGameMediaUploadInput!): ConfirmGameMediaUploadResult!
@@ -7776,7 +7859,7 @@ type User implements Node {
     Whether you may see this user's game list: their profile is visible to you (public, or private and you follow them)
     and their Show game history setting is on. Always true for yourself. When false, games filtered by this user's id
     return no games. Blocks are not considered: games filtered by this user's id still leave out games whose owner is
-    in a block with you, except games you play in, wait for or have said you can't come to.
+    in a block with you, except games you play in, wait for or have said you can't come to, and games of your Groups.
     """
     gameHistoryVisible: Boolean!
     """Null when the profile is private and viewer is not a follower. Always visible to yourself."""
