@@ -4,6 +4,10 @@ query LeaguePage($id: ID!) {
     name
     sportType
     timezone
+    viewerMember {
+      id
+    }
+    canAddMember: can(action: ADD_MEMBER)
     currentSeason {
       id
     }

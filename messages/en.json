@@ -1036,6 +1036,15 @@
       "description": "Coming games are cancelled. Played games stay."
     }
   },
+  "membership": {
+    "title": "People",
+    "findByName": "Find by name",
+    "noAccount": "No account",
+    "role": {
+      "ADMIN": "Organizer",
+      "SCOREKEEPER": "Scorekeeper"
+    }
+  },
   "venues": {
     "sports": "Sports",
     "createGame": "Create a Game Here",

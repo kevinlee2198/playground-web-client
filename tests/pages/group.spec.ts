@@ -13,6 +13,7 @@ import { MyLeaguesDocument } from "@/features/league/reads/my-leagues.generated"
 import { answer } from "../fixtures/graphql-mock";
 import { answerGroup, answerGroupGames } from "../fixtures/group-answers";
 import { waitUntilLive } from "../fixtures/live-control";
+import { answerGroupMembers } from "../fixtures/member-answers";
 import { mockGameCard, mockGameList } from "../fixtures/mock-data/game-cards";
 import {
   mockGroup,
@@ -185,6 +186,7 @@ test("dates that cannot be read leave the page standing, and can be tried again"
   next,
 }) => {
   answerGroup(next);
+  answerGroupMembers(next, () => []);
   next.onFetch(
     answer(GroupGamesDocument, () => ({ data: { group: { games: mockGameList([]) } } })),
   );

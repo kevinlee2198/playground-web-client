@@ -1,13 +1,14 @@
 import { pageFor } from "@/components/playground/page-for";
 import { PageNotLoaded } from "@/components/playground/page-not-loaded";
+import { PageTabs } from "@/components/playground/page-tabs";
 import { SignInState } from "@/components/playground/sign-in-state";
 import { TypographyH1, TypographyMuted } from "@/components/ui/typography";
 import { GroupActions } from "@/features/group/group-actions";
 import { GroupPageDocument } from "@/features/group/group-page.generated";
 import { GroupPartSkeleton } from "@/features/group/group-part-skeleton";
-import { GroupTabs } from "@/features/group/group-tabs";
 import { NextPart } from "@/features/group/next-part";
 import { ResultsPart } from "@/features/group/results-part";
+import { PeoplePart } from "@/features/membership/people-part";
 import { GroupStatus } from "@/graphql/enums.generated";
 import { LatestParamsProvider } from "@/hooks/use-latest-params";
 import { asViewer } from "@/lib/graphql/as-viewer";
@@ -70,17 +71,36 @@ async function renderGroup(params: PageProps["params"]) {
       </div>
 
       <LatestParamsProvider>
-        <GroupTabs
-          next={
-            <Suspense fallback={<GroupPartSkeleton />}>
-              <NextPart group={group} headingId={HEADING_ID} />
-            </Suspense>
-          }
-          results={
-            <Suspense fallback={<GroupPartSkeleton />}>
-              <ResultsPart group={group} headingId={HEADING_ID} />
-            </Suspense>
-          }
+        <PageTabs
+          tabs={[
+            {
+              value: "next",
+              label: t("groups.tabs.next"),
+              content: (
+                <Suspense fallback={<GroupPartSkeleton />}>
+                  <NextPart group={group} headingId={HEADING_ID} />
+                </Suspense>
+              ),
+            },
+            {
+              value: "results",
+              label: t("groups.tabs.results"),
+              content: (
+                <Suspense fallback={<GroupPartSkeleton />}>
+                  <ResultsPart group={group} headingId={HEADING_ID} />
+                </Suspense>
+              ),
+            },
+            {
+              value: "people",
+              label: t("membership.title"),
+              content: (
+                <Suspense fallback={<GroupPartSkeleton />}>
+                  <PeoplePart of={{ groupId: group.id }} headingId={HEADING_ID} />
+                </Suspense>
+              ),
+            },
+          ]}
         />
       </LatestParamsProvider>
     </div>

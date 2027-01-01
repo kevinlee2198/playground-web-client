@@ -1,0 +1,8 @@
+fragment MemberRow on Member {
+  id
+  role
+  gameCount
+  person {
+    ...Person
+  }
+}

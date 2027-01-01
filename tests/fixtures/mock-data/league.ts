@@ -20,6 +20,8 @@ export function mockLeague(
     name: "Autumn League",
     sportType: "SOCCER",
     timezone: "America/New_York",
+    viewerMember: null,
+    canAddMember: false,
     currentSeason: { id: "71" },
     seasons: { edges: [{ node: { id: "71", name: "Autumn 2026" } }] },
     ...overrides,

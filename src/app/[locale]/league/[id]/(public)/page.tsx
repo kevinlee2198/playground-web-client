@@ -1,14 +1,15 @@
 import { SportIcon } from "@/features/game/sport-icon";
 import { GamesPart } from "@/features/league/games-part";
-import { LeagueTabs } from "@/features/league/league-tabs";
 import { NothingYet } from "@/features/league/nothing-yet";
 import { SeasonPartSkeleton } from "@/features/league/season-part-skeleton";
 import { SeasonSelect } from "@/features/league/season-select";
 import { SeasonTeams } from "@/features/league/season-teams";
 import { StandingsTable } from "@/features/league/standings-table";
+import { PeoplePart } from "@/features/membership/people-part";
 import { pageFor } from "@/components/playground/page-for";
 import { PageLoadError } from "@/components/playground/page-load-error";
 import { PageNotLoaded } from "@/components/playground/page-not-loaded";
+import { PageTabs } from "@/components/playground/page-tabs";
 import { SignInState } from "@/components/playground/sign-in-state";
 import { TypographyH1, TypographyMuted } from "@/components/ui/typography";
 import { LatestParamsProvider } from "@/hooks/use-latest-params";
@@ -74,6 +75,7 @@ async function renderLeague(
   const shownSeasonId = askedSeasonId || (league.currentSeason?.id ?? seasons[0]?.id);
   const season = seasons.find((one) => one.id === shownSeasonId);
   if (askedSeasonId && !season) notFound();
+  const seesPeople = league.viewerMember !== null || league.canAddMember;
 
   const t = await getTranslations();
   return (
@@ -96,17 +98,45 @@ async function renderLeague(
         </div>
 
         {season ? (
-          <LeagueTabs
-            games={seasonPart(
-              <GamesPart
-                leagueId={league.id}
-                seasonId={season.id}
-                timezone={league.timezone}
-                headingId={HEADING_ID}
-              />,
-            )}
-            table={seasonPart(<TablePart leagueId={league.id} seasonId={season.id} />)}
-            teams={seasonPart(<TeamsPart leagueId={league.id} seasonId={season.id} />)}
+          <PageTabs
+            tabs={[
+              {
+                value: "games",
+                label: t("nav.games"),
+                content: seasonPart(
+                  <GamesPart
+                    leagueId={league.id}
+                    seasonId={season.id}
+                    timezone={league.timezone}
+                    headingId={HEADING_ID}
+                  />,
+                ),
+              },
+              {
+                value: "table",
+                label: t("leagues.tabs.table"),
+                content: seasonPart(<TablePart leagueId={league.id} seasonId={season.id} />),
+              },
+              {
+                value: "teams",
+                label: t("leagues.tabs.teams"),
+                content: seasonPart(<TeamsPart leagueId={league.id} seasonId={season.id} />),
+              },
+              ...(seesPeople
+                ? [
+                    {
+                      value: "people",
+                      label: t("membership.title"),
+                      content: seasonPart(
+                        <PeoplePart
+                          of={{ leagueId: league.id, seasonId: season.id }}
+                          headingId={HEADING_ID}
+                        />,
+                      ),
+                    },
+                  ]
+                : []),
+            ]}
           />
         ) : (
           <NothingYet missing="games.none" />
