@@ -1,4 +1,4 @@
-import { lostInTiebreak } from "@/features/game/score/side-scores";
+import { lostInTiebreak, totalOf } from "@/features/game/score/side-scores";
 import type { SideScoreFragment } from "@/graphql/game.generated";
 import type { SideScoreInput } from "@/graphql/inputs.generated";
 import type { Translator } from "@/i18n/translator";
@@ -65,6 +65,13 @@ export function draftOf(
   }
 }
 
+export function totalsDraftOf(
+  scoreA: SideScoreFragment | null,
+  scoreB: SideScoreFragment | null,
+): DraftOf<"points"> {
+  return { kind: "points", a: totalOf(scoreA), b: totalOf(scoreB) };
+}
+
 export function isEntered(draft: ScoreDraft): boolean {
   const parts = draft.kind === "points" ? [draft] : draft.sets;
   return parts.some(({ a, b }) => a !== null || b !== null);
@@ -73,13 +80,14 @@ export function isEntered(draft: ScoreDraft): boolean {
 export function draftSchema(
   { kind }: SportScoreSettings,
   t: Translator,
+  maxPoints = MAX_POINTS,
 ): z.ZodType<ScoreDraft<number>, ScoreDraft> {
   function numberUpTo(max: number) {
     const error = t("common.errors.numberRange", { min: 0, max });
     return z.int(error).min(0, error).max(max, error);
   }
 
-  const points = numberUpTo(MAX_POINTS);
+  const points = numberUpTo(maxPoints);
 
   switch (kind) {
     case "points":

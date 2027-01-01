@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { unstable_rethrow } from "next/navigation";
 import { useEffect, useRef, useTransition } from "react";
 
-type ErrorWithoutInput = ChangeError & { __typename: "RefusedError" | "RateLimitedError" };
+export type ErrorWithoutInput = ChangeError & { __typename: "RefusedError" | "RateLimitedError" };
 
 type Send = {
   <TData, TError extends ErrorWithoutInput>(

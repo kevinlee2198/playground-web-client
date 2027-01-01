@@ -12,10 +12,19 @@ import type { CreateGameInput } from "@/graphql/inputs.generated";
 import { GRAPHQL_PATH } from "@/lib/graphql-config";
 import { operationNameOf, type TypedDocument } from "@/lib/graphql/typed-document";
 import type { Person } from "./people";
-import { SetupAddTeamDocument, SetupFollowDocument } from "./setup.generated";
+import {
+  SetupAddTeamDocument,
+  SetupCreateLeagueDocument,
+  SetupCreateLeagueTeamDocument,
+  SetupFollowDocument,
+  SetupJoinAsCaptainDocument,
+  SetupScheduleGameDocument,
+  SetupShareInviteLinkDocument,
+} from "./setup.generated";
 import { askForToken } from "./token";
 
 const { API_SERVER_URL, KEYCLOAK_REALM } = process.env;
+const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const ADULT_BIRTH_DATE = "1990-03-03";
 
@@ -70,7 +79,40 @@ export function as(person: Person) {
     return { id: side.id, name };
   }
 
+  async function addLeagueTeam(seasonId: string, name: string, captain: Person) {
+    const { team } = await send(person, SetupCreateLeagueTeamDocument, {
+      input: { requestId: randomUUID(), seasonId, name },
+    });
+    const { token } = await send(person, SetupShareInviteLinkDocument, { in: { teamId: team.id } });
+    await send(captain, SetupJoinAsCaptainDocument, { token });
+    return team.id;
+  }
+
   return {
+    async makeLeagueGameToReport({ reds, blues }: { reds: Person; blues: Person }) {
+      const { league } = await send(person, SetupCreateLeagueDocument, {
+        input: {
+          requestId: randomUUID(),
+          name: `League ${randomBytes(4).toString("hex")}`,
+          timezone: "UTC",
+          firstSeasonName: "First Season",
+          gameDefaults: { basketball: { format: "FIVE_ON_FIVE" } },
+        },
+      });
+      const seasonId = league.currentSeason!.id;
+      const homeTeamId = await addLeagueTeam(seasonId, "Reds", reds);
+      const awayTeamId = await addLeagueTeam(seasonId, "Blues", blues);
+      const { game } = await send(person, SetupScheduleGameDocument, {
+        input: {
+          seasonId,
+          homeTeamId,
+          awayTeamId,
+          localStart: new Date(Date.now() - TWO_HOURS_MS).toISOString().slice(0, 16),
+        },
+      });
+      return { leagueId: league.id, gameId: game.id };
+    },
+
     async openAccount() {
       const { account } = await send(person, OpenAccountDocument, {
         input: { birthDate: ADULT_BIRTH_DATE },

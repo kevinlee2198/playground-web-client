@@ -7,7 +7,7 @@ query VenuePage($id: ID!) {
 
 query LatestGamesAtVenue($venueId: ID!) {
   games(
-    input: { venueId: $venueId, gameStatuses: [COMPLETE, FINALIZED, FORFEITED] }
+    input: { venueId: $venueId, gameStatuses: [COMPLETE] }
     sort: [{ field: START_DATE, direction: DESC }]
     first: 10
   ) {

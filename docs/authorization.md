@@ -19,7 +19,7 @@ This document describes every authorization rule enforced by the backend. Use it
 - [Game Results and Statistics](#game-results-and-statistics)
   - [Scores](#scores)
   - [Sport-Specific Statistics](#sport-specific-statistics)
-  - [Results Finalization](#results-finalization)
+  - [The Result of a Game That Is Over](#the-result-of-a-game-that-is-over)
 - [Game Media](#game-media)
   - [Media Operations](#media-operations)
 - [Chat](#chat)
@@ -140,11 +140,11 @@ An admin of the game's league or group may also update, start and end it.
 | UI Element                  | Asks                                                                                            |
 | --------------------------- | ----------------------------------------------------------------------------------------------- |
 | Edit game button            | `Game.can(action: UPDATE)`                                                                      |
-| Add Score/Edit Score button | `Game.can(action: ENTER_RESULT)`, while the game is in progress or complete and has exactly two sides |
+| The buttons of the result   | See [The Result of a Game That Is Over](#the-result-of-a-game-that-is-over); a score needs two sides |
 | Delete game button          | `Game.can(action: DELETE)`                                                                      |
 | Manage editors button       | `Game.can(action: MANAGE_EDITORS)`                                                              |
 | Start/End game button       | `Game.can(action: START)` / `Game.can(action: END)`                                             |
-| Finalize/Unfinalize results | `Game.can(action: FINALIZE_RESULTS)` / `Game.can(action: UNFINALIZE_RESULTS)`                   |
+| Close/Open for Players      | `Game.can(action: FINALIZE_RESULTS)` / `Game.can(action: UNFINALIZE_RESULTS)`                   |
 | Join team button            | `GameSide.can(action: JOIN)`, for each team                                                     |
 
 ### Visibility-Based Access
@@ -191,8 +191,8 @@ games(filter: { organizedByMe: true }) { ... }
 | Field           | Type                                                                               | Description                                                                                                                                                                                                                                                      |
 | --------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `visibility`    | `PUBLIC` / `PROTECTED` / `PRIVATE`                                                 | Controls who can discover, view, and join the game. `PUBLIC`: anyone can view and self-join. `PROTECTED`: anyone can view, only managers or invited users can join. `PRIVATE`: only managers, participants, and invitees can view or join. Defaults to `PUBLIC`. |
-| `gameStatus`    | `SCHEDULED` / `IN_PROGRESS` / `COMPLETE` / `FINALIZED` / `CANCELLED` / `FORFEITED` | The game's lifecycle state. In a `FINALIZED` game only the owner, an editor, or an admin of the game's league or group can change scores, statistics, sides, and athletes. They can unfinalize it (`FINALIZED` → `COMPLETE`) to allow corrections.               |
-| `statEntryMode` | `OPEN` / `SELF_REPORT` / `MANAGER_ONLY`                                            | Controls who can enter statistics while the game is not finalized. Defaults to `OPEN`.                                                                                                                                                                           |
+| `gameStatus`    | `SCHEDULED` / `IN_PROGRESS` / `COMPLETE` / `CANCELLED`                             | The game's lifecycle state. What is known about a game that is over is in `Game.result`, see [The Result of a Game That Is Over](#the-result-of-a-game-that-is-over). |
+| `statEntryMode` | `OPEN` / `SELF_REPORT` / `MANAGER_ONLY`                                            | Controls who can enter statistics until the game is closed for its players or its league result is final. Defaults to `OPEN`. |
 
 **Stat entry modes:**
 
@@ -235,11 +235,11 @@ Nobody can add or remove a side or an athlete while the game's league or group i
 | Add (self)    | Any authenticated user       | Game visibility is `PUBLIC`, and the conditions below hold                 | `addAthlete`            |
 | Add (self)    | Accepted invitee             | Game visibility is `PROTECTED` or `PRIVATE`, and the conditions below hold | `addAthlete`            |
 | Remove anyone | Game owner or editor         | Any status                                                                 | `removeAthletes`        |
-| Remove (self) | The athlete themselves       | Game is not finalized                                                      | `removeAthletes`        |
+| Remove (self) | The athlete themselves       | Game is not closed for its players, and its league result is not final     | `removeAthletes`        |
 
 Someone who is not the owner, an editor or an admin can add themselves only while all of these hold. `can(action: JOIN)` checks them too:
 
-- The game is not finalized, cancelled or forfeited, and its result was not entered after it was played
+- The game is not closed for its players, cancelled or forfeited, and its result was not entered after it was played
 - It is not a league game
 - The team, or the singles game, has room, and they are not in the game yet
 - No block stands between them and the owner, an editor or an admin
@@ -259,24 +259,27 @@ Nobody can add an account they are in a block with. An account that took itself 
 
 Who may read and save statistics, and what a block between two people changes, is the same in every sport. The rules are in the backend repository: `docs/authorization.md`, "Sport-Specific Statistics" and "Statistics Queries".
 
-### Results Finalization
+### The Result of a Game That Is Over
 
-Finalization is a game status transition, not a boolean toggle. The game must be in the correct state before the transition is allowed.
+A game has four states (`gameStatus`): planned, live, over and cancelled. What is known about a game that is over stands in `Game.result`, which is null before: `FINAL`, `NOT_CONFIRMED` (a league game's score nobody has confirmed, or none yet) or `FORFEIT`. `Game.winnerSide` says who won, or who leads while the score is not confirmed.
 
-| Operation  | Who Can Do It        | Transition               | GraphQL                 |
-| ---------- | -------------------- | ------------------------ | ----------------------- |
-| Finalize   | Game owner or editor | `COMPLETE` → `FINALIZED` | `finalizeGameResults`   |
-| Unfinalize | Game owner or editor | `FINALIZED` → `COMPLETE` | `unfinalizeGameResults` |
+Each button follows `Game.can(action: …)`. Who has each right, and when, is in the backend repository: `docs/authorization.md`.
 
-Attempting to finalize a game that is not `COMPLETE` (or unfinalize a game that is not `FINALIZED`) returns `InvalidGameStatusTransitionError`.
+| What a person does                                    | Action                | GraphQL                 |
+| ----------------------------------------------------- | --------------------- | ----------------------- |
+| Enter or change a score that needs no confirmation    | `ENTER_RESULT`        | `saveGameScore`         |
+| Say who won when nobody counted                       | `RECORD_WITHOUT_SCORE` | `recordGameWithoutScore` |
+| Send a league game's score                            | `REPORT_RESULT`       | `reportGameResult`      |
+| Send it so that it counts at once                     | `SETTLE_RESULT`       | `reportGameResult`      |
+| Confirm the score the other team sent                 | `CONFIRM_RESULT`      | `confirmGameResult`     |
+| Say that it is not right                              | `DISPUTE_RESULT`      | `disputeGameResult`     |
+| Take the own team's score back                        | `WITHDRAW_RESULT`     | `withdrawGameResult`    |
+| Reopen a final result or a forfeit                    | `REOPEN_RESULT`       | `reopenGameResult`      |
+| Say which team did not play                           | `FORFEIT`             | `forfeitGame`           |
+| Close a game of no league for its players             | `FINALIZE_RESULTS`    | `finalizeGameResults`   |
+| Open it for them again                                | `UNFINALIZE_RESULTS`  | `unfinalizeGameResults` |
 
-When results are finalized (`gameStatus == FINALIZED`), the game record is frozen:
-
-- **Scores**: The app offers no change until the results are unfinalized
-- **Statistics**: Only the game owner, an editor, or an admin of the game's league or group can modify
-- **Athletes and sides**: Only the game owner, an editor, or an admin of the game's league or group can add or remove them
-- **Reads**: Participants and viewers can still read all data
-- **Reversible**: The game owner or editor can unfinalize at any time with `unfinalizeGameResults` to make corrections
+Once a league result is final, or a game of no league is closed for its players, only those who run the game can change its statistics, sides and athletes.
 
 ---
 
@@ -889,9 +892,7 @@ Common error scenarios:
 
 - Attempting to modify a game you don't own or edit -> `FORBIDDEN` in GraphQL errors array (Cerbos authorization)
 - Attempting to delete a game as an editor (not owner) -> `FORBIDDEN` in GraphQL errors array (Cerbos authorization)
-- Attempting to modify finalized results as a participant -> `FORBIDDEN` in GraphQL errors array (Cerbos authorization)
-- Attempting to finalize a game that is not `COMPLETE` -> `InvalidGameStatusTransitionError` via result union
-- Attempting to unfinalize a game that is not `FINALIZED` -> `InvalidGameStatusTransitionError` via result union
+- Attempting anything with a result that `can(action: …)` does not allow -> `RefusedError` via result union
 - Attempting to invite a user to a completed game -> `GameCompleteError` via result union
 - Attempting to invite an already-invited user -> `AlreadyInvitedError` via result union
 - Attempting to invite an already-participating user -> `AlreadyParticipantError` via result union
@@ -913,7 +914,6 @@ Common error scenarios:
 | --------------------------------------- | --------- | ------------- | ----- | ------ | ----------- | ---------------- | --------------- |
 | View game (PUBLIC/PROTECTED)            | Yes       | Yes           | Yes   | Yes    | Yes         | Yes              | Yes             |
 | View game (PRIVATE)                     |           |               | Yes   | Yes    | Yes         | Yes              | Yes             |
-| View game (FINALIZED)                   | Yes       | Yes           | Yes   | Yes    | Yes         | Yes              | Yes             |
 | Create game                             |           | Yes           |       |        |             |                  |                 |
 | Update game                             |           |               | Yes   | Yes    |             |                  |                 |
 | Start/End game                          |           |               | Yes   | Yes    |             |                  |                 |
@@ -924,8 +924,8 @@ Common error scenarios:
 | Self-join (PUBLIC)                      |           | Yes           | Yes   | Yes    |             |                  |                 |
 | Self-join (PROTECTED/PRIVATE)           |           |               | Yes   | Yes    |             | Yes              |                 |
 | Self-remove from game                   |           |               |       |        | Yes         |                  |                 |
-| Finalize results (requires COMPLETE)    |           |               | Yes   | Yes    |             |                  |                 |
-| Unfinalize results (requires FINALIZED) |           |               | Yes   | Yes    |             |                  |                 |
+| Close for players (no league, over)     |           |               | Yes   | Yes    |             |                  |                 |
+| Open for players again                  |           |               | Yes   | Yes    |             |                  |                 |
 | Send invitation                         |           |               | Yes   | Yes    |             |                  |                 |
 | Cancel invitation                       |           |               | Yes   | Yes    |             |                  |                 |
 | Accept invitation                       |           |               |       |        |             |                  | Yes (self only) |
@@ -946,7 +946,7 @@ Adding, joining and leaving also depend on the state of the game, see [Sides and
 
 ### Statistics and Scores Operations (All Sports)
 
-| Action                  | Owner or Editor | Participant (OPEN) | Participant (SELF_REPORT) | Participant (MANAGER_ONLY) | Participant (finalized) |
+| Action                  | Owner or Editor | Participant (OPEN) | Participant (SELF_REPORT) | Participant (MANAGER_ONLY) | Participant (closed or final) |
 | ----------------------- | --------------- | ------------------ | ------------------------- | -------------------------- | ----------------------- |
 | Save statistics         | Yes             | Yes                | Own only                  | No                         | No                      |
 | Add/remove athletes     | Yes             | —                  | —                         | —                          | No                      |

@@ -38,7 +38,7 @@ it("asks for the nearest games, however far ahead, when it has a location", () =
 it.each([
   { gameStatus: "SCHEDULED", gameStatuses: ["SCHEDULED"] },
   { gameStatus: "IN_PROGRESS", gameStatuses: ["IN_PROGRESS"] },
-  { gameStatus: "COMPLETE", gameStatuses: ["COMPLETE", "FINALIZED", "FORFEITED"] },
+  { gameStatus: "COMPLETE", gameStatuses: ["COMPLETE"] },
 ])("asks under $gameStatus for a part of what it asks for under All", ({ gameStatus, gameStatuses }) => {
   const near = { lat: "30.27", lng: "-97.74", radius: "10" };
 

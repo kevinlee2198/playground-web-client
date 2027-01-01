@@ -35,7 +35,7 @@ let triggers: ReturnType<typeof stubIntersectionObserver>;
 
 const loaded = <TData,>(data: TData) => ({ kind: "loaded", data });
 const FAILED = { kind: "failed" };
-const played = (id: string, gameStatus: GameStatus = GameStatus.FINALIZED) =>
+const played = (id: string, gameStatus: GameStatus = GameStatus.COMPLETE) =>
   mockGameCard({ id, gameStatus, startDate: "2026-12-01T00:00:00Z" });
 
 const links = () =>

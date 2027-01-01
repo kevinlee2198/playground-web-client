@@ -1,13 +1,13 @@
-import { GameSortField, SortDirection } from "@/graphql/enums.generated";
+import { GameSortField, GameStatus, SortDirection } from "@/graphql/enums.generated";
 import type { GameFilterInput } from "@/graphql/inputs.generated";
-import { isKnownSport, type StatusChoice, StatusChoices, StatusesByChoice } from "@/lib/constants";
+import { isKnownSport } from "@/lib/constants";
 import type { GameSortParams } from "@/lib/types/game";
 
 export const GameListSortFields = [GameSortField.START_DATE, GameSortField.GAME_STATUS] as const;
 
 export interface GameListSearch {
   filters: GameFilterInput;
-  statusChoice: StatusChoice | null;
+  statusChoice: GameStatus | null;
   myGamesFilter: string | undefined;
   sort: GameSortParams & { field: (typeof GameListSortFields)[number] };
 }
@@ -16,7 +16,7 @@ export function gameListSearchOf(
   queryParams: Record<string, string | string[] | undefined>,
 ): GameListSearch {
   const statusChoice =
-    StatusChoices.find((choice) => choice === queryParams.gameStatus) ?? null;
+    Object.values(GameStatus).find((choice) => choice === queryParams.gameStatus) ?? null;
 
   return {
     filters: {
@@ -29,7 +29,7 @@ export function gameListSearchOf(
           ? queryParams.startBefore
           : undefined,
       sportType: isKnownSport(queryParams.sportType) ? queryParams.sportType : undefined,
-      gameStatuses: statusChoice ? StatusesByChoice[statusChoice] : undefined,
+      gameStatuses: statusChoice ? [statusChoice] : undefined,
       myGames: queryParams.myGames === "true" ? true : undefined,
     },
     statusChoice,

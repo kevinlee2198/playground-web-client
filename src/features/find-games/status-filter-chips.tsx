@@ -1,12 +1,13 @@
 "use client";
 
-import { FeedStatusChoices, type StatusChoice } from "@/lib/constants";
+import type { GameStatus } from "@/graphql/enums.generated";
+import { FeedStatusChoices } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
 
 interface StatusFilterChipsProps {
-  selected: StatusChoice | null;
-  onSelect: (status: StatusChoice | null) => void;
+  selected: GameStatus | null;
+  onSelect: (status: GameStatus | null) => void;
 }
 
 export function StatusFilterChips({ selected, onSelect }: StatusFilterChipsProps) {

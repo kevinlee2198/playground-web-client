@@ -1,13 +1,14 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { GameScore } from "@/features/game/score/game-score";
+import type { ScoreOutcome } from "@/features/game/score/result-words";
 import { sidesScore } from "@/features/game/score/side-scores";
 import type { SideScoreFragment } from "@/graphql/game.generated";
 import { pointsScore, setsScore, tennisScore } from "../../../../tests/fixtures/mock-data/games";
 import { emulateReducedMotion } from "../../../helpers/reduced-motion";
 import { WithMessages } from "../../../helpers/render-with-messages";
 
-function gameScore(a: SideScoreFragment, b: SideScoreFragment, showResult = false) {
+function gameScore(a: SideScoreFragment, b: SideScoreFragment, outcome: ScoreOutcome = null) {
   const score = sidesScore(a, b);
   if (!score) throw new Error("The sides have no score");
   return (
@@ -16,7 +17,7 @@ function gameScore(a: SideScoreFragment, b: SideScoreFragment, showResult = fals
       nameA="Team A"
       nameB="Team B"
       statusPill={<span>Live</span>}
-      showResult={showResult}
+      outcome={outcome}
     />
   );
 }
@@ -52,11 +53,14 @@ describe("GameScore", () => {
     expect(pills(container)).toEqual(["7-6(5)", "6(4)-7", "6-3"]);
   });
 
-  it("marks the side with the higher total as the winner", () => {
-    render(gameScore(pointsScore(45), pointsScore(38), true), { wrapper: WithMessages });
+  it.each([
+    ["a", "Team A", "45"],
+    ["b", "Team B", "38"],
+  ] as const)("marks side %s, %s, as the winner when it won", (outcome, name, total) => {
+    render(gameScore(pointsScore(45), pointsScore(38), outcome), { wrapper: WithMessages });
 
-    expect(screen.getByText("Winner").closest("p")).toHaveTextContent("Team A");
-    expect(screen.getByText("45").closest("p")).toHaveClass("text-primary");
+    expect(screen.getByText("Winner").closest("p")).toHaveTextContent(name);
+    expect(screen.getByText(total).closest("p")).toHaveClass("text-primary");
   });
 
   it("favours no side without a result", () => {

@@ -58,7 +58,7 @@ for (const zone of ["Pacific/Kiritimati", "America/Los_Angeles"]) {
   });
 }
 
-test("owner sees the matchup and No score recorded, and can add the score", async ({
+test("owner sees the matchup, and can enter the score", async ({
   authenticatedPage,
   next,
 }) => {
@@ -68,8 +68,7 @@ test("owner sees the matchup and No score recorded, and can add the score", asyn
   await expect(
     authenticatedPage.getByText("Alice Example vs Bob Example"),
   ).toBeVisible();
-  await expect(authenticatedPage.getByText("No score recorded")).toBeVisible();
-  const addButton = authenticatedPage.getByRole("button", { name: "Add Score" });
+  const addButton = authenticatedPage.getByRole("button", { name: "Enter Result" });
   await waitUntilLive(addButton);
   await addButton.click();
   await expect(
@@ -87,16 +86,18 @@ test("the note keeps its lines", async ({ authenticatedPage: page, next }) => {
   expect(await shown.innerText()).toBe(note);
 });
 
-test("a non-member sees No score recorded",async ({
+test("a non-member sees the matchup, and can't enter the score", async ({
   authenticatedPage,
   next,
 }) => {
   answerGamePage(next, mockLoggedGame(nothingAllowed));
   await authenticatedPage.goto("/en/game/game-logged-1");
 
-  await expect(authenticatedPage.getByText("No score recorded")).toBeVisible();
   await expect(
-    authenticatedPage.getByRole("button", { name: "Add Score" }),
+    authenticatedPage.getByText("Alice Example vs Bob Example"),
+  ).toBeVisible();
+  await expect(
+    authenticatedPage.getByRole("button", { name: "Enter Result" }),
   ).toHaveCount(0);
 });
 

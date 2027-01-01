@@ -7,11 +7,15 @@ import {
 } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
-import { nothingAllowed, pointsScore } from "../../tests/fixtures/mock-data/games";
+import { mockEnd, nothingAllowed, pointsScore } from "../../tests/fixtures/mock-data/games";
 import { plannedGameFields } from "./planned-game-fields";
 import { teamSides } from "./team-sides";
 
 export function basketballGameDetail(overrides: Partial<GameDetailFragment> = {}): GameDetailFragment {
+  const {
+    gameStatus = GameStatus.IN_PROGRESS,
+    sides = teamSides(pointsScore(45), pointsScore(38)),
+  } = overrides;
   return {
     id: "1",
     description: null,
@@ -22,15 +26,16 @@ export function basketballGameDetail(overrides: Partial<GameDetailFragment> = {}
       basketballFormat: SportFormat.FIVE_ON_FIVE,
       periods: 4,
     },
-    gameStatus: GameStatus.IN_PROGRESS,
+    gameStatus,
     ...nothingAllowed,
     visibility: GameVisibility.PUBLIC,
     statEntryMode: StatEntryMode.OPEN,
     place: null,
     court: null,
     participationType: ParticipationType.TEAM,
-    sides: teamSides(pointsScore(45), pointsScore(38)),
+    sides,
     ...plannedGameFields,
+    ...mockEnd({ gameStatus, sides }),
     ...overrides,
   };
 }

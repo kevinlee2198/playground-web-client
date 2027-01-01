@@ -204,18 +204,56 @@
       "SCHEDULED": "Upcoming",
       "IN_PROGRESS": "Live",
       "COMPLETE": "Final",
-      "FINALIZED": "Final",
-      "CANCELLED": "Cancelled",
-      "FORFEITED": "Forfeited"
+      "CANCELLED": "Cancelled"
+    },
+    "result": {
+      "notConfirmed": "Not confirmed yet",
+      "noScoreYet": "No score yet",
+      "forfeit": "Forfeit",
+      "wins": "{participationType, select, INDIVIDUAL {{name} wins.} other {{name} win.}}",
+      "bothLose": "Both teams lose.",
+      "wonNotCounted": "{name} won. Nobody counted.",
+      "waiting": "Sent by {sender}. {other} have to confirm it.",
+      "waitingUntil": "Sent by {sender}. Final {time} unless {other} say it is not right.",
+      "disputed": "The teams disagree.",
+      "nothingSent": "{sender} sent {score}. You have not sent anything yet.",
+      "confirm": "Confirm",
+      "confirming": "Confirming…",
+      "notRight": "Not Right",
+      "takeBack": "Take Back",
+      "takingBack": "Taking Back…",
+      "reopen": "Reopen",
+      "reopening": "Reopening…",
+      "justWrong": "Just Say It's Wrong",
+      "nobodyCounted": "Nobody Counted",
+      "objection": {
+        "title": "Say the score is wrong?",
+        "description": "The score goes away. Whoever sent it, their captain and the admins are told.",
+        "note": "What is wrong? (optional)"
+      },
+      "reopenQuestion": {
+        "title": "Reopen this result?",
+        "description": "The result goes away, and the game can get a new one. Both teams may read why.",
+        "note": "Why?"
+      },
+      "whoWon": {
+        "title": "Who won?",
+        "nobody": "We Just Played",
+        "shownLater": "Saved. It shows once the game is over.",
+        "nothingKept": "OK. No score and no winner."
+      },
+      "forfeitQuestion": {
+        "title": "Which team did not play?",
+        "description": "That team loses, and everybody in the game is told.",
+        "both": "Both Teams"
+      }
     },
     "yourTime": "{time} your time",
     "statusAriaLabel": {
       "SCHEDULED": "Game not yet started",
       "IN_PROGRESS": "Game in progress",
       "COMPLETE": "Game finished, final score",
-      "FINALIZED": "Game finished, final score",
-      "CANCELLED": "Game cancelled",
-      "FORFEITED": "Game forfeited"
+      "CANCELLED": "Game cancelled"
     },
     "editors": {
       "title": "Manage Editors",
@@ -239,10 +277,10 @@
       "cancel": "Cancel the game",
       "cancelling": "Cancelling…",
       "resume": "It's on after all",
-      "finalizeResults": "Confirm Results",
-      "unfinalizeResults": "Reopen Results",
-      "finalizing": "Confirming…",
-      "unfinalizing": "Reopening…",
+      "finalizeResults": "Close for Players",
+      "unfinalizeResults": "Open for Players",
+      "finalizing": "Closing…",
+      "unfinalizing": "Opening…",
       "createPrompt": "Create a game"
     },
     "endConfirmation": {
@@ -429,11 +467,15 @@
     },
     "scoreboard": {
       "noParticipants": "Add participants to track scores",
-      "edit": "Edit Score",
-      "addScore": "Add Score",
+      "enterScore": "Enter Score",
+      "enterResult": "Enter Result",
+      "changeScore": "Change Score",
+      "changeResult": "Change Result",
       "tie": "Tie",
-      "confirmed": "Confirmed",
       "save": "Save Score",
+      "send": "Send Score",
+      "sendingEnds": "Sending the score ends the game.",
+      "won": "{unit, select, game {Games won} other {Sets won}}",
       "noScoreRecorded": "No score recorded",
       "checkScore": "Check the score.",
       "set": "{unit, select, game {Game} other {Set}} {number, number}",
@@ -452,11 +494,13 @@
       "gameStarted": "Game is now live",
       "gameEnded": "Game has ended",
       "gameCancelled": "This game has been cancelled",
-      "resultsFinalized": "Results have been confirmed",
-      "resultsUnfinalized": "Results have been reopened",
+      "resultsFinalized": "The result is final",
+      "resultsUnfinalized": "The result was reopened",
+      "closedForPlayers": "The game is closed for players",
+      "openForPlayers": "The game is open for players again",
       "participantAdded": "{name} joined the game",
       "participantRemoved": "A participant left the game",
-      "resultsFinalizedWhileEditing": "The result was confirmed. Your edits were not saved."
+      "resultsFinalizedWhileEditing": "The result is final now. Your edits were not saved."
     },
     "hero": {
       "showMore": "Show more",
@@ -976,9 +1020,7 @@
       "coming": "Coming",
       "earlier": "Earlier games",
       "noneComing": "No games coming up",
-      "noneEarlier": "No earlier games",
-      "notConfirmed": "Not confirmed yet",
-      "noScore": "No score yet"
+      "noneEarlier": "No earlier games"
     },
     "teams": {
       "none": "No teams yet"

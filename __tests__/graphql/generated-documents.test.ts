@@ -135,14 +135,6 @@ describe("generated documents", () => {
 
   it("ask for every action of each enum they ask an action of, but those whose screen is not built yet", () => {
     const withoutAScreenYet = [
-      "GameAction.CONFIRM_RESULT",
-      "GameAction.DISPUTE_RESULT",
-      "GameAction.FORFEIT",
-      "GameAction.RECORD_WITHOUT_SCORE",
-      "GameAction.REOPEN_RESULT",
-      "GameAction.REPORT_RESULT",
-      "GameAction.SETTLE_RESULT",
-      "GameAction.WITHDRAW_RESULT",
       "LeagueAction.UPDATE",
     ];
     const asked = new Set(

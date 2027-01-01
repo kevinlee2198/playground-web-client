@@ -3,6 +3,16 @@ fragment GameDetail on Game {
   revision
   gameStatus
   cancelNote
+  ...GameResult
+  result {
+    waiting {
+      sentBy {
+        id
+      }
+      countsAt
+      isDisputed
+    }
+  }
   ...AnswerableGame
   canUpdate: can(action: UPDATE)
   canSetVisibility: can(action: SET_VISIBILITY)
@@ -19,6 +29,14 @@ fragment GameDetail on Game {
   canAddParticipants: can(action: ADD_PARTICIPANTS)
   canAddTeam: can(action: ADD_TEAM)
   canEnterResult: can(action: ENTER_RESULT)
+  canRecordWithoutScore: can(action: RECORD_WITHOUT_SCORE)
+  canReportResult: can(action: REPORT_RESULT)
+  canSettleResult: can(action: SETTLE_RESULT)
+  canConfirmResult: can(action: CONFIRM_RESULT)
+  canDisputeResult: can(action: DISPUTE_RESULT)
+  canWithdrawResult: can(action: WITHDRAW_RESULT)
+  canReopenResult: can(action: REOPEN_RESULT)
+  canForfeit: can(action: FORFEIT)
   canEnterStats: can(action: ENTER_STATS)
   canEnterOwnStats: can(action: ENTER_OWN_STATS)
   canAddMedia: can(action: ADD_MEDIA)

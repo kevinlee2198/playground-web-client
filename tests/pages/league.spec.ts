@@ -12,6 +12,7 @@ import { answer } from "../fixtures/graphql-mock";
 import { scrollsSideways } from "../fixtures/scrolls-sideways";
 import { answerLeague, answerSeason, askedList } from "../fixtures/league-answers";
 import { waitUntilLive } from "../fixtures/live-control";
+import { mockResult } from "../fixtures/mock-data/games";
 import {
   mockLeague,
   mockSeasonGame,
@@ -42,7 +43,7 @@ test.describe("League Page", () => {
       games: [
         mockSeasonGame({
           id: "game-played",
-          gameStatus: "FINALIZED",
+          gameStatus: "COMPLETE",
           sides: [mockSide("Reds", 3), mockSide("Blues", 1)],
         }),
         mockSeasonGame({ id: "game-late", startDate: "2027-01-13T04:30:00Z" }),
@@ -322,7 +323,7 @@ test.describe("League Page", () => {
       mockSeasonGame({
         id,
         startDate,
-        gameStatus: "FINALIZED",
+        gameStatus: "COMPLETE",
         sides: [mockSide("Reds", 3), mockSide("Blues", 1)],
       });
     const asked: SeasonGamesQueryVariables[] = [];
@@ -479,6 +480,7 @@ test.describe("League Page", () => {
       games: [
         mockSeasonGame({
           gameStatus: "COMPLETE",
+          result: mockResult({ state: "NOT_CONFIRMED" }),
           sides: [mockSide(long, 103), mockSide(unbroken, 98)],
         }),
       ],

@@ -5,7 +5,7 @@ import type { SeasonGamesQuery } from "@/features/league/reads/season-games.gene
 import type { SeasonGameFragment } from "@/features/league/season-games.generated";
 import type { StandingsRowFragment } from "@/features/league/standings-table.generated";
 import type { TeamPageQuery } from "@/features/league/team-page.generated";
-import { startInNewYork } from "./games";
+import { mockEnd, startInNewYork } from "./games";
 
 type SeasonGameSide = SeasonGameFragment["sides"][number];
 type SeasonGamesPage = NonNullable<
@@ -81,12 +81,15 @@ export function mockSeasonGame({
   startDate = "2027-01-06T00:00:00Z",
   ...overrides
 }: Partial<SeasonGameFragment> = {}): SeasonGameFragment {
+  const { gameStatus = "SCHEDULED", sides = [mockSide("Reds"), mockSide("Blues")] } = overrides;
   return {
     id: "game-1",
     ...startInNewYork(startDate),
     startDay: null,
-    gameStatus: "SCHEDULED",
-    sides: [mockSide("Reds"), mockSide("Blues")],
+    gameStatus,
+    ...mockEnd({ gameStatus, sides }),
+    participationType: "TEAM",
+    sides,
     ...overrides,
   };
 }

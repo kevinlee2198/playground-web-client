@@ -85,7 +85,7 @@ test("someone counts a goal, shots and a red card of a soccer game on a phone", 
     /^2 halves/,
     "25-minute periods",
   ]);
-  const editScore = page.getByRole("button", { name: "Edit Score" });
+  const editScore = page.getByRole("button", { name: "Change Result" });
   await waitUntilLive(editScore);
   await editScore.click();
   await expect(page.getByRole("spinbutton", { name: "Home" })).toHaveValue("1");

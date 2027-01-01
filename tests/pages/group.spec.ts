@@ -52,7 +52,7 @@ test("a member answers a date, sees the cancelled one, and finds the results", a
       mockGroupDate({ id: "date-3", startDate: "2031-03-19T00:00:00Z", places: 8 }),
     ],
     results: [
-      mockGameCard({ id: "played", gameStatus: "FINALIZED", startDate: "2026-12-01T00:00:00Z" }),
+      mockGameCard({ id: "played", gameStatus: "COMPLETE", startDate: "2026-12-01T00:00:00Z" }),
     ],
   });
   next.onFetch(

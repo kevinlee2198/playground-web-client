@@ -29,7 +29,7 @@ describe("GameDetailHero with a sport it does not know", () => {
   });
 
   it.each([
-    [GameStatus.SCHEDULED, "Upcoming"],
+    [GameStatus.SCHEDULED, "Scheduled for"],
     [GameStatus.IN_PROGRESS, "Live"],
     [GameStatus.COMPLETE, "Final"],
   ])("shows a %s game's matchup and status on the neutral surface", (gameStatus, status) => {

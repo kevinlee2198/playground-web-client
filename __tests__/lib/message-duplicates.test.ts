@@ -29,6 +29,10 @@ const ALLOWED: { keys: string[]; reason: string }[] = [
     reason: "the state of the follow button; the list of people someone follows",
   },
   {
+    keys: ["game.result.takeBack", "invitations.takeBack"],
+    reason: "a button under a score, in title case; a small button in a list of people",
+  },
+  {
     keys: ["game.answers.bring.team", "leagues.table.team"],
     reason: "a form field; the heading of a column",
   },
@@ -52,20 +56,6 @@ const ALLOWED: { keys: string[]; reason: string }[] = [
       "media.addLinkDialog.previewTitle",
     ],
     reason: "the verb on the button; the noun above the result",
-  },
-  {
-    keys: [
-      "game.status.COMPLETE",
-      "game.status.FINALIZED",
-    ],
-    reason: "two backend statuses that are one word to a person",
-  },
-  {
-    keys: [
-      "game.statusAriaLabel.COMPLETE",
-      "game.statusAriaLabel.FINALIZED",
-    ],
-    reason: "two backend statuses that are one word to a person",
   },
   {
     keys: [

@@ -4,7 +4,7 @@ import type { GroupGamesQueryVariables } from "./reads/group-games.generated";
 export type GroupGameList = Omit<GroupGamesQueryVariables, "after">;
 
 const MOST_AT_ONCE = 100;
-const PLAYED = [GameStatus.COMPLETE, GameStatus.FINALIZED, GameStatus.FORFEITED];
+const PLAYED = [GameStatus.COMPLETE];
 
 export function groupGameLists({
   id: groupId,

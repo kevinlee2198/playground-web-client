@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import messages from "../../../messages/en.json";
 import { stubIntersectionObserver } from "../../helpers/intersection-observer";
 import { GameSortField, SortDirection } from "@/graphql/enums.generated";
-import type { StatusChoice } from "@/lib/constants";
+import type { GameStatus } from "@/graphql/enums.generated";
 import { basketballGameCard } from "../../helpers/basketball-game-card";
 
 const { gameCard } = vi.hoisted(() => ({ gameCard: vi.fn(() => null) }));
@@ -39,7 +39,7 @@ const edge = { distance: null, node: basketballGameCard() };
 
 function renderFeed(
   edges = [edge],
-  statusChoice: StatusChoice | null = null,
+  statusChoice: GameStatus | null = null,
   showFollowing?: boolean,
 ) {
   return render(

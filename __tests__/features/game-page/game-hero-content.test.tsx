@@ -7,9 +7,12 @@ vi.mock("@/features/game-page/game-score-block", () => ({
 
 import { GameDetailHero } from "@/features/game-page/game-detail-hero";
 import { GameHeroContent } from "@/features/game-page/game-hero-content";
-import { GameStatus } from "@/graphql/enums.generated";
+import { GameResultState, GameStatus } from "@/graphql/enums.generated";
+import { mockResult, pointsScore } from "../../../tests/fixtures/mock-data/games";
+import { hoursFromNow } from "../../helpers/answerable-game";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 import { renderWithMessages } from "../../helpers/render-with-messages";
+import { teamSides } from "../../helpers/team-sides";
 
 function renderStatus(gameStatus: GameStatus) {
   const { container } = renderWithMessages(
@@ -23,6 +26,40 @@ describe("GameHeroContent status", () => {
     renderStatus(GameStatus.COMPLETE);
 
     expect(screen.getByLabelText("Game finished, final score")).toHaveTextContent("Final");
+  });
+
+  it.each([
+    ["with a score", teamSides(pointsScore(45), pointsScore(38)), "Not confirmed yet"],
+    ["without one", teamSides(null, null), "No score yet"],
+  ])("never says Final for a league game %s that nobody confirmed", (_what, sides, word) => {
+    renderWithMessages(
+      <GameHeroContent
+        game={basketballGameDetail({
+          gameStatus: GameStatus.COMPLETE,
+          result: mockResult({ state: GameResultState.NOT_CONFIRMED }),
+          sides,
+        })}
+      />,
+    );
+
+    expect(screen.getByText(word)).toHaveAttribute("id", "game-status");
+  });
+
+  it.each([
+    ["is ahead", 1, ["Upcoming"]],
+    ["has passed", -1, []],
+  ])("says Upcoming only while the start %s, and has a place for the focus", (_what, hours, words) => {
+    renderWithMessages(
+      <GameHeroContent
+        game={basketballGameDetail({
+          gameStatus: GameStatus.SCHEDULED,
+          startDate: hoursFromNow(hours),
+        })}
+      />,
+    );
+
+    expect(screen.queryAllByText("Upcoming").map(({ textContent }) => textContent)).toEqual(words);
+    expect(document.querySelectorAll("#game-status")).toHaveLength(1);
   });
 
   it("shows no status badge for a status it does not know", () => {
