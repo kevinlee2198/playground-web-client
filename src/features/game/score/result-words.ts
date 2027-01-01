@@ -52,7 +52,7 @@ function isSettled({ result }: Pick<GameResultFragment, "result">): boolean {
   return result !== null && result.state !== GameResultState.NOT_CONFIRMED;
 }
 
-type GameOfAnyKind =Pick<GameDetailFragment, "kind" | "result">;
+type GameOfAnyKind = Pick<GameDetailFragment, "kind" | "result">;
 
 export function hasSettledLeagueResult(game: GameOfAnyKind): boolean {
   return isLeagueGame(game) && isSettled(game);
