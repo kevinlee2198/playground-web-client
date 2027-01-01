@@ -211,7 +211,7 @@ it("makes somebody a scorekeeper with one press", async () => {
 
 it.each([
   [GROUP, "They are taken out of its coming games, with the people they brought."],
-  [LEAGUE, "They are taken off their teams. Games they are in keep them."],
+  [LEAGUE, "They are taken off their teams and out of the league's coming games."],
 ])("removes somebody only after the question, from %o", async (of, description) => {
   vi.mocked(removeMember).mockResolvedValue({
     kind: "worked",

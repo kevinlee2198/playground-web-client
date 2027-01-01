@@ -34,7 +34,7 @@ it("leaves the league after saying what happens to teams and games", async () =>
   });
 
   expect(await askToLeave(true)).toHaveTextContent(
-    "You are taken off your teams. Games you are in keep you.",
+    "You are taken off your teams and out of the league's coming games.",
   );
   await press("Leave the league");
 
