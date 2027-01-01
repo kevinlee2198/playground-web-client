@@ -241,6 +241,16 @@ it("gives other days: one save ends the old one and makes the new one, with what
   expect(changeWeeklyGame).not.toHaveBeenCalled();
 });
 
+it("tells a screen reader what the save will do as soon as other days are switched on", () => {
+  open();
+  const regions = screen.getAllByRole("status");
+  pressOtherDays();
+
+  expect(regions.map(({ textContent }) => textContent)).toContainEqual(
+    expect.stringMatching(/^When you save, this weekly game ends on January 7, 2031/),
+  );
+});
+
 it("begins the new one after the last day that is set already", () => {
   open({ firstDay: "2031-01-02", lastDay: "2031-01-30" });
   pressOtherDays();

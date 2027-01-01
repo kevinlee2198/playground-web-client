@@ -182,41 +182,44 @@ export function WeeklyGameForm({
       ) : null}
 
       {existing ? (
-        <form.Field
-          name="hasOtherDays"
-          listeners={{
-            onChange: ({ value }) => {
-              if (!value) ABOUT_THE_DAYS.forEach(form.resetField);
-            },
-          }}
-        >
-          {(field) => (
-            <FormSwitchField
-              field={field}
-              label={t("groups.weekly.otherDays.action")}
-              readOnly={isSaving}
-            />
-          )}
-        </form.Field>
-      ) : null}
-
-      {hasOtherDays ? (
         <div>
-          <form.Field name="oldLastDay" listeners={{ onChange: suggestFirstDay }}>
-            {(field) => (
-              <FormDayField
-                field={field}
-                label={t("groups.weekly.otherDays.oldLastDay")}
-                required
-                readOnly={isSaving}
-                range={daysFrom(today)}
-              />
-            )}
-          </form.Field>
+          <div className="space-y-6">
+            <form.Field
+              name="hasOtherDays"
+              listeners={{
+                onChange: ({ value }) => {
+                  if (!value) ABOUT_THE_DAYS.forEach(form.resetField);
+                },
+              }}
+            >
+              {(field) => (
+                <FormSwitchField
+                  field={field}
+                  label={t("groups.weekly.otherDays.action")}
+                  readOnly={isSaving}
+                />
+              )}
+            </form.Field>
+            {hasOtherDays ? (
+              <form.Field name="oldLastDay" listeners={{ onChange: suggestFirstDay }}>
+                {(field) => (
+                  <FormDayField
+                    field={field}
+                    label={t("groups.weekly.otherDays.oldLastDay")}
+                    required
+                    readOnly={isSaving}
+                    range={daysFrom(today)}
+                  />
+                )}
+              </form.Field>
+            ) : null}
+          </div>
           <Consequence>
-            {`${t("groups.weekly.otherDays.description", {
-              day: formatCalendarDay(dateFormat, oldLastDay),
-            })} ${t("groups.weekly.end.laterGames")}`}
+            {hasOtherDays
+              ? `${t("groups.weekly.otherDays.description", {
+                  day: formatCalendarDay(dateFormat, oldLastDay),
+                })} ${t("groups.weekly.end.laterGames")}`
+              : null}
           </Consequence>
         </div>
       ) : null}
