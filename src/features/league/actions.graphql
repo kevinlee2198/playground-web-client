@@ -1,0 +1,90 @@
+mutation CreateLeague($input: CreateLeagueInput!) {
+  createLeague(input: $input) {
+    __typename
+    ... on CreateLeagueResponse {
+      league {
+        id
+      }
+    }
+    ... on RefusedError {
+      reference
+    }
+    ... on InputError {
+      reference
+    }
+  }
+}
+
+mutation UpdateLeague($input: UpdateLeagueInput!) {
+  updateLeague(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+    ... on InputError {
+      reference
+    }
+  }
+}
+
+mutation CreateSeason($input: CreateSeasonInput!) {
+  createSeason(input: $input) {
+    __typename
+    ... on CreateSeasonResponse {
+      season {
+        id
+      }
+    }
+    ... on RefusedError {
+      reference
+    }
+    ... on InputError {
+      reference
+    }
+  }
+}
+
+mutation UpdateSeason($input: UpdateSeasonInput!) {
+  updateSeason(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+    ... on InputError {
+      reference
+    }
+  }
+}
+
+mutation CreateTeam($input: CreateLeagueTeamInput!) {
+  createLeagueTeam(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+    ... on InputError {
+      reference
+    }
+  }
+}
+
+mutation UpdateTeam($input: UpdateLeagueTeamInput!) {
+  updateLeagueTeam(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+    ... on InputError {
+      reference
+    }
+  }
+}
+
+mutation RemoveTeam($teamId: ID!) {
+  deleteLeagueTeam(teamId: $teamId) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}

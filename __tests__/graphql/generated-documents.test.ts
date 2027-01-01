@@ -137,7 +137,9 @@ describe("generated documents", () => {
     const withoutAScreenYet = [
       "GameAction.MANAGE_SIDES",
       "GameAction.REPORT_CANNOT_PLAY",
-      "LeagueAction.UPDATE",
+      "LeagueTeamAction.ADD_PLAYER",
+      "LeagueTeamAction.INVITE",
+      "LeagueTeamAction.MOVE",
       "MemberAction.CLAIM",
       "MemberAction.RELEASE",
     ];

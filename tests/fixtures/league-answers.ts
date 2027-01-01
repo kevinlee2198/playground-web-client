@@ -2,9 +2,9 @@ import type { NextFixture } from "next/experimental/testmode/playwright";
 import {
   LeaguePageDocument,
   SeasonStandingsDocument,
-  SeasonTeamsDocument,
   type LeaguePageQuery,
 } from "@/features/league/league-page.generated";
+import { SeasonTeamsDocument } from "@/features/league/reads/season-teams.generated";
 import {
   SeasonGamesDocument,
   type SeasonGamesQueryVariables,
@@ -18,6 +18,8 @@ import {
   mockLeague,
   mockSeasonGame,
   mockSeasonGames,
+  mockSeasonTeam,
+  mockSeasonTeams,
   mockStandingsRow,
   mockTeam,
 } from "./mock-data/league";
@@ -69,9 +71,7 @@ const ANSWERS = {
     ),
   teams: (next: NextFixture, teams: SeasonTeamFragment[]) =>
     next.onFetch(
-      answer(SeasonTeamsDocument, () => ({
-        data: { league: { season: { teams: { edges: teams.map((node) => ({ node })) } } } },
-      })),
+      answer(SeasonTeamsDocument, () => ({ data: { league: { season: mockSeasonTeams(teams) } } })),
     ),
 };
 
@@ -87,8 +87,8 @@ export function answerSeason(
     games = [mockSeasonGame()],
     standings = [mockStandingsRow("Reds"), mockStandingsRow("Blues")],
     teams = [
-      { id: "1", name: "Reds", color: "#d02020" },
-      { id: "2", name: "Blues", color: null },
+      mockSeasonTeam({ id: "1", name: "Reds", color: "#d02020" }),
+      mockSeasonTeam({ id: "2", name: "Blues" }),
     ],
   }: Season = {},
   except?: keyof typeof ANSWERS,

@@ -129,7 +129,7 @@ describe("the groups and leagues tab", () => {
   const NO_GROUPS = { myGroups: mockMyGroups([]) };
   const NO_LEAGUES = { myLeagues: mockMyLeagues([]) };
 
-  it("asks for the groups and the leagues of the person, and leads to them and to a new group", async () => {
+  it("asks for the groups and the leagues of the person, and leads to them", async () => {
     answerBoth();
     await openPage({ tab: "groups" });
 
@@ -147,10 +147,6 @@ describe("the groups and leagues tab", () => {
       "href",
       "/league/7",
     );
-    expect(screen.getByRole("link", { name: "groups.new.title" })).toHaveAttribute(
-      "href",
-      "/group/new",
-    );
   });
 
   it.each([
@@ -164,12 +160,12 @@ describe("the groups and leagues tab", () => {
     expect(screen.getByRole("region", { name: shown })).toBeInTheDocument();
   });
 
-  it("says so when the person is in no group and no league, and still offers a new group", async () => {
+  it("says so when the person is in no group and no league, and still offers to start one", async () => {
     answerBoth({ groups: NO_GROUPS, leagues: NO_LEAGUES });
     await openPage({ tab: "groups" });
 
     expect(screen.getByText("groups.none")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "groups.new.title" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start" })).toBeInTheDocument();
   });
 
   it.each([

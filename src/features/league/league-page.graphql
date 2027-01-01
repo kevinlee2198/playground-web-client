@@ -7,6 +7,7 @@ query LeaguePage($id: ID!) {
     viewerMember {
       id
     }
+    canUpdate: can(action: UPDATE)
     canLeave: can(action: LEAVE)
     canInvite: can(action: INVITE)
     canAddMember: can(action: ADD_MEMBER)
@@ -18,6 +19,7 @@ query LeaguePage($id: ID!) {
         node {
           id
           name
+          status
         }
       }
     }
@@ -29,20 +31,6 @@ query SeasonStandings($leagueId: ID!, $seasonId: ID!) {
     season(id: $seasonId) {
       standings {
         ...StandingsRow
-      }
-    }
-  }
-}
-
-query SeasonTeams($leagueId: ID!, $seasonId: ID!) {
-  league(idOrSlug: $leagueId) {
-    season(id: $seasonId) {
-      teams(first: 100) {
-        edges {
-          node {
-            ...SeasonTeam
-          }
-        }
       }
     }
   }

@@ -1,7 +1,9 @@
 import { SportIcon } from "@/features/game/sport-icon";
 import { GamesPart } from "@/features/league/games-part";
 import { LeagueActions } from "@/features/league/league-actions";
+import { FirstSeason } from "@/features/league/new-season";
 import { NothingYet } from "@/features/league/nothing-yet";
+import { loadSeasonTeams } from "@/features/league/reads/load-season-teams";
 import { SeasonPartSkeleton } from "@/features/league/season-part-skeleton";
 import { SeasonSelect } from "@/features/league/season-select";
 import { SeasonTeams } from "@/features/league/season-teams";
@@ -14,6 +16,7 @@ import { PageNotLoaded } from "@/components/playground/page-not-loaded";
 import { PageTabs } from "@/components/playground/page-tabs";
 import { SignInState } from "@/components/playground/sign-in-state";
 import { TypographyH1, TypographyMuted } from "@/components/ui/typography";
+import { SeasonStatus } from "@/graphql/enums.generated";
 import { LatestParamsProvider } from "@/hooks/use-latest-params";
 import type { Viewer } from "@/lib/graphql/access-token";
 import { asViewer } from "@/lib/graphql/as-viewer";
@@ -22,11 +25,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { cache, Suspense, type ReactNode } from "react";
-import {
-  LeaguePageDocument,
-  SeasonStandingsDocument,
-  SeasonTeamsDocument,
-} from "@/features/league/league-page.generated";
+import { LeaguePageDocument, SeasonStandingsDocument } from "@/features/league/league-page.generated";
 
 interface PageProps {
   params: Promise<{ locale: string; id: string }>;
@@ -36,6 +35,10 @@ interface PageProps {
 interface SeasonPartProps {
   leagueId: string;
   seasonId: string;
+}
+
+interface TeamsPartProps extends SeasonPartProps {
+  canEdit: boolean;
 }
 
 const HEADING_ID = "league-name";
@@ -88,8 +91,8 @@ async function renderLeague(
           <TypographyH1 id={HEADING_ID} className="min-w-0 text-left text-3xl wrap-anywhere">
             {league.name}
           </TypographyH1>
-          {league.viewerMember ? (
-            <LeagueActions leagueId={league.id} canLeave={league.canLeave} />
+          {league.viewerMember || league.canUpdate ? (
+            <LeagueActions league={league} season={season} />
           ) : null}
         </div>
         <div className="mt-2 mb-6 flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
@@ -128,7 +131,13 @@ async function renderLeague(
               {
                 value: "teams",
                 label: t("leagues.tabs.teams"),
-                content: seasonPart(<TeamsPart leagueId={league.id} seasonId={season.id} />),
+                content: seasonPart(
+                  <TeamsPart
+                    leagueId={league.id}
+                    seasonId={season.id}
+                    canEdit={league.canUpdate && season.status === SeasonStatus.ACTIVE}
+                  />,
+                ),
               },
               ...(seesPeople
                 ? [
@@ -150,7 +159,10 @@ async function renderLeague(
             ]}
           />
         ) : (
-          <NothingYet missing="games.none" />
+          <>
+            <NothingYet missing="games.none" />
+            {league.canUpdate ? <FirstSeason leagueId={league.id} /> : null}
+          </>
         )}
       </div>
     </LatestParamsProvider>
@@ -173,14 +185,9 @@ async function TablePart({ leagueId, seasonId }: SeasonPartProps) {
   return <StandingsTable rows={standings.data} />;
 }
 
-async function TeamsPart({ leagueId, seasonId }: SeasonPartProps) {
-  const teams = await readFor(
-    "anyone",
-    SeasonTeamsDocument,
-    { leagueId, seasonId },
-    ({ league }) => league?.season?.teams,
-  );
+async function TeamsPart(props: TeamsPartProps) {
+  const { leagueId, seasonId } = props;
+  const teams = await loadSeasonTeams({ leagueId, seasonId });
   if (teams.kind !== "loaded") return <PageLoadError headingId={HEADING_ID} changesWith={seasonId} />;
-  if (teams.data.edges.length === 0) return <NothingYet missing="teams.none" />;
-  return <SeasonTeams leagueId={leagueId} teams={teams.data.edges.map(({ node }) => node)} />;
+  return <SeasonTeams key={seasonId} {...props} teams={teams.data} />;
 }

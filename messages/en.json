@@ -1040,7 +1040,33 @@
       "noneEarlier": "No earlier games"
     },
     "teams": {
-      "none": "No teams yet"
+      "none": "No teams yet",
+      "add": "Add teams",
+      "removeDescription": "Its played games stay in the table. Coming games are not cancelled."
+    },
+    "start": {
+      "action": "Start",
+      "group": "A group",
+      "league": "A league"
+    },
+    "new": {
+      "title": "Start a league",
+      "submit": "Start the league",
+      "firstSeason": "Season 1"
+    },
+    "visibility": {
+      "PUBLIC": "Everyone can see the teams, their players and the games.",
+      "UNLISTED": "Only people in the league can see it."
+    },
+    "newSeason": "New season",
+    "rename": "Rename the league",
+    "renameSeason": "Rename the season",
+    "names": {
+      "label": "Names",
+      "onePerLine": "One name per line.",
+      "double": "{name} is there twice.",
+      "notAdded": "Not added: {names}",
+      "check": "Check the names."
     },
     "table": {
       "rank": "Place",

@@ -10,6 +10,7 @@ import { MyGroups } from "@/features/group/my-groups";
 import { loadMyGroups } from "@/features/group/reads/load-my-groups";
 import { MyLeagues } from "@/features/league/my-leagues";
 import { loadMyLeagues } from "@/features/league/reads/load-my-leagues";
+import { StartMenu } from "@/features/league/start-menu";
 import { FocusOnArrival } from "@/components/playground/arrival";
 import { ChosenContent } from "@/components/playground/choice-loading";
 import { pageFor } from "@/components/playground/page-for";
@@ -94,9 +95,7 @@ async function renderGroupsAndLeagues() {
 
   return (
     <ChosenContent className="mt-6 space-y-8">
-      <Link href="/group/new" className={buttonVariants({ variant: "outline" })}>
-        {t("groups.new.title")}
-      </Link>
+      <StartMenu />
 
       {hasNoGroups && hasNoLeagues ? (
         <Empty>

@@ -5,7 +5,7 @@ import { FormTextField } from "@/components/ui/form-field";
 import type { useChange } from "@/hooks/use-change";
 import type { Translator } from "@/i18n/translator";
 import type { ChangeError, Outcome, Owner } from "@/lib/graphql/change";
-import { useForm } from "@tanstack/react-form";
+import { useForm, type AnyFieldApi } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { useRef } from "react";
 import { z } from "zod";
@@ -25,11 +25,29 @@ export function nameSchema(t: Translator) {
   return z.string().trim().min(1, t("common.errors.required"));
 }
 
-export function nameRefused(t: Translator) {
+export function withComplaint(message: string) {
   return <TMeta extends { errorMap: object }>(meta: TMeta) => ({
     ...meta,
-    errorMap: { ...meta.errorMap, onSubmit: [{ message: t("game.answers.bring.checkName") }] },
+    errorMap: { ...meta.errorMap, onSubmit: [{ message }] },
   });
+}
+
+export function nameRefused(t: Translator) {
+  return withComplaint(t("game.answers.bring.checkName"));
+}
+
+export function NameField({ field, readOnly }: { field: AnyFieldApi; readOnly: boolean }) {
+  const t = useTranslations("game.answers.bring");
+
+  return (
+    <FormTextField
+      field={field}
+      label={t("name")}
+      required
+      readOnly={readOnly}
+      autoComplete="off"
+    />
+  );
 }
 
 export function NameForm({
@@ -70,15 +88,7 @@ export function NameForm({
       className="space-y-4"
     >
       <form.Field name="name" validators={{ onSubmit: nameSchema(t) }}>
-        {(field) => (
-          <FormTextField
-            field={field}
-            label={t("game.answers.bring.name")}
-            required
-            readOnly={isSaving}
-            autoComplete="off"
-          />
-        )}
+        {(field) => <NameField field={field} readOnly={isSaving} />}
       </form.Field>
 
       <div className="flex justify-end gap-3">

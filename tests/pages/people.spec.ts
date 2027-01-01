@@ -13,6 +13,7 @@ import { answerGroup, answerGroupGames } from "../fixtures/group-answers";
 import { answerLeague, answerSeason } from "../fixtures/league-answers";
 import { waitUntilLive } from "../fixtures/live-control";
 import { answerLeagueMembers } from "../fixtures/member-answers";
+import { mockSeason } from "../fixtures/mock-data/league";
 import { mockHiddenMember, mockMember, mockTypedName } from "../fixtures/mock-data/members";
 import { mockFoundUser, mockFoundUsers } from "../fixtures/mock-data/search";
 import { scrollsSideways } from "../fixtures/scrolls-sideways";
@@ -186,7 +187,7 @@ test("the only organizer of a league comes to its people in the season that was 
   authenticatedPage: page,
   next,
 }) => {
-  const seasons = ["72", "71"].map((id) => ({ node: { id, name: `Season ${id}` } }));
+  const seasons = ["72", "71"].map((id) => ({ node: mockSeason({ id, name: `Season ${id}` }) }));
   answerLeague(next, { viewerMember: { id: ada.id }, seasons: { edges: seasons } });
   answerSeason(next);
   answerLeagueMembers(next, () => [ada]);

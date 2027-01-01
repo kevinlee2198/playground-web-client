@@ -23,6 +23,7 @@ import type { NewAthleteInput } from "@/graphql/inputs.generated";
 import { useChange } from "@/hooks/use-change";
 import { useFirstPage } from "@/hooks/use-first-page";
 import { useNextPages } from "@/hooks/use-next-pages";
+import { useRequestIds } from "@/hooks/use-request-ids";
 import type { Translator } from "@/i18n/translator";
 import { TYPED_NAME_MAX_LENGTH } from "@/lib/constants";
 import { useForm } from "@tanstack/react-form";
@@ -31,7 +32,6 @@ import { useTranslations } from "next-intl";
 import { useId, useRef, useState } from "react";
 import { z } from "zod";
 import { participantsTitle } from "./participants-title";
-import { useRequestIds } from "./use-request-ids";
 
 const NO_TEAM = "";
 
@@ -91,7 +91,7 @@ interface BringFormProps {
 
 function BringForm({ game, change: [isSending, send], onBrought }: BringFormProps) {
   const t = useTranslations();
-  const { requestIdFor } = useRequestIds();
+  const { requestIdFor } = useRequestIds<NewAthleteInput>();
   const [isNameRefused, setIsNameRefused] = useState(false);
 
   const teams =
