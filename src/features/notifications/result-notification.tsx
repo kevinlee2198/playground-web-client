@@ -5,7 +5,6 @@ import { isForfeit, resultSentence } from "@/features/game/score/result-words";
 import { sideName } from "@/features/game/score/side-name";
 import { totalOf } from "@/features/game/score/side-scores";
 import { useFormatCountsAt } from "@/features/game/score/use-format-counts-at";
-import { GameResultState } from "@/graphql/enums.generated";
 import { useNow, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import type {
@@ -68,12 +67,9 @@ export function ResultNotificationBody({
       );
     }
     case "GameResultConfirmedNotification": {
-      const { game, confirmedBy } = notification;
-      const score = game?.result?.state === GameResultState.FINAL ? scoreOf(game) : null;
+      const { confirmedBy } = notification;
       return tBody.rich("GameResultConfirmedNotification", {
         ...gameValues,
-        hasScore: score ? "yes" : "no",
-        score: score ?? "",
         hasName: confirmedBy ? "yes" : "no",
         name: confirmedBy ? personName(confirmedBy, t) : "",
       });

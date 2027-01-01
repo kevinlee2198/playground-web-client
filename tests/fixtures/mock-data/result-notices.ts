@@ -23,7 +23,7 @@ const plan = {
 
 const points = (total: number) => ({ __typename: "PointsScore" as const, points: total });
 
-export const scoredSides: GameOf<Confirmed>["sides"] = [
+const scoredSides: GameOf<Reported>["sides"] = [
   { id: "reds", name: "Reds", athletes: [], score: points(21) },
   { id: "blues", name: "Blues", athletes: [], score: points(18) },
 ];
@@ -72,10 +72,7 @@ export function noticeOfConfirmed({ game, ...overrides }: Overrides<Confirmed> =
     ...entry,
     confirmedBy: { name: "Ann" },
     ...overrides,
-    game: withGame<GameOf<Confirmed>>(
-      { ...plan, participationType: "TEAM", sides: scoredSides, result: { state: "FINAL" } },
-      game,
-    ),
+    game: withGame<GameOf<Confirmed>>(plan, game),
   };
 }
 

@@ -26,10 +26,6 @@ fragment ResultNotification on Notification {
   ... on GameResultConfirmedNotification {
     game {
       ...ResultNotificationGame
-      ...ResultNotificationScore
-      result {
-        state
-      }
     }
     confirmedBy {
       name

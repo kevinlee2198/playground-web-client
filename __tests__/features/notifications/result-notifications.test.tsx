@@ -22,7 +22,6 @@ import {
   noticeOfForfeited,
   noticeOfReopened,
   noticeOfReported,
-  scoredSides,
 } from "../../../tests/fixtures/mock-data/result-notices";
 
 const unnamed = { name: null };
@@ -40,8 +39,6 @@ afterEach(() => {
 });
 
 const countsByItself = { waiting: { countsAt: "2026-11-27T00:05:00Z" } };
-const notConfirmed = { state: "NOT_CONFIRMED" as const };
-const noScores = scoredSides.map((side) => ({ ...side, score: null }));
 
 it.each<[string, NotificationEntryFragment, string]>([
   [
@@ -82,26 +79,20 @@ it.each<[string, NotificationEntryFragment, string]>([
     "Ann said the score of a game was wrong",
   ],
 
-  ["a confirmed score", noticeOfConfirmed(), "Reds 21, Blues 18. Confirmed by Ann"],
+  [
+    "a confirmed score, without the numbers, which may be others by now",
+    noticeOfConfirmed(),
+    "The score of a Soccer game on Nov 22 · 10:00 PM was confirmed by Ann",
+  ],
   [
     "a score confirmed by somebody unnamed",
     noticeOfConfirmed({ confirmedBy: unnamed }),
-    "Reds 21, Blues 18. Confirmed by Athlete",
+    "The score of a Soccer game on Nov 22 · 10:00 PM was confirmed by Athlete",
   ],
   [
     "a score confirmed by nobody",
     noticeOfConfirmed({ confirmedBy: null }),
-    "Reds 21, Blues 18. Confirmed. Nobody objected for 7 days.",
-  ],
-  [
-    "a confirmed score that was reopened since",
-    noticeOfConfirmed({ game: { result: notConfirmed, sides: noScores } }),
-    "The score of a Soccer game on Nov 22 · 10:00 PM was confirmed by Ann",
-  ],
-  [
-    "a confirmed score in place of which another one waits",
-    noticeOfConfirmed({ game: { result: notConfirmed } }),
-    "The score of a Soccer game on Nov 22 · 10:00 PM was confirmed by Ann",
+    "The score of a Soccer game on Nov 22 · 10:00 PM was confirmed. Nobody objected for 7 days.",
   ],
   [
     "a score confirmed by nobody in a game that is gone",
