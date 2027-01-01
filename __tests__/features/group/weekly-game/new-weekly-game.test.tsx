@@ -130,10 +130,19 @@ it("asks for a day, a time and a length, and sends nothing", async () => {
   expect(createWeeklyGame).not.toHaveBeenCalled();
 });
 
+it("opens the last day on the first day that was chosen", async () => {
+  open();
+  await pickDay(/^First day/, /January 9th/);
+  pressSwitch();
+
+  expect(screen.getByRole("button", { name: /^Last day/ })).toHaveTextContent("January 9, 2031");
+});
+
 it("says that the last day is before the first, until it is taken away again", async () => {
   open();
   fireEvent.click(day("Thursday"));
   pressSwitch();
+  await pickDay(/^Last day/, /January 8th/);
   await pickDay(/^First day/, /January 9th/);
   save();
   await waitFor(() =>

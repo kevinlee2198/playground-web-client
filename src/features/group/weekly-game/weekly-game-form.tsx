@@ -155,7 +155,15 @@ export function WeeklyGameForm({ opened, isSaving, isInputRefused, onSave }: Wee
         )}
       </form.Field>
 
-      <form.Field name="firstDay">
+      <form.Field
+        name="firstDay"
+        listeners={{
+          onChange: ({ value }) => {
+            if (form.getFieldMeta("lastDay")?.isDirty) return;
+            form.setFieldValue("lastDay", value, { dontUpdateMeta: true });
+          },
+        }}
+      >
         {(field) => (
           <FormDayField
             field={field}
