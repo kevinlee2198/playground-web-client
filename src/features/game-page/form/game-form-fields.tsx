@@ -6,6 +6,7 @@ import { type GameRules, getRules } from "@/features/game/game-rules";
 import type { Translator } from "@/i18n/translator";
 import type { AnyFieldApi } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { z } from "zod";
 
@@ -119,6 +120,14 @@ export function PlacesField({ field, readOnly }: GameFieldProps) {
   );
 }
 
+export function Consequence({ children }: { children: ReactNode }) {
+  return (
+    <div role="status">
+      {children ? <TypographyMuted className="mt-2 text-pretty">{children}</TypographyMuted> : null}
+    </div>
+  );
+}
+
 function scrollToComplaint(complaint: Element | null) {
   complaint?.scrollIntoView({ block: "center" });
 }
@@ -140,7 +149,7 @@ export function showFirstComplaint(
   openRules?: () => void,
 ) {
   if (openRules && form?.querySelector("[hidden] [aria-invalid=true]")) flushSync(openRules);
-  const control = form?.querySelector<HTMLElement>("[aria-invalid=true]");
+  const control = form?.querySelector<HTMLElement>("[aria-invalid=true], button[data-invalid]");
   if (!control) return;
   control.focus({ preventScroll: true });
   scrollToComplaint(control.closest("[data-slot=field]"));

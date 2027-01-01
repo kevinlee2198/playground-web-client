@@ -18,6 +18,7 @@ test("somebody added to a played game finds the message, and the game behind it"
   await expect(annsPage).toHaveURL(/\/en\/game\/played$/);
   await annsPage.getByPlaceholder("Select a sport").click();
   await annsPage.getByRole("option", { name: "Baseball", exact: true }).click();
+  await main.getByLabel("Start Time").fill("00:00");
   await teamTwo.getByLabel("Add Players").fill(ben.username);
   await teamTwo.getByRole("button", { name: `@${ben.username}` }).click();
   await teamTwo.getByLabel("Team Name").fill("Reds");
@@ -25,6 +26,7 @@ test("somebody added to a played game finds the message, and the game behind it"
   await main.getByRole("spinbutton", { name: "Reds" }).fill("4");
   await main.getByRole("button", { name: "Save", exact: true }).click();
   await expect(annsPage).toHaveURL(/\/en\/game\/\d+\?token=/);
+  await expect(main.getByText(/^Played .* 12:00 AM/)).toBeVisible();
   const { pathname: gamePath } = new URL(annsPage.url());
 
   await bensPage.goto("/en/games");

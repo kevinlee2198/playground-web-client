@@ -162,6 +162,8 @@
       "innings": "Number of Innings",
       "places": "Places",
       "noLimit": "No limit",
+      "note": "Note",
+      "timeHasPassed": "That time has passed. <link>Add it as a played game</link>",
       "anotherDay": "Another day: everybody is asked again, and guests that players brought are taken off.",
       "everyoneWillSee": "Everyone will see the place and {count, plural, =0 {who is in} one {the # who is in} other {the # who are in}}.",
       "group": "Group",
@@ -187,7 +189,10 @@
       "onePerSide": "Choose one person for each side.",
       "oneOrTwoPerTeam": "Choose one or two people for each team.",
       "finalScore": "Final score",
-      "checkGame": "Check the date and the people."
+      "personAdded": "{name} added",
+      "removeTime": "Remove the time",
+      "timeUnfinished": "Finish the time or remove it.",
+      "checkGame": "Check the date, the time and the people."
     },
     "status": {
       "SCHEDULED": "Upcoming",

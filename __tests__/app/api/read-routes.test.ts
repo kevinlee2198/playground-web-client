@@ -134,10 +134,11 @@ it.each([
   {
     path: "guests",
     load: () => import("@/app/api/read/guests/route"),
-    variables: { after: "cursor-20" },
+    variables: { search: "Jam", after: "cursor-20" },
     data: { me: { guests } },
     list: guests,
-    asksFor: "($after:String){me{guests(first:20 after:$after){",
+    asksFor:
+      "($search:String$after:String){me{guests(search:$search first:20 after:$after){",
   },
   {
     path: "not-answered",
