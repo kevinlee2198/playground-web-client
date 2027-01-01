@@ -294,13 +294,15 @@ it("changes a typed name, and says at the field when the server does not take it
   expect(renameMember).toHaveBeenCalledExactlyOnceWith("alice", "member-sam", "Samuel");
 });
 
-async function chooseBob() {
-  readSearchUsers.mockResolvedValue(found("bob", "Bob"));
+async function inviteNamed(...names: string[]) {
   renderWithMessages(<People of={GROUP} canInvite firstPage={mockMembers()} />);
   await press("Invite");
   const box = await screen.findByRole("textbox", { name: "Search users to invite…" });
-  fireEvent.change(box, { target: { value: "bo" } });
-  fireEvent.click(await screen.findByRole("button", { name: /^Bob/ }));
+  for (const name of names) {
+    readSearchUsers.mockResolvedValue(found(name.toLowerCase(), name));
+    fireEvent.change(box, { target: { value: name } });
+    fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${name}`) }));
+  }
   await press("Send Invitations");
 }
 
@@ -309,7 +311,7 @@ it("invites the chosen people, says so, and closes", async () => {
     kind: "worked",
     data: { __typename: "InviteMembersResponse", notInvited: [] },
   });
-  await chooseBob();
+  await inviteNamed("Bob");
 
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(inviteMembers).toHaveBeenCalledExactlyOnceWith("alice", GROUP, ["bob"]);
@@ -321,7 +323,7 @@ it("names those who were not invited, without a reason, and stays open", async (
     kind: "worked",
     data: { __typename: "InviteMembersResponse", notInvited: ["bob"] },
   });
-  await chooseBob();
+  await inviteNamed("Bob", "Cleo");
 
   expect(await screen.findByText("Not invited: Bob")).toBeInTheDocument();
   expect(screen.getByRole("dialog")).toBeInTheDocument();
@@ -333,7 +335,7 @@ it("says how many can be invited at once, and keeps the chosen people", async ()
     kind: "refused",
     error: { __typename: "InputError", reference: "r-1" },
   });
-  await chooseBob();
+  await inviteNamed("Bob");
 
   expect(
     await screen.findByText("You can choose up to 60 people at once."),
