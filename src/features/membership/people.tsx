@@ -115,6 +115,7 @@ export function People({ of, headingId, firstPage, canInvite, canAddMember }: Pe
             member={node}
             roles={isGroup ? IN_A_GROUP : IN_A_LEAGUE}
             headingId={headingId}
+            isSaving={isSaving}
             onRole={(role) => send((owner) => changeMemberRole(owner, node.id, role))}
             onRename={() => ask("rename", node)}
             onRemove={() => ask("remove", node)}

@@ -209,6 +209,25 @@ it("makes somebody a scorekeeper with one press", async () => {
   );
 });
 
+it("opens no other menu while a role is being saved, and keeps the focus", async () => {
+  const saved = Promise.withResolvers<Awaited<ReturnType<typeof changeMemberRole>>>();
+  vi.mocked(changeMemberRole).mockReturnValue(saved.promise);
+  const members = [mockMember(ALL), mockMember({ name: "Ben", ...ALL })];
+  renderWithMessages(<People of={GROUP} firstPage={mockMembers(members)} />);
+
+  await choose("Ada", "Make organizer");
+
+  const [ada, ben] = screen.getAllByRole("button", { name: /^Options for/ });
+  await waitFor(() => expect(ben).toHaveAttribute("aria-disabled", "true"));
+  await waitFor(() => expect(ada).toHaveFocus());
+
+  await act(async () =>
+    saved.resolve({ kind: "worked", data: { __typename: "ChangeMemberRoleResponse" } }),
+  );
+  expect(ben).not.toHaveAttribute("aria-disabled", "true");
+  expect(ada).toHaveFocus();
+});
+
 it.each([
   [GROUP, "They are taken out of its coming games, with the people they brought."],
   [LEAGUE, "They are taken off their teams and out of the league's coming games."],

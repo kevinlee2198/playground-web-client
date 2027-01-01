@@ -18,6 +18,7 @@ interface MemberRowProps {
   member: ListedMember;
   roles: MemberRole[];
   headingId: string;
+  isSaving: boolean;
   onRole: (role: MemberRole) => void;
   onRename: () => void;
   onRemove: () => void;
@@ -31,6 +32,7 @@ export function MemberRow({
   member,
   roles,
   headingId,
+  isSaving,
   onRole,
   onRename,
   onRemove,
@@ -59,8 +61,10 @@ export function MemberRow({
       {canUpdate || canRemove || canChangeRole ? (
         <DropdownMenu>
           <DropdownMenuTrigger
+            disabled={isSaving}
             render={
               <Button
+                focusableWhenDisabled
                 id={memberMenuId(id)}
                 variant="ghost"
                 size="icon"
