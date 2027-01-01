@@ -1003,6 +1003,12 @@
       "confirmedOnly": "Only confirmed results count."
     }
   },
+  "groups": {
+    "new": {
+      "title": "Start a group",
+      "submit": "Start the group"
+    }
+  },
   "venues": {
     "sports": "Sports",
     "createGame": "Create a Game Here",
