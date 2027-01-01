@@ -206,6 +206,31 @@ test("a change far down in a list of sixty people shows where it was made", asyn
   await expect(row).toBeInViewport();
 });
 
+test("the first change after the tab was opened leaves the page where it is", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  let members = Array.from({ length: 18 }, (_, index) =>
+    mockMember({ name: `Person ${index + 1}`, canChangeRole: true }),
+  );
+  answerGroup(next);
+  answerGroupGames(next, { people: () => members });
+  next.onFetch(
+    answer(ChangeMemberRoleDocument, ({ memberId, role }) => {
+      members = members.map((member) => (member.id === memberId ? { ...member, role } : member));
+      return { data: { changeMemberRole: { __typename: "ChangeMemberRoleResponse" as const } } };
+    }),
+  );
+  await openPeople(page, GROUP);
+  const row = people(page).filter({ hasText: "Person 16" });
+
+  await row.getByRole("button", { name: "Options for Person 16" }).click();
+  await page.getByRole("menuitem", { name: "Make organizer" }).click();
+
+  await expect(row).toHaveText(/Organizer$/);
+  await expect(row).toBeInViewport();
+});
+
 test("People fits on a phone of 320 pixels, also with long names", async ({
   authenticatedPage: page,
   next,
