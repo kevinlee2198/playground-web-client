@@ -25,10 +25,17 @@ export interface NewName {
   requestId: string;
 }
 
-async function shown<TOutcome extends { kind: string }>(sent: Promise<TOutcome>) {
+async function refreshAfter<TOutcome extends { kind: string }>(
+  sent: Promise<TOutcome>,
+): Promise<TOutcome> {
   const outcome = await sent;
   if (outcome.kind === "worked") refresh();
   return outcome;
+}
+
+function isAboutOneName(outcome: Outcome<unknown, ChangeError>): boolean {
+  if (outcome.kind === "refused") return outcome.error.__typename === "InputError";
+  return outcome.kind === "failed";
 }
 
 async function addEach<TError extends ChangeError>(
@@ -37,17 +44,16 @@ async function addEach<TError extends ChangeError>(
 ): Promise<Outcome<{ notAdded: string[] }, TError>> {
   const notAdded: string[] = [];
   let problem: Exclude<Outcome<never, TError>, { kind: "worked" }> | null = null;
-  let isOver = false;
 
-  for (const one of names) {
-    const outcome: Outcome<unknown, TError> = isOver && problem ? problem : await add(one);
+  for (const [index, one] of names.entries()) {
+    const outcome = await add(one);
     if (outcome.kind === "worked") continue;
     problem = outcome;
+    if (!isAboutOneName(outcome)) {
+      notAdded.push(...names.slice(index).map(({ name }) => name));
+      break;
+    }
     notAdded.push(one.name);
-    isOver =
-      outcome.kind === "refused"
-        ? outcome.error.__typename !== "InputError"
-        : outcome.kind !== "failed";
   }
 
   if (problem && notAdded.length === names.length) return problem;
@@ -56,19 +62,19 @@ async function addEach<TError extends ChangeError>(
 }
 
 export async function createLeague(owner: Owner, input: CreateLeagueInput) {
-  return shown(change(owner, CreateLeagueDocument, { input }));
+  return refreshAfter(change(owner, CreateLeagueDocument, { input }));
 }
 
 export async function updateLeague(owner: Owner, input: UpdateLeagueInput) {
-  return shown(change(owner, UpdateLeagueDocument, { input }));
+  return refreshAfter(change(owner, UpdateLeagueDocument, { input }));
 }
 
 export async function createSeason(owner: Owner, input: CreateSeasonInput) {
-  return shown(change(owner, CreateSeasonDocument, { input }));
+  return refreshAfter(change(owner, CreateSeasonDocument, { input }));
 }
 
 export async function updateSeason(owner: Owner, input: UpdateSeasonInput) {
-  return shown(change(owner, UpdateSeasonDocument, { input }));
+  return refreshAfter(change(owner, UpdateSeasonDocument, { input }));
 }
 
 export async function addTeams(
@@ -80,9 +86,9 @@ export async function addTeams(
 }
 
 export async function updateTeam(owner: Owner, input: UpdateLeagueTeamInput) {
-  return shown(change(owner, UpdateTeamDocument, { input }));
+  return refreshAfter(change(owner, UpdateTeamDocument, { input }));
 }
 
 export async function removeTeam(owner: Owner, teamId: string) {
-  return shown(change(owner, RemoveTeamDocument, { teamId }));
+  return refreshAfter(change(owner, RemoveTeamDocument, { teamId }));
 }
