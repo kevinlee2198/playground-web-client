@@ -1,4 +1,4 @@
-# From the backend at 4eed8672badcdf38b775285f361e427a0f25a756
+# From the backend at 124e590d7cd016d463a39f0c90eb3da627c3609d
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -1134,6 +1134,7 @@ type GameChange implements Node {
   """
   What somebody wrote when they objected or reopened the result. Null when there is none, when you are neither a
   captain, nor an admin, nor who wrote it, and when you and who wrote it have blocked each other in either direction.
+  Such a block does not hide the reason of RESULT_REOPENED.
   """
   note: String
 }
@@ -1955,7 +1956,8 @@ enum GameAction {
   UNFINALIZE_RESULTS
   """
   Enter the score, with saveGameScore, from the start on. For whoever may UPDATE the game, in a Group for everybody who
-  plays in it, and in a League for its admins and scorekeepers, there only while the game is being played.
+  plays in it until finalizeGameResults closes the game for them, and in a League for its admins and scorekeepers, there
+  only while the game is being played.
   """
   ENTER_RESULT
   """Say who won without a score, with recordGameWithoutScore. For whoever may ENTER_RESULT, never in a League's game."""
@@ -2169,8 +2171,8 @@ input AddAthleteInput {
   requestId: ID!
   gameId: ID!
   """
-  The team. Refused in a singles game. Needed in a team game, except before the start when it is not a League's: without
-  one the athlete is in and on no team yet.
+  The team. Needed in a team game, except before the start when it is not a League's: without one the athlete is in and
+  on no team yet. In a singles game only a side without athletes, to put somebody in the place of who left.
   """
   sideId: ID
   athlete: NewAthleteInput!
@@ -2586,8 +2588,8 @@ type EndGameResponse {
 }
 
 """
-Close a game that is over for its participants, who can then no longer change statistics or rosters. The people who run
-the Game (see GameAction) can still change what they could before, and can undo this with unfinalizeGameResults.
+Close a game that is over for its participants, who can then no longer change the score, statistics or rosters. The people
+who run the Game (see GameAction) can still change what they could before, and can undo this with unfinalizeGameResults.
 """
 input FinalizeGameResultsInput {
   id: ID!
@@ -2598,7 +2600,7 @@ type FinalizeGameResultsResponse {
 }
 
 """
-Open a closed game again, so that participants can change statistics and rosters.
+Open a closed game again, so that participants can change the score, statistics and rosters.
 """
 input UnfinalizeGameResultsInput {
   id: ID!
@@ -4302,8 +4304,8 @@ type InvitationReceivedNotification implements Notification & Node {
   community: CommunityPreview
   """The invitation. Null once it is not open anymore."""
   invitation: Invitation
-  """Who sent the invitation."""
-  inviter: User!
+  """Who sent the invitation. In a block, name and user are null."""
+  inviter: Person!
 }
 
 """
@@ -4331,8 +4333,8 @@ type MemberRemovedNotification implements Notification & Node {
   """
   community: Community
   communityName: String!
-  """The admin who removed you. Null for a system-driven change."""
-  removedBy: User
+  """The admin who removed you. Null for a system-driven change. In a block, name and user are null."""
+  removedBy: Person
 }
 
 """
@@ -4377,8 +4379,8 @@ type LeagueArchivedNotification implements Notification & Node {
   """The league. Null once you can no longer read it (e.g. you left an UNLISTED league)."""
   league: League
   leagueName: String!
-  """The admin who archived it. Null when you can no longer see that user."""
-  archivedBy: User
+  """The admin who archived it. Null when no person did. In a block, name and user are null."""
+  archivedBy: Person
   """How many upcoming games the archive cancelled, league-wide. 0 when there were none."""
   cancelledGameCount: Int!
 }
@@ -4532,7 +4534,8 @@ type GameIssueReportedNotification implements Notification & Node {
   createdDate: DateTime!
   """The game. Null if deleted or no longer visible to you."""
   game: Game
-  reporter: User!
+  """In a block, name and user are null."""
+  reporter: Person!
   concernType: GameIssueConcernType!
   note: String
 }
@@ -4547,7 +4550,8 @@ type GameResultReportedNotification implements Notification & Node {
   createdDate: DateTime!
   """The game. Null if deleted or no longer visible to you."""
   game: Game
-  reporter: User!
+  """In a block, name and user are null."""
+  reporter: Person!
 }
 
 """#17 — The result of a league game you play in, or captain for, was confirmed, or corrected by an admin."""
@@ -4557,8 +4561,8 @@ type GameResultConfirmedNotification implements Notification & Node {
   createdDate: DateTime!
   """The game. Null if deleted or no longer visible to you."""
   game: Game
-  """Null when no person confirmed it."""
-  confirmedBy: User
+  """Null when no person confirmed it. In a block, name and user are null."""
+  confirmedBy: Person
 }
 
 """The other team says that a score you or your team sent, or one in a league you administer, is wrong."""
@@ -4568,7 +4572,8 @@ type GameResultDisputedNotification implements Notification & Node {
   createdDate: DateTime!
   """The game. Null if deleted or no longer visible to you."""
   game: Game
-  disputedBy: User!
+  """In a block, name and user are null."""
+  disputedBy: Person!
   """The disputer's note (at most 1000 characters). Null when none was given, when you are neither a captain nor an admin, or when you and the disputer have blocked each other in either direction."""
   note: String
 }
@@ -4583,7 +4588,9 @@ type GameResultReopenedNotification implements Notification & Node {
   createdDate: DateTime!
   """The game. Null if deleted or no longer visible to you."""
   game: Game
-  reopenedBy: User!
+  """In a block, name and user are null."""
+  reopenedBy: Person!
+  """What the admin wrote. Shown to you also when you and the admin have blocked each other in either direction."""
   reason: String!
 }
 
@@ -6069,7 +6076,8 @@ type Mutation {
   """
   Add one athlete to a game: an account, a guest or a member of the Game's League or Group. This is for one game: in a
   League nobody is put on a team by it. They are in without being asked. In a singles game the athlete gets
-  a side of their own, unless Game.places is another number than 2.
+  a side of their own, unless Game.places is another number than 2. Naming a side that somebody left puts the athlete
+  there instead: the side keeps its score.
   Before the start nobody adds themselves to a game that is not a League's: they say IN with answerGame. A caller who is
   in and may add others can still put themselves on a team.
   The people who run the Game (see GameAction) may add anybody else (GameAction.ADD_PARTICIPANTS),
@@ -6083,10 +6091,10 @@ type Mutation {
   Each account added by someone else to a game whose result was entered after it was played is told with an
   AddedToGameNotification the first time it is added to that game.
   Refused when the Game or the team is gone, the team or the singles game is full, the Game is cancelled or forfeited, a
-  team is named in a singles game or none where one is needed, before the start when no place is free, the account
-  said they can't come or the caller has to answer themselves, the caller may not add the account, the member is not in the
-  list of the Game's League or Group, somebody who is not one of the people who run the Game adds an account that is on
-  another team of it, themselves included, the caller has brought two guests already, the account took
+  side with somebody on it is named in a singles game or no team where one is needed, before the start when no place is
+  free, the account said they can't come or the caller has to answer themselves, the caller may not add the account, the
+  member is not in the list of the Game's League or Group, somebody who is not one of the people who run the Game adds an
+  account that is on another team of it, themselves included, the caller has brought two guests already, the account took
   itself off a game whose result was entered after it was played, or the Game's League or Group is archived.
   Not accepted when one of the people who run the Game adds an account that is on another team of it, their own
   included, when the guest or the member without an account is on another team, or the guest's name cannot be used.
@@ -6156,15 +6164,15 @@ type Mutation {
   """
   endGame(input: EndGameInput!): EndGameResult!
   """
-  Close a game that is over for its participants: they can then no longer change statistics or rosters. The people who run
-  the Game (see GameAction) can still change what they could before. Its status stays COMPLETE;
+  Close a game that is over for its participants: they can then no longer change the score, statistics or rosters. The
+  people who run the Game (see GameAction) can still change what they could before. Its status stays COMPLETE;
   can(action: UNFINALIZE_RESULTS) tells them that it is closed.
   Refused when the game is not COMPLETE or is closed already, its result was entered after it was played, it belongs to a
   League, the caller may not finalize it, or its Group is archived.
   """
   finalizeGameResults(input: FinalizeGameResultsInput!): FinalizeGameResultsResult!
   """
-  Open a game again that finalizeGameResults closed, so that participants can change statistics and rosters.
+  Open a game again that finalizeGameResults closed, so that participants can change the score, statistics and rosters.
   Refused when the game is not closed, it belongs to a League, the caller may not reopen it, or its Group is archived.
   """
   unfinalizeGameResults(input: UnfinalizeGameResultsInput!): UnfinalizeGameResultsResult!
@@ -8115,7 +8123,7 @@ type AddedToGameNotification implements Notification & Node {
     createdDate: DateTime!
     """Null if the game was deleted or you can no longer view it."""
     game: Game
-    """Null if that account was deleted."""
+    """Null if that account was deleted, or if this person is not shown to you."""
     addedBy: User
 }
 
