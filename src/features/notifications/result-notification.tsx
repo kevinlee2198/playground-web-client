@@ -5,6 +5,7 @@ import { isForfeit, resultSentence } from "@/features/game/score/result-words";
 import { sideName } from "@/features/game/score/side-name";
 import { totalOf } from "@/features/game/score/side-scores";
 import { useFormatCountsAt } from "@/features/game/score/use-format-counts-at";
+import { ScoreStep } from "@/graphql/enums.generated";
 import { useNow, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import type {
@@ -42,9 +43,9 @@ export function ResultNotificationBody({
   switch (notification.__typename) {
     case "GameResultReportedNotification": {
       const { game, reporter } = notification;
-      const waiting = game?.result?.waiting;
-      const score = waiting ? scoreOf(game) : null;
-      const time = waiting?.countsAt ? formatCountsAt(waiting.countsAt) : "";
+      const countsAt = game?.result?.waiting?.countsAt;
+      const score = game?.viewerScoreStep === ScoreStep.CONFIRM ? scoreOf(game) : null;
+      const time = countsAt ? formatCountsAt(countsAt) : "";
       return tBody.rich("GameResultReportedNotification", {
         ...gameValues,
         asks: score ? "yes" : "no",
