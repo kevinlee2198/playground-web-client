@@ -92,7 +92,12 @@ function DivisionChoice({
     <DropdownMenuRadioGroup value={team.division?.id ?? null} onValueChange={onMove}>
       <DropdownMenuLabel>{t("label")}</DropdownMenuLabel>
       {[...divisions, { id: null, name: t("none") }].map(({ id, name }) => (
-        <DropdownMenuRadioItem key={id} value={id} closeOnClick className="max-w-56 wrap-anywhere">
+        <DropdownMenuRadioItem
+          key={id ?? "none"}
+          value={id}
+          closeOnClick
+          className="max-w-56 wrap-anywhere"
+        >
           {name}
         </DropdownMenuRadioItem>
       ))}

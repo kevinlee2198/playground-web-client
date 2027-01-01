@@ -22,6 +22,7 @@ export function mockLeague(
     name: "Autumn League",
     sportType: "SOCCER",
     timezone: "America/New_York",
+    statEntryMode: "SELF_REPORT",
     viewerMember: null,
     canUpdate: false,
     canLeave: false,

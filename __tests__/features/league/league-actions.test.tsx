@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 const { push, replace } = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
@@ -95,14 +95,64 @@ it.each([
   [
     "an administrator of its organization",
     { canUpdate: true },
-    ["New season", "Rename the league", "Rename the season"],
+    ["New season", "Rename the league", "Who enters the players' numbers", "Rename the season"],
   ],
 ])("offers %s what they may do, and nothing else", async (_who, league, items) => {
   expect(await openMenu(league)).toEqual(items);
 });
 
 it("offers to rename the season by what the season itself allows", async () => {
-  expect(await openMenu({ canUpdate: true }, false)).toEqual(["New season", "Rename the league"]);
+  expect(await openMenu({ canUpdate: true }, false)).not.toContain("Rename the season");
+});
+
+const WHO_ENTERS = "Who enters the players' numbers";
+const choice = (name: string) => screen.findByRole("radio", { name });
+
+it("shows who enters the players' numbers, and saves another choice for the whole league", async () => {
+  vi.mocked(updateLeague).mockResolvedValue({
+    kind: "worked",
+    data: { __typename: "UpdateLeagueResponse" },
+  });
+  await askTo(WHO_ENTERS, { canUpdate: true, statEntryMode: "SELF_REPORT" });
+  const dialog = await screen.findByRole("dialog", { name: WHO_ENTERS });
+  expect(dialog).toHaveTextContent("all games of the league, also the played ones");
+  const options = within(dialog).getAllByRole("radio");
+  expect(options.map((option) => (option as HTMLElement).getAttribute("aria-checked"))).toEqual([
+    "false",
+    "true",
+    "false",
+  ]);
+  expect(options[0]).toHaveAccessibleName("Organizers and scorekeepers");
+  expect(options[1]).toHaveAccessibleName("Also each player, their own");
+
+  fireEvent.click(await choice("Also each player, for everybody"));
+  await press("Save");
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(updateLeague).toHaveBeenCalledExactlyOnceWith("alice", {
+    leagueId: "7",
+    statEntryMode: "OPEN",
+  });
+  expect(toast.add).toHaveBeenCalledExactlyOnceWith({ title: "Saved", type: "success" });
+});
+
+it("sends nothing when the choice stays as it was", async () => {
+  await askTo(WHO_ENTERS, { canUpdate: true, statEntryMode: "MANAGER_ONLY" });
+  await choice("Organizers and scorekeepers");
+  await press("Save");
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(updateLeague).not.toHaveBeenCalled();
+});
+
+it("keeps the choice when it could not be saved", async () => {
+  vi.mocked(updateLeague).mockResolvedValue({ kind: "failed" });
+  await askTo(WHO_ENTERS, { canUpdate: true });
+  fireEvent.click(await choice("Organizers and scorekeepers"));
+  await press("Save");
+
+  await waitFor(() => expect(toast.add).toHaveBeenCalledOnce());
+  expect(await choice("Organizers and scorekeepers")).toBeChecked();
 });
 
 it("starts a new season once, also after a failure, and opens its teams", async () => {

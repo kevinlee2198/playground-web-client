@@ -4,6 +4,7 @@ query LeaguePage($id: ID!) {
     name
     sportType
     timezone
+    statEntryMode
     viewerMember {
       id
     }
