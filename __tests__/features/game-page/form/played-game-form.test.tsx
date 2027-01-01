@@ -203,17 +203,17 @@ describe("the game that is sent", () => {
       vi.useRealTimers();
     });
     await open("Basketball", "5v5");
-    fireEvent.change(side("Team 2").getByLabelText("Team Name"), { target: { value: " Reds " } });
-    score("You", "21");
-    score("Reds", "0");
+    fireEvent.change(side("Team 1").getByLabelText("Team Name"), { target: { value: " Reds " } });
+    score("Reds", "21");
+    score("Team 2", "0");
 
     expect(await savedInput()).toEqual({
       requestId: expect.any(String),
       sport: { basketball: { format: "FIVE_ON_FIVE" } },
       start: { date: "2026-12-30", timeZone: "America/New_York" },
       sides: [
-        { name: undefined, athletes: [{ userId: "me" }], score: { points: 21 } },
-        { name: "Reds", athletes: [], score: { points: 0 } },
+        { name: "Reds", athletes: [{ userId: "me" }], score: { points: 21 } },
+        { name: "Team 2", athletes: [], score: { points: 0 } },
       ],
       visibility: "LINK",
     });
