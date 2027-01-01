@@ -64,6 +64,9 @@ it("opens on the last day that is set, which can move to a later one", async () 
 
 it("ends the old one for other days, and opens the form for the new one", async () => {
   const question = await ask("Change the days");
+  expect(
+    question.getByText(/^This weekly game ends when you continue, even if you don't save the new one\./),
+  ).toBeInTheDocument();
   expect(question.getByText(/Nobody is always in the new one yet\./)).toBeInTheDocument();
   await pickDay(question, /January 16th/);
   fireEvent.click(question.getByRole("button", { name: "Continue" }));

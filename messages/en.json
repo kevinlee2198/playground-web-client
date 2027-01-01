@@ -1163,7 +1163,7 @@
       "otherDays": {
         "action": "Change the days",
         "title": "Change the days?",
-        "description": "This weekly game ends, and you make a new one that is filled in already. Nobody is always in the new one yet."
+        "description": "This weekly game ends when you continue, even if you don't save the new one. The form for the new one is filled in already. Nobody is always in the new one yet."
       },
       "then": "{weeks, plural, =1 {Then every {days}} other {Then every second week on {days}}}. Answers open two weeks before.",
       "every": "{weeks, plural, =1 {Every {days}} other {Every second week on {days}}}. Answers open two weeks before.",
