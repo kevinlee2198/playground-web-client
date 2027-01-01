@@ -30,15 +30,16 @@ interface NamesDialogProps extends NamesFormProps {
   open: boolean;
   title: string;
   description: string;
+  finalFocus?: () => HTMLElement | null;
 }
 
-export function NamesDialog({ open, title, description, ...form }: NamesDialogProps) {
+export function NamesDialog({ open, title, description, finalFocus, ...form }: NamesDialogProps) {
   const change = useChange();
   const [isSaving] = change;
 
   return (
     <Dialog open={open} onOpenChange={isSaving ? undefined : form.onClose} disablePointerDismissal>
-      <DialogContent>
+      <DialogContent finalFocus={finalFocus}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>

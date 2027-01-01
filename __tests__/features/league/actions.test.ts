@@ -187,6 +187,14 @@ describe("addTeams", () => {
     expect(sentNames()).toEqual(["Reds", "Blues"]);
   });
 
+  it("reads the page again when the server can use none of the names", async () => {
+    const notUsable = refusedWith("InputError");
+    answerEachWith(notUsable, notUsable, notUsable);
+
+    expect(await add()).toMatchObject({ kind: "refused", error: { __typename: "InputError" } });
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
   it("says what happened when no team was made", async () => {
     answerEachWith(refusedWith("RefusedError"));
     expect(await add()).toMatchObject({ kind: "refused", error: { __typename: "RefusedError" } });

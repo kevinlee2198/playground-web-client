@@ -52,7 +52,7 @@ export function SeasonTeams({ leagueId, season, copyFrom, teams }: SeasonTeamsPr
   const change = useChange();
   const [isSaving, send] = change;
   const [asked, setAsked] = useState<
-    "add" | "copy" | "divide" | "rename" | "remove" | null
+    "add" | "copy" | "divide" | "rename" | "remove" | "lost" | null
   >(null);
   const copyRef = useRef<HTMLButtonElement>(null);
   const router = useRouter();
@@ -69,17 +69,24 @@ export function SeasonTeams({ leagueId, season, copyFrom, teams }: SeasonTeamsPr
     ({ division }) => !divisions.some(({ id }) => id === division?.id),
   );
 
-  const isChosenGone =
-    (chosen.kind === "division" && !divisions.some(({ id }) => id === chosen.id)) ||
-    (chosen.kind === "team" && !teams.some(({ id }) => id === chosen.id));
+  const chosenNow = (chosen.kind === "team" ? teams : divisions).find(({ id }) => id === chosen.id);
+  const isChosenGone = chosen.kind !== "season" && !chosenNow;
   const mayNoLonger =
     ((asked === "add" || asked === "copy") && !season.canAddTeams) ||
-    (asked === "divide" && !season.canUpdate);
-  if (asked && (isChosenGone || mayNoLonger)) stopAsking();
+    (asked === "divide" && !season.canUpdate) ||
+    (asked === "remove" && !chosenNow?.canDelete);
+  if (asked && asked !== "lost" && (isChosenGone || mayNoLonger)) {
+    setAsked(asked === "add" && !mayNoLonger ? "lost" : null);
+  }
 
   useEffect(() => {
     if (!isSaving && isFocusLost()) document.getElementById(chosenMenuId)?.focus();
   }, [isSaving, chosenMenuId]);
+
+  useEffect(() => {
+    if (asked !== "lost") return;
+    toast.add({ title: t("common.outcomes.refused"), type: "error" });
+  }, [asked, t]);
 
   function ask(question: typeof asked, about: Chosen = wholeSeason) {
     setChosen(about);
@@ -230,6 +237,7 @@ export function SeasonTeams({ leagueId, season, copyFrom, teams }: SeasonTeamsPr
           addTeams(owner, { seasonId: season.id, divisionId: chosenDivision?.id }, names)
         }
         onClose={stopAsking}
+        finalFocus={() => (isChosenGone ? document.getElementById(pagePanelId("teams")) : null)}
       />
 
       <NamesDialog

@@ -58,8 +58,9 @@ async function addEach<TError extends ChangeError>(
     notAdded.push(one.name);
   }
 
-  if (problem && notAdded.length === names.length) return problem;
+  if (problem?.kind === "failed" && notAdded.length === names.length) return problem;
   refresh();
+  if (problem && notAdded.length === names.length) return problem;
   return { kind: "worked", data: { notAdded } };
 }
 

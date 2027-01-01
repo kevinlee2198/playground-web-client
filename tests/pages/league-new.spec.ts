@@ -277,6 +277,37 @@ test("an organizer splits a season and moves a team, and the keyboard follows it
   await expect(page.getByRole("menu")).toHaveCount(0);
 });
 
+test("who types teams for a division that is gone is told so, and the keyboard stays at the teams", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  const divisions = [{ id: "n", name: "North", canDelete: true }];
+  answerLeague(next, { ...ORGANIZER, seasons: { edges: [openSeason({ divisions })] } });
+  answerTeams(next, () => []);
+  next.onFetch(
+    answer(CreateTeamDocument, () => {
+      divisions.pop();
+      return {
+        data: {
+          createLeagueTeam: { __typename: "InputError" as const, reference: "reference-1" },
+        },
+      };
+    }),
+  );
+  await page.goto("/en/league/7?tab=teams");
+  const add = teamsPanel(page).getByRole("button", { name: "Add teams to North" });
+  await waitUntilLive(add);
+  await add.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Add teams to North" });
+  await dialog.getByRole("textbox", { name: "Names" }).fill("Reds");
+  await dialog.getByRole("button", { name: "Add teams" }).press("Enter");
+
+  await expect(page.getByText("That's no longer possible.", { exact: false })).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await expect(teamsPanel(page)).toBeFocused();
+  await expect(teamsPanel(page).getByText("No teams yet")).toBeVisible();
+});
+
 test("a new season opens with its teams, and the other one is still there", async ({
   authenticatedPage: page,
   next,

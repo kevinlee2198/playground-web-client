@@ -421,3 +421,43 @@ it("removes a team only after the question", async () => {
 
   await waitFor(() => expect(removeTeam).toHaveBeenCalledExactlyOnceWith("alice", "9"));
 });
+
+const NO_LONGER = {
+  title: "That's no longer possible. This page now shows the latest.",
+  type: "error",
+};
+
+it("says so when the division is gone that teams were typed for", async () => {
+  vi.mocked(addTeams).mockResolvedValue({
+    kind: "refused",
+    error: { __typename: "InputError", reference: "reference-1" },
+  });
+  const { rerender } = show({ season: SPLIT });
+  await press("Add teams to South");
+  const dialog = await screen.findByRole("dialog", { name: "Add teams to South" });
+  fireEvent.change(names(), { target: { value: "Reds" } });
+  await send(dialog);
+  await waitFor(() => expect(names()).toHaveAccessibleDescription("Check the names."));
+  expect(toast.add).not.toHaveBeenCalled();
+
+  rerender(seasonTeams({ season: { ...SPLIT, divisions: [NORTH] } }));
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(toast.add).toHaveBeenCalledExactlyOnceWith(NO_LONGER);
+});
+
+it("stops asking to remove a division that somebody has put a team into", async () => {
+  vi.mocked(removeDivision).mockResolvedValue({
+    kind: "refused",
+    error: { __typename: "RefusedError", reference: "reference-1" },
+  });
+  const { rerender } = show({ season: SPLIT });
+  await choose("South", "Remove");
+  const question = await screen.findByRole("alertdialog", { name: "Remove South?" });
+  fireEvent.click(within(question).getByRole("button", { name: "Remove" }));
+  await waitFor(() => expect(toast.add).toHaveBeenCalledExactlyOnceWith(NO_LONGER));
+
+  rerender(seasonTeams({ season: { ...SPLIT, divisions: [NORTH, { ...SOUTH, canDelete: false }] } }));
+
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+});
