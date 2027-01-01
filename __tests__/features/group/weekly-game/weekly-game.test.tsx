@@ -150,6 +150,21 @@ it("shows an organizer who is always in, and ends it for one of them after a que
   });
 });
 
+it("keeps the keyboard's place when nobody is always in any more", async () => {
+  const onlyBen = { canUpdate: true, regulars: [mockMember({ name: "Ben" })] };
+  const { rerender } = show(onlyBen);
+  vi.mocked(setAlwaysIn).mockImplementation(async () => {
+    rerender(shown({ canUpdate: true }));
+    return { kind: "worked", data: { __typename: "SetAlwaysInResponse" } };
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Remove Ben" }));
+  const question = await screen.findByRole("alertdialog");
+  fireEvent.click(within(question).getByRole("button", { name: "Remove" }));
+
+  await waitFor(() => expect(screen.queryByText("Who is always in")).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.getByRole("heading", { name: "Thursday run" })).toHaveFocus());
+});
+
 it("shows a member none of that", () => {
   show({ ...withRegulars, canUpdate: false });
 

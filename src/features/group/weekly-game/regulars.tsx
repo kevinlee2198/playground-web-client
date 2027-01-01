@@ -24,33 +24,37 @@ export function Regulars({ weeklyGame: { id, regulars }, titleId }: RegularsProp
   const buttonId = (memberId: string) => `end-always-in-${id}-${memberId}`;
 
   return (
-    <div className="space-y-2">
-      <TypographySmall as="h4" id={listId}>
-        {t("groups.weekly.alwaysIn.who")}
-      </TypographySmall>
-      <ul aria-labelledby={listId} className="space-y-1">
-        {regulars.map(({ id: memberId, person }) => {
-          const name = personName(person, t);
-          return (
-            <li key={memberId} className="flex min-h-11 items-center gap-3">
-              <Person person={person} />
-              <Button
-                id={buttonId(memberId)}
-                variant="ghost"
-                size="icon"
-                aria-label={t("common.actions.removePerson", { name })}
-                className="-mr-2 ml-auto min-h-11 min-w-11"
-                onClick={() => {
-                  setAsked({ memberId, name });
-                  setIsAsking(true);
-                }}
-              >
-                <X aria-hidden="true" />
-              </Button>
-            </li>
-          );
-        })}
-      </ul>
+    <>
+      {regulars.length > 0 ? (
+        <div className="space-y-2">
+          <TypographySmall as="h4" id={listId}>
+            {t("groups.weekly.alwaysIn.who")}
+          </TypographySmall>
+          <ul aria-labelledby={listId} className="space-y-1">
+            {regulars.map(({ id: memberId, person }) => {
+              const name = personName(person, t);
+              return (
+                <li key={memberId} className="flex min-h-11 items-center gap-3">
+                  <Person person={person} />
+                  <Button
+                    id={buttonId(memberId)}
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t("common.actions.removePerson", { name })}
+                    className="-mr-2 ml-auto min-h-11 min-w-11"
+                    onClick={() => {
+                      setAsked({ memberId, name });
+                      setIsAsking(true);
+                    }}
+                  >
+                    <X aria-hidden="true" />
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
 
       <ChangeQuestion
         open={isAsking}
@@ -71,6 +75,6 @@ export function Regulars({ weeklyGame: { id, regulars }, titleId }: RegularsProp
           document.getElementById(buttonId(asked.memberId)) ?? focusableHeading(titleId)
         }
       />
-    </div>
+    </>
   );
 }

@@ -38,9 +38,7 @@ export function WeeklyGame({ weeklyGame, answered }: WeeklyGameProps) {
         <TypographyMuted className="text-pretty">{whenItIs()}</TypographyMuted>
       </div>
       <AlwaysIn weeklyGame={weeklyGame} answered={answered} />
-      {weeklyGame.canUpdate && weeklyGame.regulars.length > 0 ? (
-        <Regulars weeklyGame={weeklyGame} titleId={titleId} />
-      ) : null}
+      {weeklyGame.canUpdate ? <Regulars weeklyGame={weeklyGame} titleId={titleId} /> : null}
     </div>
   );
 }
