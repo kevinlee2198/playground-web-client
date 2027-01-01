@@ -6,6 +6,8 @@ import { GameInfiniteList } from "@/features/find-games/game-infinite-list";
 import { GameListControls } from "@/features/find-games/game-list-controls";
 import { gameListSearchOf } from "@/features/find-games/game-list-search";
 import { GamePageTabs } from "@/features/find-games/game-page-tabs";
+import { MyGroups } from "@/features/group/my-groups";
+import { loadMyGroups } from "@/features/group/reads/load-my-groups";
 import { MyLeagues } from "@/features/league/my-leagues";
 import { loadMyLeagues } from "@/features/league/reads/load-my-leagues";
 import { ChosenContent } from "@/components/playground/choice-loading";
@@ -20,7 +22,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { TypographyH1 } from "@/components/ui/typography";
+import { TypographyH1, TypographyH2 } from "@/components/ui/typography";
 import type { GameFilterInput } from "@/graphql/inputs.generated";
 import { LatestParamsProvider } from "@/hooks/use-latest-params";
 import { Link } from "@/i18n/navigation";
@@ -41,6 +43,8 @@ interface PageProps {
 }
 
 const HEADING_ID = "games-heading";
+const GROUPS_ID = "my-groups";
+const LEAGUES_ID = "my-leagues";
 
 export default function GamesPage({ searchParams }: PageProps) {
   return pageFor("person", () => renderGames(searchParams));
@@ -72,29 +76,62 @@ async function renderGames(searchParams: PageProps["searchParams"]) {
 
 function renderTab(queryParams: QueryParams) {
   if (queryParams.tab === "discover") return renderDiscover(queryParams);
-  if (queryParams.tab === "groups") return renderMyLeagues();
+  if (queryParams.tab === "groups") return renderGroupsAndLeagues();
   return renderMyGames(queryParams);
 }
 
-async function renderMyLeagues() {
+async function renderGroupsAndLeagues() {
   const t = await getTranslations();
-  const leagues = await loadMyLeagues({});
-  if (leagues.kind !== "loaded") return <PageLoadError headingId={HEADING_ID} />;
+  const [groups, leagues] = await Promise.all([loadMyGroups({}), loadMyLeagues({})]);
+  if (groups.kind !== "loaded" && leagues.kind !== "loaded") {
+    return <PageLoadError headingId={HEADING_ID} />;
+  }
+
+  const hasNoGroups = groups.kind === "loaded" && groups.data.edges.length === 0;
+  const hasNoLeagues = leagues.kind === "loaded" && leagues.data.edges.length === 0;
 
   return (
-    <ChosenContent className="mt-6">
-      {leagues.data.edges.length === 0 ? (
+    <ChosenContent className="mt-6 space-y-8">
+      <Link href="/group/new" className={buttonVariants({ variant: "outline" })}>
+        {t("groups.new.title")}
+      </Link>
+
+      {hasNoGroups && hasNoLeagues ? (
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <Trophy />
             </EmptyMedia>
-            <EmptyTitle className="font-display font-semibold">{t("leagues.mine.none")}</EmptyTitle>
-            <EmptyDescription>{t("leagues.mine.noneDescription")}</EmptyDescription>
+            <EmptyTitle className="font-display font-semibold">{t("groups.none")}</EmptyTitle>
+            <EmptyDescription>{t("groups.noneDescription")}</EmptyDescription>
           </EmptyHeader>
         </Empty>
-      ) : (
-        <MyLeagues firstPage={leagues.data} />
+      ) : null}
+
+      {hasNoGroups ? null : (
+        <section aria-labelledby={GROUPS_ID} className="space-y-3">
+          <TypographyH2 id={GROUPS_ID} className="border-b-0 pb-0 text-xl">
+            {t("groups.mine")}
+          </TypographyH2>
+          {groups.kind === "loaded" ? (
+            <MyGroups firstPage={groups.data} />
+          ) : (
+            <PageLoadError headingId={GROUPS_ID} />
+          )}
+        </section>
+      )}
+
+      {hasNoLeagues ? null : (
+        <section aria-labelledby={LEAGUES_ID} className="space-y-3">
+          <TypographyH2 id={LEAGUES_ID} className="border-b-0 pb-0 text-xl">
+            {t("leagues.mine.heading")}
+          </TypographyH2>
+          {leagues.kind === "loaded" ? (
+            <MyLeagues firstPage={leagues.data} />
+          ) : (
+            <PageLoadError headingId={LEAGUES_ID} />
+          )}
+        </section>
       )}
     </ChosenContent>
   );

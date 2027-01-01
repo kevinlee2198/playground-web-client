@@ -957,8 +957,7 @@
   "leagues": {
     "mine": {
       "title": "Groups & leagues",
-      "none": "No leagues yet",
-      "noneDescription": "The leagues you are in are listed here."
+      "heading": "Leagues"
     },
     "team": {
       "unnamed": "Unnamed Team",
@@ -1008,6 +1007,9 @@
       "title": "Start a group",
       "submit": "Start the group"
     },
+    "mine": "Groups",
+    "none": "No groups or leagues yet",
+    "noneDescription": "The groups and leagues you are in are listed here.",
     "closed": "Closed",
     "tabs": {
       "next": "Next",
