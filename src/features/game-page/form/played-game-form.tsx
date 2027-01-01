@@ -86,6 +86,7 @@ export function PlayedGameForm({
   const [requestId] = useState(() => crypto.randomUUID());
   const [isInputRefused, setIsInputRefused] = useState(false);
   const [refusals, setRefusals] = useState(0);
+  const [groupsReadHere, setGroupsReadHere] = useState<GroupToAddToFragment[] | null>(null);
   const [takenOff, setTakenOff] = useState<string | null>(null);
   const [openedOn] = useState(useToday());
   const viewer: ChosenPerson = {
@@ -208,6 +209,7 @@ export function PlayedGameForm({
           <div>
             <GroupField
               groups={groups}
+              onRead={setGroupsReadHere}
               value={field.state.value}
               onChange={changeGroup}
               readOnly={isSaving}
@@ -272,7 +274,7 @@ export function PlayedGameForm({
                         places={placesOnSide(format)}
                         chosenIds={chosenIds}
                         viewer={viewer}
-                        group={isStillOffered(group, groups) ? group : null}
+                        group={isStillOffered(group, groups ?? groupsReadHere) ? group : null}
                         refusals={refusals}
                         complaint={
                           (typed.state.meta.errors[0] ?? field.state.meta.errors[0])?.message ??

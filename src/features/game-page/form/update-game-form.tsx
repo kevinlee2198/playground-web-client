@@ -35,7 +35,7 @@ import {
   updateGameFormSchema,
 } from "./game-form-fields";
 import { GameRuleField, GameRulesSection } from "./game-rule-fields";
-import { GroupFieldReadHere } from "./group-field";
+import { GroupFieldReadHere, isStillOffered } from "./group-field";
 import { PlaceFields } from "./place-fields";
 import { StatEntryModeRadioGroup } from "./stat-entry-mode-radio-group";
 import { VisibilityField } from "./visibility-field";
@@ -182,7 +182,8 @@ export function UpdateGameForm({
   const t = useTranslations();
   const [isInputRefused, setIsInputRefused] = useState(false);
   const [refusals, setRefusals] = useState(0);
-  const [areRulesOpen, setAreRulesOpen] = useState(false);
+  const [groups, setGroups] = useState<GroupToAddToFragment[] | null>(null);
+  const [areRulesOpen,setAreRulesOpen] = useState(false);
   const [opened] = useState(() =>
     buildDefaultValues(
       currentLocalStart,
@@ -330,12 +331,15 @@ export function UpdateGameForm({
             <div>
               <GroupFieldReadHere
                 readAgainWhen={refusals}
+                onRead={setGroups}
                 value={field.state.value}
                 onChange={field.handleChange}
                 readOnly={isPending}
               />
               <Consequence>
-                {field.state.value && t("game.form.groupWillSee", { name: field.state.value.name })}
+                {field.state.value &&
+                  isStillOffered(field.state.value, groups) &&
+                  t("game.form.groupWillSee", { name: field.state.value.name })}
               </Consequence>
             </div>
           )}

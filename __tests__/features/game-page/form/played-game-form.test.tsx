@@ -788,6 +788,17 @@ describe("the people of the group", () => {
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
     expect((await savedInput()).groupId).toBe("group-1");
   });
+
+  it("are not listed either when only the field could read that the group takes no more games", async () => {
+    readGroupsToAddTo.mockResolvedValue({ kind: "loaded", data: [sundayTennis] });
+    renderForm({ groups: null, openedFrom: tuesdayHoops });
+
+    expect(
+      await screen.findByText("You can no longer add games to this group."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Tuesday Hoops", { selector: "p" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Tuesday Hoops" })).not.toBeInTheDocument();
+  });
 });
 
 describe("what the group already has on the day", () => {

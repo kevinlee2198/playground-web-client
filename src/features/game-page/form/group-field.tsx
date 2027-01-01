@@ -33,11 +33,17 @@ interface GroupFieldProps {
   readOnly: boolean;
 }
 
+interface ReadHereProps {
+  onRead?: (groups: GroupToAddToFragment[]) => void;
+}
+
 export function GroupField({
   groups,
+  onRead,
   ...props
-}: GroupFieldProps & { groups: GroupToAddToFragment[] | null }) {
-  return groups ? <GroupSelect groups={groups} {...props} /> : <GroupFieldReadHere {...props} />;
+}: GroupFieldProps & ReadHereProps & { groups: GroupToAddToFragment[] | null }) {
+  if (groups) return <GroupSelect groups={groups} {...props} />;
+  return <GroupFieldReadHere onRead={onRead} {...props} />;
 }
 
 function GroupSelect({
@@ -98,13 +104,15 @@ function GroupSelect({
 
 export function GroupFieldReadHere({
   readAgainWhen,
+  onRead,
   ...props
-}: GroupFieldProps & { readAgainWhen?: number }) {
+}: GroupFieldProps & ReadHereProps & { readAgainWhen?: number }) {
   const t = useTranslations("common.pending");
-  const { firstPage, failure, isReadingAgain, readAgain } = useFirstPage(
-    (signal) => readGroupsToAddTo({}, signal),
-    readAgainWhen,
-  );
+  const { firstPage, failure, isReadingAgain, readAgain } = useFirstPage(async (signal) => {
+    const result = await readGroupsToAddTo({}, signal);
+    if (result.kind === "loaded" && !signal.aborted) onRead?.(result.data);
+    return result;
+  }, readAgainWhen);
 
   return (
     <GroupSelect groups={firstPage} {...props}>

@@ -691,6 +691,7 @@ describe("UpdateGameForm's choices of who can see the game", () => {
 });
 
 describe("UpdateGameForm's group", () => {
+  const NO_LONGER = "You can no longer add games to this group.";
   const group = () => screen.queryByRole("combobox", { name: "Group" });
   const takeOut = () => screen.queryByRole("switch", { name: "Take out of the group" });
   const audience = () => screen.queryByRole("radiogroup", { name: "Who can see this" });
@@ -770,7 +771,16 @@ describe("UpdateGameForm's group", () => {
     expect(mockUpdateGame).not.toHaveBeenCalled();
   });
 
-  it("reads the groups again after a refusal, and keeps the chosen one", async () => {
+  it("says nothing about more games of the group a game is in, when the person can add none to it", async () => {
+    readGroupsToAddTo.mockResolvedValue({ kind: "loaded", data: [sundayTennis] });
+    renderForm(ofGroup);
+    choose("Anyone with the link");
+    await savedInput();
+
+    expect(screen.queryByText(NO_LONGER)).toBeNull();
+  });
+
+  it("reads the groups again after a refusal, keeps the chosen one and says that it takes no more games", async () => {
     mockUpdateGame.mockResolvedValueOnce({
       kind: "refused",
       error: { __typename: "RefusedError", reference: "reference-1" },
@@ -781,7 +791,8 @@ describe("UpdateGameForm's group", () => {
     readGroupsToAddTo.mockResolvedValue({ kind: "loaded", data: [sundayTennis] });
     const first = await savedInput();
 
-    await waitFor(() => expect(readGroupsToAddTo).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText(NO_LONGER)).toBeInTheDocument();
+    expect(screen.queryByText("Everyone in Tuesday Hoops will see this game.")).toBeNull();
     expect(group()).toHaveTextContent("Tuesday Hoops");
     expect(await savedInput(2)).toEqual(first);
   });
