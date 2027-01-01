@@ -6,10 +6,9 @@ import { TransferGameOwnershipDocument } from "@/features/game-page/game-editors
 import { GameMembersDocument } from "@/features/game-page/reads/game-members.generated";
 import { AnswerGameDocument } from "@/features/game/answers/answer-game.generated";
 import { expectToKeepFocus } from "../fixtures/focus";
-import { answerGamePage } from "../fixtures/game-answers";
+import { answerGamePage, mockSavedAnswer } from "../fixtures/game-answers";
 import { answer } from "../fixtures/graphql-mock";
 import { waitUntilLive } from "../fixtures/live-control";
-import { mockGameCard } from "../fixtures/mock-data/game-cards";
 import {
   mockAnswers,
   mockAthletes,
@@ -108,18 +107,7 @@ test("an organizer who can't make it still runs the game, and cancels it from th
   next.onFetch(
     answer(AnswerGameDocument, () => {
       answerGamePage(next, game({ ...cannotCome, canAnswer: true }));
-      return {
-        data: {
-          answerGame: {
-            __typename: "AnswerGameResponse" as const,
-            game: {
-              ...mockGameCard({ id: "game-1" }),
-              ...game(cannotCome),
-              answers: cannotCome.answers,
-            },
-          },
-        },
-      };
+      return { data: { answerGame: mockSavedAnswer(game(cannotCome)) } };
     }),
   );
   next.onFetch(

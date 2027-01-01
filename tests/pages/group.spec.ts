@@ -8,6 +8,7 @@ import { MyGroupsDocument } from "@/features/group/reads/my-groups.generated";
 import { WeeklyGamesDocument } from "@/features/group/reads/weekly-games.generated";
 import { MyLeaguesDocument } from "@/features/league/reads/my-leagues.generated";
 import { LeaveCommunityDocument } from "@/features/membership/actions.generated";
+import { mockSavedAnswer } from "../fixtures/game-answers";
 import { answer } from "../fixtures/graphql-mock";
 import { answerGroup, answerGroupGames } from "../fixtures/group-answers";
 import { waitUntilLive } from "../fixtures/live-control";
@@ -65,9 +66,7 @@ test("a member answers a date, sees the cancelled one, and finds the results", a
         revision: 2,
         answers: { count: { in: 9, notAnswered: 4 }, waitingCount: 0 },
       });
-      return {
-        data: { answerGame: { __typename: "AnswerGameResponse" as const, game } },
-      };
+      return { data: { answerGame: mockSavedAnswer(game) } };
     }),
   );
   await page.goto(GROUP);

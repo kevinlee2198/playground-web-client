@@ -333,7 +333,8 @@
         "waiting": "{count, number} waiting",
         "cannot": "{count, number} can't",
         "notAnswered": "{count, number} not answered",
-        "play": "{count, number} play"
+        "play": "{count, number} play",
+        "ofTeam": "{team}: {count, number} in"
       },
       "line": {
         "position": "You're {position, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} in line.",
@@ -557,7 +558,8 @@
     "myGamesFilter": {
       "all": "All",
       "managing": "Managing",
-      "notAnswered": "Not answered"
+      "notAnswered": "Not answered",
+      "scoreWaits": "Score waits for you"
     }
   },
   "stats": {
@@ -1608,6 +1610,17 @@
     "viewAllResults": "View all results",
     "title": "Search",
     "openSearch": "Open search"
+  },
+  "home": {
+    "nextGames": "Next games",
+    "allMyGames": "All my games",
+    "waitingScores": "Scores that wait for you",
+    "showAll": "Show all",
+    "score": {
+      "enter": "Enter the score",
+      "send": "Send the score",
+      "confirm": "Confirm the score"
+    }
   },
   "feed": {
     "title": "Activity Feed",

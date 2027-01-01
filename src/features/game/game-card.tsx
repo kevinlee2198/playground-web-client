@@ -1,6 +1,7 @@
 "use client";
 
 import { BreathingDot } from "@/features/game/breathing-dot";
+import type { AnsweredGame } from "@/features/game/answers/answer-buttons";
 import { isComing, unansweredInviter } from "@/features/game/answers/answerable-game";
 import { CardAnswer } from "@/features/game/answers/card-answer";
 import { FollowingAvatars } from "@/features/game/following-avatars";
@@ -40,9 +41,9 @@ interface GameCardProps {
   showFollowing?: boolean;
   viewerPlayed?: boolean;
   showPlace?: boolean;
+  onAnswered?: (game: AnsweredGame) => void;
 }
 
-const DOT = "\u00a0·\u00a0";
 const RECENT_FINAL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function GameCard({
@@ -51,6 +52,7 @@ export function GameCard({
   showFollowing = false,
   viewerPlayed = false,
   showPlace = true,
+  onAnswered,
 }: GameCardProps) {
   const t = useTranslations();
   const format = useFormatter();
@@ -70,11 +72,13 @@ export function GameCard({
       <GameTime game={game} style="card" />
     );
 
-  const placeName = game.place?.name;
   const { city, state } = game.place?.address ?? {};
   const distanceText =
     distance != null && distance > 0 ? formatDistance(distance) : null;
-  const whereabouts = [state ? `${city}, ${state}` : city, distanceText].filter(Boolean).join(DOT);
+  const cityAndState = state ? `${city}, ${state}` : city;
+  const whereabouts = [game.place?.name, game.court, cityAndState, distanceText]
+    .filter(Boolean)
+    .join(" · ");
   const sportFormat = getFormatFromMetadata(game.metadata);
   const knownSport = isKnownSport(game.sportType);
   const sportFgClass = getSportFgClass(game.sportType);
@@ -107,7 +111,7 @@ export function GameCard({
     statusIndicator = (
       <span className="block text-xs font-semibold text-muted-foreground tabular-nums">
         {isComing(game, now) ? <span className="sr-only">{`${spoken}, `}</span> : null}
-        <GameTime game={game} style="short" />
+        <GameTime game={game} style="line" />
       </span>
     );
   } else {
@@ -220,17 +224,10 @@ export function GameCard({
                 {metaDate}
               </TypographyMuted>
             ) : null}
-            {showPlace && (placeName || whereabouts) ? (
-              <TypographyMuted className="flex items-center gap-1 min-w-0">
-                <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
-                <span className="flex min-w-0">
-                  {placeName ? <span className="truncate">{placeName}</span> : null}
-                  {whereabouts ? (
-                    <span className="max-w-full shrink-0 truncate tabular-nums">
-                      {placeName ? `${DOT}${whereabouts}` : whereabouts}
-                    </span>
-                  ) : null}
-                </span>
+            {showPlace && whereabouts ? (
+              <TypographyMuted className="flex min-w-0 items-start gap-1">
+                <MapPin className="mt-[0.2rem] size-3.5 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 wrap-anywhere tabular-nums">{whereabouts}</span>
               </TypographyMuted>
             ) : null}
             <div className="basis-full">
@@ -239,7 +236,7 @@ export function GameCard({
           </div>
         </Link>
 
-        <CardAnswer game={game} />
+        <CardAnswer game={game} onAnswered={onAnswered} />
       </div>
     </div>
   );

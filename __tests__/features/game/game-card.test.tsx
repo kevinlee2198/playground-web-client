@@ -337,7 +337,7 @@ describe("GameCard", () => {
       <GameCard game={basketballGameCard({ gameStatus: GameStatus.SCHEDULED })} />,
     );
     expect(container.querySelector('time[datetime="2026-03-10T19:00:00Z"]')).toHaveTextContent(
-      /^Mar 10 · 3:00\sPM$/,
+      /^Tue, Mar 10 · 3:00\sPM$/,
     );
   });
 
@@ -419,7 +419,7 @@ describe("GameCard", () => {
       <GameCard game={basketballGameCard({ gameStatus: GameStatus.SCHEDULED })} />,
     );
     expect(screen.getByRole("link").textContent).toMatch(
-      /Game not yet started, Mar 10 · 3:00\sPM, 12:00\sPM your time/,
+      /Game not yet started, Tue, Mar 10 · 3:00\sPM, 12:00\sPM your time/,
     );
   });
 
@@ -483,6 +483,14 @@ describe("GameCard", () => {
     );
     const row = container.querySelector(".lucide-map-pin")?.parentElement;
     expect(row?.textContent?.replaceAll("\u00a0", " ")).toBe(text);
+  });
+
+  it("says on which court the game is played", () => {
+    const place = { name: "Riverside Park", address: { city: "Los Angeles", state: "CA" } };
+    renderWithMessages(<GameCard game={basketballGameCard({ place, court: "Court 3" })} />);
+    expect(screen.getByRole("link").textContent?.replaceAll("\u00a0", " ")).toContain(
+      "Riverside Park · Court 3 · Los Angeles, CA",
+    );
   });
 
   it("leaves out where the game is played on a page that says it once for all", () => {

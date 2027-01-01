@@ -1,5 +1,5 @@
 import { GameTime } from "@/features/game/game-time";
-import { enteredNameOf } from "@/features/game/score/side-name";
+import { namesOfTwoSides } from "@/features/game/score/side-name";
 import { totalOf } from "@/features/game/score/side-scores";
 import type { GroupGameOfDayFragment } from "@/features/game-page/reads/group-games-of-day.generated";
 import type { GroupToAddToFragment } from "@/features/game-page/reads/groups-to-add-to.generated";
@@ -42,7 +42,6 @@ export function GroupGamesOfDay({ group: { id, name, timezone }, day }: GroupGam
 
 function GameOfDay({ game }: { game: GroupGameOfDayFragment }) {
   const t = useTranslations();
-  const names = game.sides.flatMap((side) => enteredNameOf(side) ?? []);
   const totals = game.sides.flatMap(({ score }) => totalOf(score) ?? []);
 
   return (
@@ -59,9 +58,8 @@ function GameOfDay({ game }: { game: GroupGameOfDayFragment }) {
             {" · "}
           </>
         )}
-        {names.length === 2
-          ? names.join(` ${t("profile.games.vs")} `)
-          : t(`sports.${game.sportType}`)}
+        {namesOfTwoSides(game.sides)?.join(` ${t("profile.games.vs")} `) ??
+          t(`sports.${game.sportType}`)}
         {" · "}
         {totals.length === 2 ? totals.join("–") : t("game.scoreboard.noScoreRecorded")}
         <span className="sr-only"> {t("common.labels.opensInNewTab")}</span>

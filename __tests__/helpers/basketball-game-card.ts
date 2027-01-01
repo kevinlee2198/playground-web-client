@@ -35,6 +35,7 @@ export function basketballGameCard(overrides: Partial<GameCardFragment> = {}): G
     ...nobodyAnswered,
     viewerFollowingUsers: { nodes: [] },
     place: { name: null, address: { city: "Los Angeles", state: "CA" } },
+    court: null,
     participationType: ParticipationType.TEAM,
     sides,
     ...overrides,

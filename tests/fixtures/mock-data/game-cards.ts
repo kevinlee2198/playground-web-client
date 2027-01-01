@@ -43,6 +43,7 @@ export function mockGameCard(overrides: Partial<GameCardFragment> = {}): GameCar
     ...nobodyAnswered,
     viewerFollowingUsers: { nodes: [] },
     place: { name: null, address: { city: "Test City", state: "TS" } },
+    court: null,
     sides,
     ...overrides,
   };

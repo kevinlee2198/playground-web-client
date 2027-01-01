@@ -50,7 +50,7 @@ export function GameListSort({
 
       {myGames && (
         <div className="flex flex-wrap gap-2">
-          {(["all", "managing", "notAnswered"] as const).map((filter) => {
+          {(["all", "managing", "notAnswered", "scoreWaits"] as const).map((filter) => {
             const isChosen = (myGamesFilter || "all") === filter;
             return (
               <Button

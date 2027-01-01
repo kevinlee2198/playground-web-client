@@ -3,7 +3,7 @@ mutation AnswerGame($input: AnswerGameInput!) {
     __typename
     ... on AnswerGameResponse {
       game {
-        ...AnswerableGame
+        ...CardAnswer
         answers {
           count {
             notAnswered
