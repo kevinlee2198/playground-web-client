@@ -226,6 +226,26 @@ test.describe("Home / Feed Page", () => {
     await expect(games.getByText("Tuesday Hoops")).toBeVisible();
   });
 
+  test("authenticated: a card on a phone says the whole place beside a long court", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    const place = {
+      name: "Riverside Recreation Center",
+      address: { city: "San Francisco", state: "CA" },
+    };
+    const court = "North field behind the parking lot, second gate";
+    answerFeed(next, [mockGameCard({ place, court })]);
+    await page.goto("/en");
+
+    const where = page.locator("main a[href*='/game/']").getByText(/Riverside Recreation Center/);
+    await expect(where).toBeVisible();
+    expect(await where.evaluate((text) => text.scrollWidth <= text.clientWidth)).toBe(true);
+    await expect(where).toContainText("second gate · San Francisco, CA");
+    expect(await scrollsSideways(page)).toBe(false);
+  });
+
   test("authenticated: a logged date-only feed card shows its day without relative wording", async ({
     authenticatedPage,
     next,
