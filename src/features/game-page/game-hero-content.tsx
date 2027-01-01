@@ -34,7 +34,10 @@ export function GameHeroContent({ game }: GameHeroContentProps) {
       tabIndex={-1}
       variant={badgeVariant}
       aria-label={spoken}
-      className={cn("text-xs", isLive && "bg-live text-live-foreground gap-1.5")}
+      className={cn(
+        "text-xs max-[359px]:h-auto max-[359px]:max-w-24 max-[359px]:text-center max-[359px]:whitespace-normal",
+        isLive && "bg-live text-live-foreground gap-1.5",
+      )}
     >
       {isLive ? <BreathingDot className="size-1.5" /> : null}
       {word}

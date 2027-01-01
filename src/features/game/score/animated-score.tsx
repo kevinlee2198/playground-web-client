@@ -50,7 +50,7 @@ export function AnimatedScore({ value, winning, scoreClass }: AnimatedScoreProps
   useScoreAnimation(value, blockRef);
 
   return (
-    <div ref={blockRef} className="rounded-lg px-2 py-1">
+    <div ref={blockRef} className="rounded-lg px-2 py-1 max-[359px]:px-0">
       <p
         className={cn(
           "font-bold font-heading",

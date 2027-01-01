@@ -183,7 +183,7 @@ export function mockGame(overrides: Partial<MockGame> = {}): MockGame {
     gameStatus = "SCHEDULED",
     sides = [],
   } = overrides;
-  const game:Omit<MockGame, keyof MockAnswers> = {
+  const game: Omit<MockGame, keyof MockAnswers> = {
     id: "game-1",
     revision: 0,
     ...startInNewYork(startDate),

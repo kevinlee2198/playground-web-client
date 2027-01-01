@@ -169,6 +169,28 @@ test("a player of the other team says it is not right, and sends another score",
   expect(sent).toEqual([{ gameId: "game-1", totals: totals(21, 23) }]);
 });
 
+test("on a phone of 320 pixels, the word between two scores of three digits covers neither", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  answerLeagueGame(next, { sides: scored(121, 118), result: sentBy("reds") });
+  await page.goto("/en/game/game-1");
+  const main = page.getByRole("main");
+  const word = main.getByText("Not confirmed yet");
+  await expect(word).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+
+  const [left, between, right] = await Promise.all(
+    [main.getByText("121", { exact: true }), word, main.getByText("118", { exact: true })].map(
+      async (part) => (await part.boundingBox())!,
+    ),
+  );
+  expect(between.x - (left.x + left.width)).toBeGreaterThanOrEqual(0);
+  expect(right.x - (between.x + between.width)).toBeGreaterThanOrEqual(0);
+  expect(right.x + right.width).toBeLessThanOrEqual(320);
+});
+
 for (const { gameStatus, button, name, message } of [
   {
     gameStatus: "IN_PROGRESS",
