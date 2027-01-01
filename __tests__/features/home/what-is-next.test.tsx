@@ -244,10 +244,11 @@ describe("the scores that wait", () => {
   });
 
   it("lead to all of them only when there are more than are shown", () => {
-    const { rerender } = show(lists([], [game]));
+    const three = ["1", "2", "3"].map((id) => ({ ...game, id }));
+    const { rerender } = show(lists([], three));
     expect(screen.queryByRole("link", { name: "Show all" })).toBeNull();
 
-    rerender(<WhatIsNext read={{ kind: "loaded", data: lists([], [game], true) }} />);
+    rerender(<WhatIsNext read={{ kind: "loaded", data: lists([], three, true) }} />);
 
     expect(screen.getByRole("link", { name: "Show all" })).toHaveAttribute(
       "href",

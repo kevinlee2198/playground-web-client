@@ -226,6 +226,20 @@ test.describe("Home / Feed Page", () => {
     await expect(games.getByText("Tuesday Hoops")).toBeVisible();
   });
 
+  test("authenticated: the next games stand when the feed cannot be read", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    answerNextGames(next, () => ({ ...NOTHING_NEXT, nextGames: { edges: [{ node: hoops }] } }));
+    next.onFetch(answer(FeedGamesDocument, () => new Response(null, { status: 500 })));
+    await page.goto("/en");
+
+    await expect(page.getByText("Failed to load activity feed")).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: "Next games" }).getByText("Tuesday Hoops"),
+    ).toBeVisible();
+  });
+
   test("authenticated: a card on a phone says the whole place beside a long court", async ({
     authenticatedPage: page,
     next,
