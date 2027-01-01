@@ -9,6 +9,7 @@ import { APP_URL, createCookieJar, createSignedInJar, loadAuth, type CookieJar }
 import { runRouteHandler } from "../../helpers/next-request";
 import { buildConnection } from "../../../tests/fixtures/mock-data/connection";
 import { MADE_UP_TOKEN } from "../../../tests/fixtures/mock-data/games";
+import { mockMyGroups } from "../../../tests/fixtures/mock-data/group-page";
 import { mockGroupGamesOfDay, mockGroupPeople } from "../../../tests/fixtures/mock-data/groups";
 import { mockDecision } from "../../../tests/fixtures/mock-data/reports";
 import { mockMyLeagues, mockSeasonGames } from "../../../tests/fixtures/mock-data/league";
@@ -69,11 +70,14 @@ it.each([
   ["feed-games", () => import("@/app/api/read/feed-games/route")],
   ["follow-requests", () => import("@/app/api/read/follow-requests/route")],
   ["game-members", () => import("@/app/api/read/game-members/route")],
+  ["group-dates", () => import("@/app/api/read/group-dates/route")],
+  ["group-games", () => import("@/app/api/read/group-games/route")],
   ["group-people", () => import("@/app/api/read/group-people/route")],
   ["groups-to-add-to", () => import("@/app/api/read/groups-to-add-to/route")],
   ["guests", () => import("@/app/api/read/guests/route")],
   ["mutual-follows", () => import("@/app/api/read/mutual-follows/route")],
   ["my-games", () => import("@/app/api/read/my-games/route")],
+  ["my-groups", () => import("@/app/api/read/my-groups/route")],
   ["my-leagues", () => import("@/app/api/read/my-leagues/route")],
   ["not-answered", () => import("@/app/api/read/not-answered/route")],
   ["notifications", () => import("@/app/api/read/notifications/route")],
@@ -119,6 +123,8 @@ const members = {
   edges: [{ node: { id: "1", role: GameRole.OWNER, user: { id: "11", displayName: "Ada" } } }],
 };
 const myLeagues = mockMyLeagues();
+const myGroups = mockMyGroups();
+const noGames = buildConnection([]);
 const reportDecisions = buildConnection([mockDecision()]);
 const mutualFollows = {
   edges: [{ node: { id: "11", username: "ada", displayName: "Ada", profilePicture: null } }],
@@ -143,6 +149,31 @@ it.each([
     asksFor:
       "($search:String$first:Int=20$after:String){me{guests(search:$search first:$first after:$after){",
   },
+  {
+    path: "my-groups",
+    load: () => import("@/app/api/read/my-groups/route"),
+    variables: { after: "cursor-20" },
+    data: { myGroups },
+    list: myGroups,
+    asksFor: "($after:String){myGroups(first:20 after:$after){edges{node{",
+  },
+  ...[
+    { path: "group-dates", load: () => import("@/app/api/read/group-dates/route") },
+    { path: "group-games", load: () => import("@/app/api/read/group-games/route") },
+  ].map((read) => ({
+    ...read,
+    variables: {
+      groupId: "group-1",
+      filter: { startAfter: "2027-01-06T05:00:00Z", statuses: ["SCHEDULED"] },
+      sort: "SCHEDULED_AT_ASC",
+      first: 20,
+      after: "cursor-20",
+    },
+    data: { group: { games: noGames } },
+    list: noGames,
+    asksFor:
+      "{group(id:$groupId){games(filter:$filter sort:$sort first:$first after:$after){edges{node{",
+  })),
   {
     path: "group-people",
     load: () => import("@/app/api/read/group-people/route"),
