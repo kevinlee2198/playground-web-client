@@ -37,26 +37,29 @@ export function EndWeeklyGame({ groupId, weeklyGame, today }: EndWeeklyGameProps
   const [asked, setAsked] = useState<"end" | "otherDays">("end");
   const openedFrom = useRef<HTMLButtonElement>(null);
 
-  function ask(question: typeof asked, { currentTarget }: MouseEvent<HTMLButtonElement>) {
+  function ask(wanted: typeof asked, { currentTarget }: MouseEvent<HTMLButtonElement>) {
     openedFrom.current = currentTarget;
-    setAsked(question);
+    setAsked(wanted);
     setIsOpen(true);
   }
 
-  const question = {
+  const questions = {
     end: {
       title: t("end.title"),
       description: t("end.laterGames"),
-      confirm: t("end.confirm"),
+      confirmLabel: t("end.confirm"),
+      confirmVariant: "destructive",
       next: `/group/${groupId}`,
     },
     otherDays: {
       title: t("otherDays.title"),
       description: `${t("otherDays.description")} ${t("end.laterGames")}`,
-      confirm: common("continue"),
+      confirmLabel: common("continue"),
+      confirmVariant: "default",
       next: `/group/${groupId}/weekly-game?after=${weeklyGame.id}`,
     },
-  }[asked];
+  } as const;
+  const { title, description, ...confirmation } = questions[asked];
 
   return (
     <div className="flex flex-col gap-3 border-t pt-6 sm:flex-row">
@@ -74,17 +77,10 @@ export function EndWeeklyGame({ groupId, weeklyGame, today }: EndWeeklyGameProps
       <AlertDialog open={isOpen} onOpenChange={isSaving ? undefined : setIsOpen}>
         <AlertDialogContent finalFocus={openedFrom}>
           <AlertDialogHeader>
-            <AlertDialogTitle>{question.title}</AlertDialogTitle>
-            <AlertDialogDescription>{question.description}</AlertDialogDescription>
+            <AlertDialogTitle>{title}</AlertDialogTitle>
+            <AlertDialogDescription>{description}</AlertDialogDescription>
           </AlertDialogHeader>
-          <LastDayForm
-            change={change}
-            weeklyGame={weeklyGame}
-            today={today}
-            confirmLabel={question.confirm}
-            confirmVariant={asked === "end" ? "destructive" : "default"}
-            next={question.next}
-          />
+          <LastDayForm change={change} weeklyGame={weeklyGame} today={today} {...confirmation} />
         </AlertDialogContent>
       </AlertDialog>
     </div>

@@ -65,19 +65,20 @@ function TouchedGames({ games }: { games: OpenedWeeklyGameFragment["comingGames"
   const t = useTranslations("groups.weekly.change");
   const format = useFormatter();
 
-  function sentenceAbout(isByHand: boolean, sentence: "touches" | "leaves") {
-    const days = games
-      .filter(
-        ({ gameStatus, changedByHand }) =>
-          gameStatus === GameStatus.SCHEDULED && changedByHand === isByHand,
-      )
-      .map((game) => formatDayOfGame(format, game));
+  const scheduled = games.filter(({ gameStatus }) => gameStatus === GameStatus.SCHEDULED);
+
+  function sentenceAbout(named: typeof games, sentence: "touches" | "leaves") {
+    const days = named.map((game) => formatDayOfGame(format, game));
     return days.length > 0
       ? t(sentence, { count: days.length, games: format.list(days) })
       : null;
   }
 
-  const sentences = [sentenceAbout(false, "touches"), sentenceAbout(true, "leaves")].filter(Boolean);
-  if (sentences.length === 0) return null;
-  return <TypographyMuted className="text-pretty">{sentences.join(" ")}</TypographyMuted>;
+  const sentences = [
+    sentenceAbout(scheduled.filter(({ changedByHand }) => !changedByHand), "touches"),
+    sentenceAbout(scheduled.filter(({ changedByHand }) => changedByHand), "leaves"),
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return sentences ? <TypographyMuted className="text-pretty">{sentences}</TypographyMuted> : null;
 }
