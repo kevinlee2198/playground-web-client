@@ -11,8 +11,11 @@ import { formatDayOfGame } from "@/lib/game-date";
 import { placeInputOf } from "@/lib/place";
 import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
-import { changeWeeklyGame } from "./actions";
+import { changeWeeklyGame, createWeeklyGame } from "./actions";
+import { EndWeeklyGame } from "./end-weekly-game";
 import { filledInFrom } from "./filled-in";
+import { newWeeklyGameInput } from "./new-weekly-game-input";
+import { SkipDates } from "./skip-dates";
 import { WeeklyGameForm, type WeeklyGameValues } from "./weekly-game-form";
 import type { OpenedWeeklyGameFragment } from "./weekly-game-pages.generated";
 
@@ -45,23 +48,66 @@ interface ChangeWeeklyGameProps {
 export function ChangeWeeklyGame({ groupId, weeklyGame, today }: ChangeWeeklyGameProps) {
   const moveOn = useMoveOn();
   const [isSaving, send] = useChange();
-  const [opened] = useState(() => filledInFrom(weeklyGame, today));
+  const [requestId] = useState(() => crypto.randomUUID());
+  const [isInputRefused, setIsInputRefused] = useState(false);
+  const [isEdited, setIsEdited] = useState(false);
+  const [opened] = useState(() => filledInFrom(weeklyGame, weeklyGame.lastDay ?? today));
 
-  function save(values: WeeklyGameValues) {
-    const openGroup = () => moveOn(`/group/${groupId}`);
+  const openGroup = () => moveOn(`/group/${groupId}`);
+
+  function change(values: WeeklyGameValues) {
     const input = changedInput(weeklyGame.id, opened, values);
     if (!input) return openGroup();
     send((owner) => changeWeeklyGame(owner, input), { worked: openGroup });
   }
 
+  function replace(values: WeeklyGameValues) {
+    setIsInputRefused(false);
+    send(
+      (owner) =>
+        createWeeklyGame(owner, {
+          requestId,
+          groupId,
+          ...newWeeklyGameInput(values),
+          replaces: { seriesId: weeklyGame.id, lastDay: values.oldLastDay },
+        }),
+      { worked: openGroup, input: () => setIsInputRefused(true) },
+    );
+  }
+
   return (
-    <WeeklyGameForm opened={opened} today={today} isChange isSaving={isSaving} onSave={save}>
-      <TouchedGames games={weeklyGame.comingGames} />
-    </WeeklyGameForm>
+    <div className="space-y-10">
+      <WeeklyGameForm
+        opened={opened}
+        today={today}
+        existing={weeklyGame}
+        isSaving={isSaving}
+        isInputRefused={isInputRefused}
+        onEdit={() => {
+          setIsInputRefused(false);
+          setIsEdited(true);
+        }}
+        onSave={(values) => (values.hasOtherDays ? replace(values) : change(values))}
+      >
+        <TouchedGames games={weeklyGame.comingGames} today={today} />
+      </WeeklyGameForm>
+      <SkipDates weeklyGame={weeklyGame} today={today} />
+      <EndWeeklyGame
+        groupId={groupId}
+        weeklyGame={weeklyGame}
+        today={today}
+        hasUnsavedChanges={isEdited}
+      />
+    </div>
   );
 }
 
-function TouchedGames({ games }: { games: OpenedWeeklyGameFragment["comingGames"] }) {
+interface TouchedGamesProps {
+  games: OpenedWeeklyGameFragment["comingGames"];
+  today: string;
+}
+
+function TouchedGames({ games, today }: TouchedGamesProps) {
   const t = useTranslations("groups.weekly.change");
   const format = useFormatter();
 
@@ -77,6 +123,7 @@ function TouchedGames({ games }: { games: OpenedWeeklyGameFragment["comingGames"
   const sentences = [
     sentenceAbout(scheduled, "touches"),
     sentenceAbout(scheduled.filter(({ changedByHand }) => changedByHand), "leaves"),
+    scheduled.some(({ localStart }) => localStart.startsWith(today)) ? t("todaysTime") : null,
   ]
     .filter(Boolean)
     .join(" ");

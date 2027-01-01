@@ -10,6 +10,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { FormDayField } from "@/components/ui/form-field";
@@ -17,7 +18,7 @@ import { InputRefused } from "@/features/game-page/form/game-form-fields";
 import { useChange } from "@/hooks/use-change";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
-import { type MouseEvent, useRef, useState } from "react";
+import { useState } from "react";
 import { endWeeklyGame } from "./actions";
 import { daysFrom } from "./days-from";
 import type { OpenedWeeklyGameFragment } from "./weekly-game-pages.generated";
@@ -26,91 +27,55 @@ interface EndWeeklyGameProps {
   groupId: string;
   weeklyGame: Pick<OpenedWeeklyGameFragment, "id" | "lastDay">;
   today: string;
+  hasUnsavedChanges: boolean;
 }
 
-export function EndWeeklyGame({ groupId, weeklyGame, today }: EndWeeklyGameProps) {
-  const t = useTranslations("groups.weekly");
-  const common = useTranslations("common.actions");
+export function EndWeeklyGame({ hasUnsavedChanges, ...props }: EndWeeklyGameProps) {
+  const t = useTranslations("groups.weekly.end");
   const change = useChange();
   const [isSaving] = change;
   const [isOpen, setIsOpen] = useState(false);
-  const [asked, setAsked] = useState<"end" | "otherDays">("end");
-  const openedFrom = useRef<HTMLButtonElement>(null);
-
-  function ask(wanted: typeof asked, { currentTarget }: MouseEvent<HTMLButtonElement>) {
-    openedFrom.current = currentTarget;
-    setAsked(wanted);
-    setIsOpen(true);
-  }
-
-  const questions = {
-    end: {
-      title: t("end.title"),
-      description: t("end.laterGames"),
-      confirmLabel: t("end.confirm"),
-      confirmVariant: "destructive",
-      next: `/group/${groupId}`,
-    },
-    otherDays: {
-      title: t("otherDays.title"),
-      description: `${t("otherDays.description")} ${t("end.laterGames")}`,
-      confirmLabel: common("continue"),
-      confirmVariant: "default",
-      next: `/group/${groupId}/weekly-game?after=${weeklyGame.id}`,
-    },
-  } as const;
-  const { title, description, ...confirmation } = questions[asked];
 
   return (
-    <div className="flex flex-col gap-3 border-t pt-6 sm:flex-row">
-      <Button
-        variant="outline"
-        className="min-h-11"
-        onClick={(event) => ask("otherDays", event)}
-      >
-        {t("otherDays.action")}
-      </Button>
-      <Button variant="destructive" className="min-h-11" onClick={(event) => ask("end", event)}>
-        {t("end.action")}
-      </Button>
-
+    <div className="flex flex-col border-t pt-6 sm:flex-row">
       <AlertDialog open={isOpen} onOpenChange={isSaving ? undefined : setIsOpen}>
-        <AlertDialogContent finalFocus={openedFrom}>
+        <AlertDialogTrigger render={<Button variant="destructive" className="min-h-11" />}>
+          {t("action")}
+        </AlertDialogTrigger>
+        <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{title}</AlertDialogTitle>
-            <AlertDialogDescription>{description}</AlertDialogDescription>
+            <AlertDialogTitle>{t("title")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {hasUnsavedChanges ? `${t("laterGames")} ${t("unsaved")}` : t("laterGames")}
+            </AlertDialogDescription>
           </AlertDialogHeader>
-          <LastDayForm change={change} weeklyGame={weeklyGame} today={today} {...confirmation} />
+          <LastDayForm change={change} {...props} />
         </AlertDialogContent>
       </AlertDialog>
     </div>
   );
 }
 
-interface LastDayFormProps extends Omit<EndWeeklyGameProps, "groupId"> {
+interface LastDayFormProps extends Omit<EndWeeklyGameProps, "hasUnsavedChanges"> {
   change: ReturnType<typeof useChange>;
-  confirmLabel: string;
-  confirmVariant: "default" | "destructive";
-  next: string;
 }
 
 function LastDayForm({
   change: [isSaving, send],
+  groupId,
   weeklyGame: { id: seriesId, lastDay: openedLastDay },
   today,
-  confirmLabel,
-  confirmVariant,
-  next,
 }: LastDayFormProps) {
   const t = useTranslations();
   const moveOn = useMoveOn();
   const [isInputRefused, setIsInputRefused] = useState(false);
   const form = useForm({
     defaultValues: { lastDay: openedLastDay ?? today },
+    listeners: { onChange: () => setIsInputRefused(false) },
     onSubmit: ({ value: { lastDay } }) => {
       setIsInputRefused(false);
       send((owner) => endWeeklyGame(owner, { seriesId, lastDay }), {
-        worked: () => moveOn(next),
+        worked: () => moveOn(`/group/${groupId}`),
         input: () => setIsInputRefused(true),
       });
     },
@@ -140,11 +105,11 @@ function LastDayForm({
         <AlertDialogCancel disabled={isSaving}>{t("common.actions.cancel")}</AlertDialogCancel>
         <AlertDialogAction
           type="submit"
-          variant={confirmVariant}
+          variant="destructive"
           disabled={isSaving}
           focusableWhenDisabled
         >
-          {confirmLabel}
+          {t("groups.weekly.end.confirm")}
         </AlertDialogAction>
       </AlertDialogFooter>
     </form>
