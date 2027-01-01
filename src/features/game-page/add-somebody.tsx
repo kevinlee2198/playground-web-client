@@ -10,6 +10,7 @@ import type { LogGameAthleteInput, NewAthleteInput } from "@/graphql/inputs.gene
 import { useChange } from "@/hooks/use-change";
 import { getFormatFromMetadata } from "@/lib/constants";
 import { isFocusLost } from "@/lib/focused-control";
+import { cn } from "@/lib/utils";
 import { UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
@@ -26,11 +27,12 @@ function newAthleteOf(athlete: LogGameAthleteInput): NewAthleteInput {
 
 interface AddSomebodyProps {
   game: GameDetailFragment;
-  team?: GameSideFragment;
+  side?: GameSideFragment;
   viewerId: string;
+  className?: string;
 }
 
-export function AddSomebody({ game, team, viewerId }: AddSomebodyProps) {
+export function AddSomebody({ game, side, viewerId, className }: AddSomebodyProps) {
   const t = useTranslations();
   const [isSending, send] = useChange();
   const addAthlete = useAddAthlete(send);
@@ -40,13 +42,19 @@ export function AddSomebody({ game, team, viewerId }: AddSomebodyProps) {
   const openerRef = useRef<HTMLButtonElement>(null);
   const boxRef = useRef<HTMLInputElement>(null);
 
-  const hasRoom = team
-    ? team.athletes.length < placesOnSide(getFormatFromMetadata(game.metadata) ?? undefined)
+  const isTeamGame = game.participationType === ParticipationType.TEAM;
+  const places = isTeamGame
+    ? placesOnSide(getFormatFromMetadata(game.metadata) ?? undefined)
+    : 1;
+  const hasRoom = side
+    ? side.athletes.length < places
     : game.sides.length < SIDES_IN_SINGLES;
   const isOffered = game.recording !== null && game.canAddParticipants && hasRoom;
-  const title = team
+  const title = side
     ? t("game.participants.addSomebodyTo", {
-        teamName: sideName(team, ParticipationType.TEAM, t),
+        teamName: isTeamGame
+          ? sideName(side, ParticipationType.TEAM, t)
+          : t("game.played.side", { number: game.sides.indexOf(side) + 1 }),
       })
     : t("game.participants.addSomebody");
   const idsInGame = new Set(
@@ -66,7 +74,7 @@ export function AddSomebody({ game, team, viewerId }: AddSomebodyProps) {
 
   function add({ athlete }: ChosenPerson): void {
     addAthlete(
-      { gameId: game.id, sideId: team?.id, athlete: newAthleteOf(athlete) },
+      { gameId: game.id, sideId: side?.id, athlete: newAthleteOf(athlete) },
       () => setIsOpen(false),
       () => setRefusals((count) => count + 1),
     );
@@ -80,7 +88,7 @@ export function AddSomebody({ game, team, viewerId }: AddSomebodyProps) {
           variant="ghost"
           onClick={open}
           aria-label={title}
-          className="min-h-11"
+          className={cn("min-h-11", className)}
         >
           <UserPlus data-icon="inline-start" aria-hidden="true" />
           {t("game.participants.addSomebody")}

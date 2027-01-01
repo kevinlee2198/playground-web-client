@@ -263,7 +263,7 @@ export function TeamCard({
           )}
 
           {currentUserId !== null ? (
-            <AddSomebody game={game} team={team} viewerId={currentUserId} />
+            <AddSomebody game={game} side={team} viewerId={currentUserId} />
           ) : null}
 
           {cannot.length > 0 ? (

@@ -26,6 +26,7 @@ import { SinglesList } from "@/features/game-page/singles-list";
 import { toast } from "@/components/ui/toast";
 import {
   MADE_UP_TOKEN,
+  mockGame,
   mockGuest,
   mockSingles,
   mockUserRef,
@@ -43,7 +44,7 @@ type Props = Parameters<typeof SinglesList>[0];
 
 function renderList(overrides: Partial<Props> = {}) {
   const props: Props = {
-    game: { id: "1", shareToken: MADE_UP_TOKEN },
+    game: mockGame({ id: "1", shareToken: MADE_UP_TOKEN }),
     sides: [bobsSide],
     currentUserId: "1",
     isComing: false,
@@ -70,7 +71,7 @@ describe("SinglesList", () => {
     expect(screen.getByText("Join Game")).toBeTruthy();
     rerender(
       <SinglesList
-        game={{ id: "1", shareToken: null }}
+        game={mockGame({ id: "1" })}
         sides={[mine]}
         currentUserId="1"
         isComing={false}
@@ -220,7 +221,7 @@ describe("SinglesList", () => {
       ["leaving is not offered any more", "Leave Game", { canLeave: false }],
     ])("no longer asks when %s, also when it is offered again", async (_when, name, change) => {
       const props: Props = {
-        game: { id: "1", shareToken: null },
+        game: mockGame({ id: "1" }),
         sides: [bobsSide, mine],
         currentUserId: "1",
         isComing: false,
