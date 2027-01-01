@@ -557,11 +557,17 @@ test.describe("League Page", () => {
     const long = "Northside Wanderers and Friends";
     const unbroken = "Donaudampfschifffahrtsgesellschaft";
     const played = { gamesPlayed: 12, wins: 10, ties: 1, losses: 1, points: null, winPct: 1 };
+    const division = { id: "5", name: `${unbroken} of the North`, canDelete: false };
     answerLeague(next, {
       name: `${unbroken} League`,
       seasons: {
         edges: [
-          { node: mockSeason({ name: `The season of the ${long} in 2027` }) },
+          {
+            node: mockSeason({
+              name: `The season of the ${long} in 2027`,
+              divisions: [division],
+            }),
+          },
           { node: mockSeason({ id: "70", name: "Spring 2026" }) },
         ],
       },
@@ -575,14 +581,17 @@ test.describe("League Page", () => {
         }),
       ],
       tables: [
-        mockSeasonTable([
-          mockStandingsRow(long, { ...played, aheadBy: "HEAD_TO_HEAD" }),
-          mockStandingsRow(unbroken, { ...played, rank: 12 }),
-        ]),
+        mockSeasonTable(
+          [
+            mockStandingsRow(long, { ...played, aheadBy: "HEAD_TO_HEAD" }),
+            mockStandingsRow(unbroken, { ...played, rank: 12 }),
+          ],
+          division,
+        ),
       ],
-      teams: [mockSeasonTeam({ name: unbroken, color: "red" })],
+      teams: [mockSeasonTeam({ name: unbroken, color: "red", division })],
     });
-    await page.goto(LEAGUE);
+    await page.goto(`${LEAGUE}?division=5`);
     await expect(page.getByText("Not confirmed yet")).toBeVisible();
     expect(await scrollsSideways(page)).toBe(false);
 
