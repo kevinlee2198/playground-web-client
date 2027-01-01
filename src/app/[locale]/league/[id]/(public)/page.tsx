@@ -79,7 +79,7 @@ async function readOwnTeams(variables: SeasonPartProps): OwnTeamsRead {
   );
 }
 
-async function marked(ownTeams: OwnTeamsRead): Promise<OwnTeamFragment[]> {
+async function teamsOrNone(ownTeams: OwnTeamsRead): Promise<OwnTeamFragment[]> {
   const read = await ownTeams;
   return read.kind === "loaded" ? read.data : [];
 }
@@ -242,7 +242,7 @@ function seasonPart(part: ReactNode) {
 }
 
 async function DivisionChoice({ divisions, ownTeams }: DivisionChoiceProps) {
-  const own = await marked(ownTeams);
+  const own = await teamsOrNone(ownTeams);
   return <DivisionSelect divisions={ownDivisionsFirst(divisions, ({ id }) => id, own)} />;
 }
 
@@ -260,7 +260,7 @@ async function TablePart({
       { leagueId, seasonId },
       ({ league }) => league?.season?.tables,
     ),
-    marked(ownTeams),
+    teamsOrNone(ownTeams),
   ]);
   if (tables.kind !== "loaded") {
     return <PageLoadError headingId={HEADING_ID} changesWith={shownPart({ seasonId, divisionId })} />;
@@ -280,7 +280,7 @@ async function TeamsPart({ forMembers, ownTeams, ...props }: TeamsPartProps) {
   const seasonId = season.id;
   const [teams, own] = await Promise.all([
     loadSeasonTeams({ leagueId, seasonId, forMembers }),
-    marked(ownTeams),
+    teamsOrNone(ownTeams),
   ]);
   if (teams.kind !== "loaded") {
     return <PageLoadError headingId={HEADING_ID} changesWith={shownPart({ seasonId, divisionId })} />;

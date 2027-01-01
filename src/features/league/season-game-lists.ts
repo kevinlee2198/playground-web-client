@@ -17,12 +17,12 @@ export function seasonGameLists({
   leagueId,
   seasonId,
   timezone,
-  ...of
+  ...narrowedTo
 }: SeasonGamesOf): Record<"coming" | "underWay" | "earlier", SeasonGameList> {
   const startOfToday = Temporal.Now.zonedDateTimeISO(timezone).startOfDay().toInstant();
   const beforeToday = {
     startBefore: startOfToday.subtract({ milliseconds: 1 }).toString(),
-    ...of,
+    ...narrowedTo,
   };
   const season = { leagueId, seasonId };
 
@@ -31,7 +31,7 @@ export function seasonGameLists({
       ...season,
       sort: GameSort.SCHEDULED_AT_ASC,
       first: 20,
-      filter: { startAfter: startOfToday.toString(), ...of },
+      filter: { startAfter: startOfToday.toString(), ...narrowedTo },
     },
     underWay: {
       ...season,
