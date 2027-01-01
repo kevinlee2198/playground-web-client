@@ -1,6 +1,7 @@
 import { PageLoadError } from "@/components/playground/page-load-error";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { GameCardGrid } from "@/features/game/game-card-grid";
+import { GroupStatus } from "@/graphql/enums.generated";
 import { Link } from "@/i18n/navigation";
 import { getTranslations } from "next-intl/server";
 import { ComingGames } from "./coming-games";
@@ -10,6 +11,7 @@ import { NoGames } from "./no-games";
 import { loadGroupDates } from "./reads/load-group-dates";
 import { loadGroupGames } from "./reads/load-group-games";
 import { loadWeeklyGames } from "./reads/load-weekly-games";
+import { todayAt } from "./today-at";
 
 export interface GroupPartProps {
   group: NonNullable<GroupPageQuery["group"]>;
@@ -18,22 +20,20 @@ export interface GroupPartProps {
 
 export async function NextPart({ group, headingId }: GroupPartProps) {
   const lists = groupGameLists(group);
-  const [underWay, dates, allWeeklyGames] = await Promise.all([
+  const [underWay, dates, running] = await Promise.all([
     loadGroupGames(lists.underWay),
     loadGroupDates(lists.dates),
-    loadWeeklyGames({ groupId: group.id }),
+    group.status === GroupStatus.ARCHIVED ? null : loadWeeklyGames({ groupId: group.id }),
   ]);
   if (
     underWay.kind !== "loaded" ||
     dates.kind !== "loaded" ||
-    allWeeklyGames.kind !== "loaded"
+    (running && running.kind !== "loaded")
   ) {
     return <PageLoadError headingId={headingId} />;
   }
 
-  const weeklyGames = allWeeklyGames.data.edges
-    .map(({ node }) => node)
-    .filter(({ canAlwaysIn }) => canAlwaysIn);
+  const weeklyGames = running?.data.edges.map(({ node }) => node) ?? [];
   if (
     underWay.data.edges.length === 0 &&
     dates.data.edges.length === 0 &&
@@ -69,6 +69,7 @@ export async function NextPart({ group, headingId }: GroupPartProps) {
         firstPage={dates.data}
         sportOfGroup={group.sportType}
         weeklyGames={weeklyGames}
+        today={todayAt(group.timezone)}
       />
     </div>
   );

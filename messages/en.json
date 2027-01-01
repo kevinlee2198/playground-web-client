@@ -3,6 +3,7 @@
     "title": "Playground",
     "actions": {
       "save": "Save",
+      "add": "Add",
       "cancel": "Cancel",
       "edit": "Edit",
       "delete": "Delete",
@@ -1001,7 +1002,6 @@
       "invalidUrl": "Please enter a valid URL",
       "resolve": "Preview",
       "resolving": "Resolving link…",
-      "confirm": "Add",
       "adding": "Adding…",
       "previewTitle": "Preview",
       "previewImage": "Link preview"
@@ -1144,7 +1144,31 @@
         "length": "Length in minutes",
         "checkDays": "Check the days and the dates."
       },
+      "change": {
+        "touches": "{count, plural, one {{games} changes too, and the people in it} other {{games} change too, and the people in them}} are told of a new time or place.",
+        "leaves": "What was changed by hand on {games} stays.",
+        "teamsKeepFormat": "A game that has teams keeps its format."
+      },
+      "skip": {
+        "title": "No game on",
+        "date": "Date",
+        "cancelInstead": "For a game that is already there, cancel the game.",
+        "chooseAnother": "There would be no game on that date anyway. Choose another one."
+      },
+      "end": {
+        "action": "End the weekly game",
+        "title": "End this weekly game?",
+        "laterGames": "Later games that somebody is in are cancelled, and the people in them are told. The other later games are removed.",
+        "confirm": "End",
+        "checkDay": "Choose today or a later day."
+      },
+      "otherDays": {
+        "action": "Change the days",
+        "title": "Change the days?",
+        "description": "This weekly game ends when you continue, even if you don't save the new one. The form for the new one is filled in already. Nobody is always in the new one yet."
+      },
       "then": "{weeks, plural, =1 {Then every {days}} other {Then every second week on {days}}}. Answers open two weeks before.",
+      "every": "{weeks, plural, =1 {Every {days}} other {Every second week on {days}}}. Answers open two weeks before.",
       "from": "{weeks, plural, =1 {Every {days}} other {Every second week on {days}}} from {day}. Answers open two weeks before.",
       "until": "{weeks, plural, =1 {Every {days}} other {Every second week on {days}}} until {day}. Answers open two weeks before.",
       "day": {

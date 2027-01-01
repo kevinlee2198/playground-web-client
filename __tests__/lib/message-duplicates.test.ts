@@ -26,6 +26,10 @@ const ALLOWED: { keys: string[]; reason: string }[] = [
     reason: "a button; the question asked before ending the link",
   },
   {
+    keys: ["groups.weekly.otherDays.action", "groups.weekly.otherDays.title"],
+    reason: "a button; the question asked before ending the old weekly game",
+  },
+  {
     keys: [
       "follow.following",
       "follow.followingLabel",

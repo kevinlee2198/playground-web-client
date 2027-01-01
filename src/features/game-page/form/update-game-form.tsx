@@ -27,6 +27,7 @@ import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { z } from "zod";
 import { audienceChoices, homeIn } from "./audience-choices";
+import { changedCourt, changedValues } from "./changed-values";
 import {
   Consequence,
   InputRefused,
@@ -88,20 +89,6 @@ function buildDefaultValues(
 type GameValues = ReturnType<typeof buildDefaultValues>;
 
 const NOT_MOVED = { group: null as GroupToAddToFragment | null, isTakenOut: false };
-
-function changedValues<Values extends object>(opened: Values, value: Values): Partial<Values> {
-  const names = Object.keys(value) as (keyof Values)[];
-  return Object.fromEntries(
-    names
-      .filter((name) => (opened[name] ?? null) !== (value[name] ?? null))
-      .map((name) => [name, value[name] ?? null]),
-  ) as Partial<Values>;
-}
-
-function changedCourt({ place, court }: Partial<GameValues>, shown: string) {
-  if (place !== undefined) return shown || undefined;
-  return court === "" ? null : court;
-}
 
 function changedInput(
   gameId: string,

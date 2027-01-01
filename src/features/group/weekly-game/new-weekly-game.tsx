@@ -2,39 +2,49 @@
 
 import { useMoveOn } from "@/components/playground/arrival";
 import { sportInput } from "@/features/game-page/form/sport-input";
+import type { SportType } from "@/graphql/enums.generated";
 import { useChange } from "@/hooks/use-change";
 import { placeInputOf } from "@/lib/place";
 import { useState } from "react";
 import { createWeeklyGame } from "./actions";
+import { filledInFrom } from "./filled-in";
 import { WeeklyGameForm, type WeeklyGameValues } from "./weekly-game-form";
-import type { NewWeeklyGamePageQuery } from "./weekly-game-pages.generated";
+import type { NewWeeklyGamePageQuery, WeeklyGameDetailsFragment } from "./weekly-game-pages.generated";
 
 interface NewWeeklyGameProps {
   group: Pick<NonNullable<NewWeeklyGamePageQuery["group"]>, "id" | "sportType">;
+  ended?: WeeklyGameDetailsFragment | null;
   today: string;
+  firstDay: string;
 }
 
-export function NewWeeklyGame({ group, today }: NewWeeklyGameProps) {
-  const moveOn = useMoveOn();
-  const [isSaving, send] = useChange();
-  const [requestId] = useState(() => crypto.randomUUID());
-  const [isInputRefused, setIsInputRefused] = useState(false);
-  const [opened] = useState<WeeklyGameValues>(() => ({
+function emptyValues(sportType: SportType | null, firstDay: string): WeeklyGameValues {
+  return {
     name: "",
-    sportType: group.sportType,
+    sportType,
     format: undefined,
     rules: {},
     days: [],
     everyWeeks: 1,
-    firstDay: today,
+    firstDay,
     hasLastDay: false,
-    lastDay: today,
+    lastDay: firstDay,
     startTime: "19:00",
     durationMinutes: 90,
     places: undefined,
     place: null,
     court: "",
-  }));
+  };
+}
+
+export function NewWeeklyGame({ group, ended, today, firstDay }: NewWeeklyGameProps) {
+  const moveOn = useMoveOn();
+  const [isSaving, send] = useChange();
+  const [requestId] = useState(() => crypto.randomUUID());
+  const [isInputRefused, setIsInputRefused] = useState(false);
+  const [opened] = useState(() =>
+    ended ? filledInFrom(ended, firstDay) : emptyValues(group.sportType, firstDay),
+  );
 
   function create(values: WeeklyGameValues) {
     setIsInputRefused(false);
