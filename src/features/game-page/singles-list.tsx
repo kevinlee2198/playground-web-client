@@ -70,7 +70,7 @@ export function SinglesList({
   const losesScoreOnLeaving = !isLogged && viewerSide?.score != null;
 
   function canRemove(side: GameSideFragment): boolean {
-    if (isComing && side === viewerSide) return false;
+    if ((isComing || isLogged) && side === viewerSide) return false;
     return canManageParticipants || side.athletes.some(({ broughtByViewer }) => broughtByViewer);
   }
 
