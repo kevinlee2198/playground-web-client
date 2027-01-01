@@ -51,6 +51,26 @@ test("somebody who is signed out is asked to sign in, at the same address", asyn
   await openWithoutSession(page, "/en/league/new");
 });
 
+test("only who runs the league is offered to add teams, and only while the season runs", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  const add = teamsPanel(page).getByRole("button", { name: "Add teams" });
+  const isOver = { seasons: { edges: [{ node: mockSeason({ status: "COMPLETED" }) }] } };
+  answerTeams(next, () => ["Reds"]);
+
+  for (const [league, offered] of [
+    [ORGANIZER, 1],
+    [{ viewerMember: ORGANIZER.viewerMember }, 0],
+    [{ ...ORGANIZER, ...isOver }, 0],
+  ] as const) {
+    answerLeague(next, league);
+    await page.goto("/en/league/7?tab=teams");
+    await expect(teamsPanel(page).getByRole("listitem")).toHaveText(["Reds"]);
+    await expect(add).toHaveCount(offered);
+  }
+});
+
 test("the league is there after the first step, and its teams are typed on its page", async ({
   authenticatedPage: page,
   next,
