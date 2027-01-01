@@ -64,11 +64,15 @@ export function SidePeopleField({
   const describedBy = isInvalid && errorId;
 
   function choose(person: ChosenPerson, nextToFocus?: HTMLElement) {
+    const topOfNext = () => nextToFocus?.getBoundingClientRect().top ?? 0;
+    const topBefore = topOfNext();
     flushSync(() => {
       onChange([...people, person]);
       onTextChange("");
       setJustAdded(person);
     });
+    const moved = topOfNext() - topBefore;
+    if (boxRef.current && moved !== 0) window.scrollBy({ top: moved, behavior: "instant" });
     const added = listRef.current?.querySelector<HTMLElement>("li:last-child button");
     const box = boxRef.current;
     (box ? (nextToFocus ?? box) : added)?.focus();

@@ -271,6 +271,21 @@ test("the keyboard chooses several of the group's people, and keeps its place wh
   await expect(teamTwo.getByRole("list", { name: "Sunday Tennis" })).toBeVisible();
 });
 
+test("the group's people stay in place, so that a double press chooses only one of them", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  answerViewer(next);
+  answerGroupsToAddTo(next, [tuesdayHoops]);
+  answerPlayedInGroup(next, groupPeople);
+  await page.goto(`${ADDRESS}?group=group-1`);
+  const teamTwo = side(page, "Team 2");
+  await teamTwo.getByRole("button", { name: "Kim", exact: true }).dblclick();
+
+  await expect(teamTwo.getByRole("button", { name: /^Remove / })).toHaveCount(1);
+  await expect(teamTwo.getByRole("button", { name: "Remove Kim" })).toBeVisible();
+});
+
 test("Enter in the court does not save a game that is not finished", async ({
   authenticatedPage: page,
   next,
