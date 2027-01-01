@@ -143,6 +143,24 @@ test("an organizer makes a weekly game, is always in, and cancels one evening", 
   await expect(panel.getByRole("button", { name: "I'm in" })).toHaveCount(1);
 });
 
+test("an organizer who chose no day is taken to the days", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  answerNewWeeklyGamePage(next);
+  await page.goto(`${GROUP}/weekly-game`);
+  const save = page.getByRole("button", { name: "Save" });
+  await waitUntilLive(save);
+  await page.getByPlaceholder("Select a format").click();
+  await page.getByRole("option", { name: "5v5" }).click();
+  await expect(page.getByRole("option")).toHaveCount(0);
+  await save.click();
+
+  await expect(page.getByText("Choose at least one day.")).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("checkbox", { name: "Monday" })).toBeFocused();
+});
+
 test("a member does not find the form for a weekly game", async ({
   authenticatedPage: page,
   next,

@@ -154,5 +154,5 @@ export function showFirstComplaint(
   const control = form?.querySelector<HTMLElement>("[aria-invalid=true], button[data-invalid]");
   if (!control) return;
   control.focus({ preventScroll: true });
-  scrollToComplaint(control.closest("[data-slot=field]"));
+  scrollToComplaint(control.closest("[data-slot=field], [data-slot=field-set]"));
 }
