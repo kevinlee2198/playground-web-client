@@ -111,7 +111,10 @@ export function SidePeopleField({
               spellCheck={false}
               placeholder={t("game.played.searchOrType")}
               value={text}
-              onChange={({ target }) => onTextChange(target.value)}
+              onChange={({ target }) => {
+                onTextChange(target.value);
+                setJustAdded(null);
+              }}
               aria-invalid={isInvalid}
               aria-describedby={describedBy}
             />

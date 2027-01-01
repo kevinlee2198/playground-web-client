@@ -364,7 +364,17 @@ describe("the people of a side", () => {
     expect(announced()).toBe("Jamie added");
   });
 
-  it("offer Add me on each team with room while the person is on none", async () => {
+  it("are read out again when the next one has the same name", async () => {
+    await open("Basketball", "5v5");
+    await addTyped("Team 2", "Sam");
+    const announced = side("Team 2").getByText("Sam added");
+    search("Team 2", "Sam");
+    expect(announced).toBeEmptyDOMElement();
+    await addTyped("Team 2", "Sam");
+    expect(announced).toHaveTextContent("Sam added");
+  });
+
+  it("offer Add me on each team with room while the person is on none",async () => {
     await open("Tennis", "Singles");
     await addTyped("Side 2", "Kim");
     expect(screen.queryByRole("button", { name: "Add me" })).not.toBeInTheDocument();
