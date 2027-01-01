@@ -32,7 +32,7 @@ vi.mock("@/i18n/navigation", () => ({
 
 import { NextPart } from "@/features/group/next-part";
 import { ResultsPart } from "@/features/group/results-part";
-import { GameStatus } from "@/graphql/enums.generated";
+import { GameStatus, GroupStatus } from "@/graphql/enums.generated";
 import { mockGameCard, mockGameList } from "../../../tests/fixtures/mock-data/game-cards";
 import { mockGroup, mockGroupDate, mockGroupDates } from "../../../tests/fixtures/mock-data/group-page";
 import { mockWeeklyGame, mockWeeklyGames } from "../../../tests/fixtures/mock-data/weekly-games";
@@ -111,22 +111,33 @@ it.each([
   expect(links()).toEqual(offered);
 });
 
-it("shows the weekly games that still run under the dates, also while they have no game", async () => {
+it("shows every weekly game the server gives under the dates, also while they have no game", async () => {
   reads.loadGroupGames.mockResolvedValue(loaded(mockGameList([])));
   reads.loadGroupDates.mockResolvedValue(loaded(mockGroupDates([])));
   reads.loadWeeklyGames.mockResolvedValue(
     loaded(
       mockWeeklyGames([
-        mockWeeklyGame({ name: "Running" }),
-        mockWeeklyGame({ id: "series-2", name: "Ended", canAlwaysIn: false }),
+        mockWeeklyGame({ name: "Thursday run" }),
+        mockWeeklyGame({ id: "series-2", name: "Sunday run", canAlwaysIn: false }),
       ]),
     ),
   );
   await show(NextPart);
 
-  expect(screen.getByRole("heading", { name: "Running" })).toBeInTheDocument();
-  expect(screen.queryByText("Ended")).not.toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Thursday run" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Sunday run" })).toBeInTheDocument();
   expect(screen.queryByText("No games yet.")).not.toBeInTheDocument();
+});
+
+it("shows no weekly games in a closed group, and does not ask for them", async () => {
+  reads.loadGroupGames.mockResolvedValue(loaded(mockGameList([])));
+  reads.loadGroupDates.mockResolvedValue(loaded(mockGroupDates([])));
+  reads.loadWeeklyGames.mockResolvedValue(loaded(mockWeeklyGames([mockWeeklyGame()])));
+  await show(NextPart, { status: GroupStatus.ARCHIVED });
+
+  expect(screen.getByText("No games yet.")).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Thursday run" })).not.toBeInTheDocument();
+  expect(reads.loadWeeklyGames).not.toHaveBeenCalled();
 });
 
 it.each([

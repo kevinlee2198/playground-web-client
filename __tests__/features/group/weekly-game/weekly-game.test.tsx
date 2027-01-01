@@ -20,7 +20,12 @@ type Overrides = Parameters<typeof mockWeeklyGame>[0];
 type Answered = React.ComponentProps<typeof WeeklyGame>["answered"];
 
 const shown = (overrides: Overrides, answered: Answered = {}) => (
-  <WeeklyGame weeklyGame={mockWeeklyGame(overrides)} answered={answered} />
+  <WeeklyGame
+    groupId="group-1"
+    weeklyGame={mockWeeklyGame(overrides)}
+    answered={answered}
+    today="2031-01-07"
+  />
 );
 const show = (overrides: Overrides = {}) => renderWithMessages(shown(overrides));
 const alwaysIn = () => screen.getByRole("switch", { name: "Always in" });
@@ -45,6 +50,11 @@ it.each<[string, Overrides, string]>([
     "the first day while there is no game",
     { comingGames: [], firstDay: "2031-03-06" },
     "Every Thursday from March 6, 2031.",
+  ],
+  [
+    "no first day that has passed while there is no game",
+    { comingGames: [], firstDay: "2031-01-02" },
+    "Every Thursday.",
   ],
   ["the last day", { lastDay: "2031-05-29" }, "Every Thursday until May 29, 2031."],
 ])("says %s", (_what, overrides, sentence) => {
@@ -165,9 +175,25 @@ it("keeps the keyboard's place when nobody is always in any more", async () => {
   await waitFor(() => expect(screen.getByRole("heading", { name: "Thursday run" })).toHaveFocus());
 });
 
+it("leads an organizer to the weekly game's own page", () => {
+  show({ canUpdate: true });
+
+  expect(screen.getByRole("link", { name: "Edit Thursday run" })).toHaveAttribute(
+    "href",
+    "/group/group-1/weekly-game/series-1",
+  );
+});
+
 it("shows a member none of that", () => {
   show({ ...withRegulars, canUpdate: false });
 
   expect(screen.queryByText("Who is always in")).not.toBeInTheDocument();
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  expect(screen.queryByRole("link")).not.toBeInTheDocument();
+});
+
+it("offers Always in only to who may say it", () => {
+  show({ canAlwaysIn: false });
+
+  expect(screen.queryByRole("switch")).not.toBeInTheDocument();
 });

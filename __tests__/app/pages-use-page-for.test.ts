@@ -17,6 +17,7 @@ const PAGES: Record<string, Needs | { neither: string }> = {
   "[locale]/game/[id]/page.tsx": "anyone",
   "[locale]/games/page.tsx": "person",
   "[locale]/group/[id]/page.tsx": "person",
+  "[locale]/group/[id]/weekly-game/[seriesId]/page.tsx": "person",
   "[locale]/group/[id]/weekly-game/page.tsx": "person",
   "[locale]/group/new/page.tsx": "person",
   "[locale]/join/[token]/page.tsx": "anyone",
