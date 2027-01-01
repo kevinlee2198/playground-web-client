@@ -22,7 +22,6 @@ describeChange("createGroup", {
   document: CreateGroupDocument,
   answer: { createGroup: { __typename: "CreateGroupResponse", group: { id: "7" } } },
   input: newGroup,
-  refreshes: false,
   checksInput: true,
 });
 

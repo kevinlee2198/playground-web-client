@@ -1,8 +1,12 @@
 import type { Page } from "@playwright/test";
 import { CreateGroupDocument } from "@/features/group/actions.generated";
+import { MyGroupsDocument } from "@/features/group/reads/my-groups.generated";
+import { MyLeaguesDocument } from "@/features/league/reads/my-leagues.generated";
 import { answer } from "../fixtures/graphql-mock";
 import { answerGroup, answerGroupGames } from "../fixtures/group-answers";
 import { waitUntilLive } from "../fixtures/live-control";
+import { mockMyGroups } from "../fixtures/mock-data/group-page";
+import { mockMyLeagues } from "../fixtures/mock-data/league";
 import { scrollsSideways } from "../fixtures/scrolls-sideways";
 import { openWithoutSession } from "../fixtures/sign-in-state";
 import { expect, test } from "../fixtures/test-fixtures";
@@ -56,6 +60,41 @@ test("a missing name stands at the field, and a group with a name opens its page
   await expect(page).toHaveURL(/\/en\/group\/group-1$/);
   await expect(page.getByText("No games yet.")).toBeVisible();
   expect(sent).toHaveLength(1);
+});
+
+test("somebody who goes back from a new group finds it among their groups", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  let groups: Parameters<typeof mockMyGroups>[0] = [];
+  next.onFetch(answer(MyGroupsDocument, () => ({ data: { myGroups: mockMyGroups(groups) } })));
+  next.onFetch(answer(MyLeaguesDocument, () => ({ data: { myLeagues: mockMyLeagues([]) } })));
+  next.onFetch(
+    answer(CreateGroupDocument, () => {
+      groups = [{}];
+      return {
+        data: {
+          createGroup: { __typename: "CreateGroupResponse" as const, group: { id: "group-1" } },
+        },
+      };
+    }),
+  );
+  answerGroup(next, { canUpdate: true, canLeave: false });
+  answerGroupGames(next);
+  await page.goto("/en/games?tab=groups");
+  const start = page.getByRole("link", { name: "Start a group" });
+  await waitUntilLive(start);
+  await start.click();
+  await waitUntilLive(startButton(page));
+  await page.getByRole("textbox", { name: /^Name/ }).fill("Tuesday Hoops");
+  await startButton(page).click();
+  await expect(page.getByText("No games yet.")).toBeVisible();
+
+  await page.goBack();
+  await expect(startButton(page)).toBeVisible();
+  await page.goBack();
+
+  await expect(page.getByRole("link", { name: /Tuesday Hoops/ })).toBeVisible();
 });
 
 test("the form fits on a phone", async ({ authenticatedPage: page }) => {

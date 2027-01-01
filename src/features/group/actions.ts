@@ -11,7 +11,9 @@ import {
 } from "./actions.generated";
 
 export async function createGroup(owner: Owner, input: CreateGroupInput) {
-  return change(owner, CreateGroupDocument, { input });
+  const outcome = await change(owner, CreateGroupDocument, { input });
+  if (outcome.kind === "worked") refresh();
+  return outcome;
 }
 
 export async function renameGroup(owner: Owner, groupId: string, name: string) {
