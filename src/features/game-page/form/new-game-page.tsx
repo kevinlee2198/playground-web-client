@@ -21,12 +21,11 @@ interface NewGamePageProps {
 export function NewGamePage({ way, children }: NewGamePageProps) {
   const t = useTranslations("game");
   const asked = useSearchParams();
-  const kept = new URLSearchParams(
-    ["venue", "group"].flatMap((name) => {
-      const value = asked.get(name);
-      return value ? [[name, value]] : [];
-    }),
-  );
+  const kept = new URLSearchParams();
+  for (const name of ["venue", "group"]) {
+    const value = asked.get(name);
+    if (value) kept.set(name, value);
+  }
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">

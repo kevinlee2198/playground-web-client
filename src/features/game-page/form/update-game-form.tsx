@@ -38,7 +38,7 @@ import { GameRuleField, GameRulesSection } from "./game-rule-fields";
 import { GroupFieldReadHere } from "./group-field";
 import { PlaceFields } from "./place-fields";
 import { StatEntryModeRadioGroup } from "./stat-entry-mode-radio-group";
-import { VisibilityRadioGroup } from "./visibility-radio-group";
+import { VisibilityField } from "./visibility-field";
 
 interface UpdateGameFormProps {
   change: ReturnType<typeof useChange>;
@@ -360,7 +360,7 @@ export function UpdateGameForm({
           return (
             <div>
               {canChoose ? (
-                <VisibilityRadioGroup
+                <VisibilityField
                   home={homeAfter}
                   choices={audienceChoices(homeAfter.belongsTo, isRecorded)}
                   value={visibility}

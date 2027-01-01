@@ -7,7 +7,6 @@ import {
   FormTextareaField,
   FormTextField,
 } from "@/components/ui/form-field";
-import { GameAudience } from "@/features/game/game-audience";
 import { gamePath } from "@/features/game/game-link";
 import { enteredNameOf } from "@/features/game/score/side-name";
 import { logGame } from "@/features/game-page/actions";
@@ -36,7 +35,7 @@ import {
   showFirstComplaint,
   SportField,
 } from "./game-form-fields";
-import { GroupField, GroupFieldReadHere } from "./group-field";
+import { GroupField } from "./group-field";
 import { GroupGamesOfDay } from "./group-games-of-day";
 import { PlaceFields } from "./place-fields";
 import { PlayedDayField, useToday } from "./played-day-field";
@@ -50,7 +49,7 @@ import {
   playedGameInput,
 } from "./played-game";
 import { SidePeopleField } from "./side-people-field";
-import { VisibilityRadioGroup } from "./visibility-radio-group";
+import { VisibilityField } from "./visibility-field";
 
 function emptyScoreOf(sport: SportType): ScoreDraft | null {
   return draftOf(SportTypeConfig[sport].score, null, null, null);
@@ -160,16 +159,13 @@ export function PlayedGameForm({
   function changeGroup(chosen: GroupToAddToFragment | null) {
     if (chosen?.id === group?.id) return;
     form.setFieldValue("group", chosen);
-    const names: string[] = [];
     for (const [index, { people }] of sides.entries()) {
-      const gone = people.filter(({ athlete }) => athlete.memberId);
-      if (gone.length === 0) continue;
-      names.push(...gone.map(({ name }) => name));
-      form.setFieldValue(
-        `sides[${index}].people`,
-        people.filter((person) => !gone.includes(person)),
-      );
+      const staying = people.filter(({ athlete }) => !athlete.memberId);
+      if (staying.length < people.length) form.setFieldValue(`sides[${index}].people`, staying);
     }
+    const names = sides.flatMap(({ people }) =>
+      people.filter(({ athlete }) => athlete.memberId).map(({ name }) => name),
+    );
     setTakenOff(
       group && names.length > 0
         ? t("game.played.onlyInOtherGroup", { group: group.name, names: formatter.list(names) })
@@ -208,23 +204,17 @@ export function PlayedGameForm({
       ) : null}
 
       <form.Field name="group">
-        {(field) => {
-          const props = {
-            value: field.state.value,
-            onChange: changeGroup,
-            readOnly: isSaving,
-          };
-          return (
-            <div>
-              {groups ? (
-                <GroupField groups={groups} {...props} />
-              ) : (
-                <GroupFieldReadHere {...props} />
-              )}
-              <Consequence>{takenOff}</Consequence>
-            </div>
-          );
-        }}
+        {(field) => (
+          <div>
+            <GroupField
+              groups={groups}
+              value={field.state.value}
+              onChange={changeGroup}
+              readOnly={isSaving}
+            />
+            <Consequence>{takenOff}</Consequence>
+          </div>
+        )}
       </form.Field>
 
       <form.Field name="day">
@@ -336,19 +326,15 @@ export function PlayedGameForm({
       </form.Field>
 
       <form.Field name="visibility">
-        {(field) =>
-          choices.length > 1 ? (
-            <VisibilityRadioGroup
-              home={home}
-              choices={choices}
-              value={visibility}
-              onChange={field.handleChange}
-              disabled={isSaving}
-            />
-          ) : (
-            <GameAudience game={{ ...home, visibility }} />
-          )
-        }
+        {(field) => (
+          <VisibilityField
+            home={home}
+            choices={choices}
+            value={visibility}
+            onChange={field.handleChange}
+            disabled={isSaving}
+          />
+        )}
       </form.Field>
 
       {isInputRefused ? <InputRefused>{t("game.played.checkGame")}</InputRefused> : null}

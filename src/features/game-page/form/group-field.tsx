@@ -26,6 +26,13 @@ interface GroupFieldProps {
 
 export function GroupField({
   groups,
+  ...props
+}: GroupFieldProps & { groups: GroupToAddToFragment[] | null }) {
+  return groups ? <GroupSelect groups={groups} {...props} /> : <GroupFieldReadHere {...props} />;
+}
+
+function GroupSelect({
+  groups,
   value,
   onChange,
   readOnly,
@@ -82,7 +89,7 @@ export function GroupFieldReadHere({
   );
 
   return (
-    <GroupField groups={firstPage} {...props}>
+    <GroupSelect groups={firstPage} {...props}>
       {failure ? (
         <LoadError
           headingId={LABEL_ID}
@@ -94,6 +101,6 @@ export function GroupFieldReadHere({
       ) : (
         <LoadingStatus loading label={t("loading")} />
       )}
-    </GroupField>
+    </GroupSelect>
   );
 }
