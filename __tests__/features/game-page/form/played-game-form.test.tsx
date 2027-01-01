@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { SportType } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
-import { foundPeople } from "../../../helpers/found-users";
+import { found, foundPeople } from "../../../helpers/found-users";
 import { BOSTON_COMMON_LINE, bostonCommon } from "../../../helpers/location-search";
 import { pickOption } from "../../../helpers/pick-option";
 import { renderWithMessages } from "../../../helpers/render-with-messages";
@@ -684,6 +684,24 @@ describe("the people of the group", () => {
     );
     expect(readGuests).toHaveBeenLastCalledWith({ search: "Pri", first: 5 }, signal);
     expect(readSearchUsers).toHaveBeenLastCalledWith({ input: { query: "Pri" }, first: 5 }, signal);
+  });
+
+  it.each([
+    ["the group", () => readGroupPeople.mockResolvedValue({ kind: "loaded", data: mockGroupPeople([memberPriya], "next") })],
+    ["earlier names", () => readGuests.mockResolvedValue({ kind: "loaded", data: { ...earlierNames("Prince").data, pageInfo: { hasNextPage: true, endCursor: "next" } } })],
+    ["accounts", () => readSearchUsers.mockResolvedValue(found("priya", "Priya", "next"))],
+  ])("are not all shown in a search when there are more of %s, and that is said", async (_where, answerWithMore) => {
+    await openInGroup();
+    search("Team 2", "Pri");
+    await side("Team 2").findByRole("list", { name: "Results" });
+    const more = "There are more. Type more of the name.";
+    expect(screen.queryByText(more)).not.toBeInTheDocument();
+
+    answerWithMore();
+    search("Team 2", "Pr");
+    expect(await side("Team 2").findByText(more)).toBeInTheDocument();
+    search("Team 2", "");
+    expect(screen.queryByText(more)).not.toBeInTheDocument();
   });
 
   it("are told apart in a search from a name of an earlier game", async () => {

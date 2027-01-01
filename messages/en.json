@@ -185,6 +185,7 @@
       "side": "Side {number, number}",
       "addPlayers": "Add Players",
       "searchOrType": "Search people or type a name…",
+      "moreFound": "There are more. Type more of the name.",
       "addNamed": "Add “{name}”",
       "nameNotAdded": "Add this name or clear it.",
       "addMe": "Add me",

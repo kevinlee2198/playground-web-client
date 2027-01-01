@@ -8,6 +8,7 @@ import { TYPED_NAME_MAX_LENGTH } from "@/lib/constants";
 import { UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type RefObject, useId, useMemo } from "react";
+import { Consequence } from "./game-form-fields";
 import { type GroupOfPeople, GroupPeople } from "./group-people";
 import type { ChosenPerson } from "./played-game";
 import { playerSearch } from "./search-players";
@@ -53,32 +54,37 @@ export function PlayerPicker({
       {hasRoom ? (
         <>
           <FieldLabel htmlFor={id}>{t("game.played.addPlayers")}</FieldLabel>
-          <PeopleSearch
-            text={text}
-            search={search}
-            renderPerson={({ username, ...person }) => (
-              <FoundPerson
-                name={person.name}
-                username={username}
-                group={person.athlete.memberId ? group?.name : undefined}
-                takenAs={chosenIds.has(person.id) ? t("search.chosen") : null}
-                onChoose={() => onChoose(person)}
+          <div>
+            <PeopleSearch
+              text={text}
+              search={search}
+              renderPerson={({ username, ...person }) => (
+                <FoundPerson
+                  name={person.name}
+                  username={username}
+                  group={person.athlete.memberId ? group?.name : undefined}
+                  takenAs={chosenIds.has(person.id) ? t("search.chosen") : null}
+                  onChoose={() => onChoose(person)}
+                />
+              )}
+            >
+              <Input
+                ref={boxRef}
+                id={id}
+                className="h-11"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder={t("game.played.searchOrType")}
+                value={text}
+                onChange={({ target }) => onTextChange(target.value)}
+                aria-invalid={errorId !== undefined || undefined}
+                aria-describedby={errorId}
               />
-            )}
-          >
-            <Input
-              ref={boxRef}
-              id={id}
-              className="h-11"
-              autoComplete="off"
-              spellCheck={false}
-              placeholder={t("game.played.searchOrType")}
-              value={text}
-              onChange={({ target }) => onTextChange(target.value)}
-              aria-invalid={errorId !== undefined || undefined}
-              aria-describedby={errorId}
-            />
-          </PeopleSearch>
+            </PeopleSearch>
+            <Consequence>
+              {typedName && search.hasMore ? t("game.played.moreFound") : null}
+            </Consequence>
+          </div>
         </>
       ) : null}
       {group ? (
