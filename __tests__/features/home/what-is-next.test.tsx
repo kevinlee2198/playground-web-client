@@ -95,6 +95,24 @@ it("says that it could not load, and reads the page again", () => {
   expect(refresh).toHaveBeenCalledOnce();
 });
 
+it.each([
+  ["their heading when they come", lists(), "Next games"],
+  ["the page's title when nothing is planned", { ...lists(), nextGames: { edges: [] } }, "Activity Feed"],
+])("gives the focus of Try again to %s", async (_where, data, heading) => {
+  const page = (read: Parameters<typeof WhatIsNext>[0]["read"]) => (
+    <main id="main-content">
+      <WhatIsNext read={read} />
+      <h1>Activity Feed</h1>
+    </main>
+  );
+  const { rerender } = renderWithMessages(page({ kind: "failed" }));
+  screen.getByRole("button", { name: "Try again" }).focus();
+
+  rerender(page({ kind: "loaded", data }));
+
+  await waitFor(() => expect(screen.getByRole("heading", { name: heading })).toHaveFocus());
+});
+
 describe("the next games", () => {
   it("lead to all games of the person", () => {
     show(lists());

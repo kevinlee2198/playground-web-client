@@ -1,41 +1,28 @@
 "use client";
 
 import { buttonVariants } from "@/components/ui/button-variants";
-import { TypographyH2 } from "@/components/ui/typography";
 import { GameCard } from "@/features/game/game-card";
 import { GameAnswer } from "@/graphql/enums.generated";
 import { Link, useRouter } from "@/i18n/navigation";
-import { focusHeading, focusPageTitle } from "@/lib/focus-heading";
+import { focusHeading } from "@/lib/focus-heading";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
-import { useLayoutEffect } from "react";
 import { NextGameLine } from "./next-game-line";
 import type { NextGamesQuery } from "./next-games.generated";
-
-const HEADING_ID = "next-games";
+import { NEXT_GAMES_ID } from "./next-games-section";
 
 export function NextGames({ games }: { games: NextGamesQuery["nextGames"]["edges"] }) {
   const t = useTranslations();
   const router = useRouter();
   const [first, ...later] = games;
 
-  useLayoutEffect(
-    () => () => {
-      if (document.activeElement?.id === HEADING_ID) focusPageTitle();
-    },
-    [],
-  );
-
   function readAgainWithoutTheButtons() {
-    focusHeading(HEADING_ID);
+    focusHeading(NEXT_GAMES_ID);
     router.refresh();
   }
 
   return (
-    <section aria-labelledby={HEADING_ID} className="space-y-3">
-      <TypographyH2 id={HEADING_ID} className="border-b-0 pb-0 text-xl">
-        {t("home.nextGames")}
-      </TypographyH2>
+    <>
       <GameCard
         key={first.node.id}
         game={first.node}
@@ -59,6 +46,6 @@ export function NextGames({ games }: { games: NextGamesQuery["nextGames"]["edges
       >
         {t("home.allMyGames")}
       </Link>
-    </section>
+    </>
   );
 }
