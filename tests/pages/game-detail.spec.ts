@@ -616,8 +616,11 @@ test.describe("Game Detail Page", () => {
     const dialog = page.getByRole("dialog", { name: "Edit Game" });
     const start = dialog.getByRole("button", { name: /Start Date/ });
     await expect(start).toContainText("March 4, 2031 at 1:00 PM");
+    // Base UI's menu takes lost focus back until it is gone, which in WebKit can be after the dialog opened.
+    await expect(page.getByRole("menu", { includeHidden: true })).toHaveCount(0);
+    await expect(start).toBeFocused();
 
-    await start.press("Enter");
+    await page.keyboard.press("Enter");
     await expect(page.getByRole("button", { name: /March 4th, 2031/ })).toBeFocused();
     await page.keyboard.press("ArrowRight");
     await expect(page.getByRole("button", { name: /March 5th, 2031/ })).toBeFocused();
