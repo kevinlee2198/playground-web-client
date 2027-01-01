@@ -218,7 +218,7 @@
       "wins": "{participationType, select, INDIVIDUAL {{name} wins.} other {{name} win.}}",
       "bothLose": "Both teams lose.",
       "wonNotCounted": "{name} won. Nobody counted.",
-      "waiting": "Sent by {sender}. {other} have to confirm it.",
+      "waiting": "Sent by {sender}.",
       "waitingUntil": "Sent by {sender}. Final {time} unless {other} say it is not right.",
       "disputed": "The teams disagree.",
       "nothingSent": "{sender} sent {score}. You have not sent anything yet.",

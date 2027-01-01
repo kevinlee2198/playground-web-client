@@ -20,7 +20,7 @@ export function WaitingScore({ game }: { game: GameDetailFragment }) {
 
   function sentence({ countsAt, isDisputed }: { countsAt: string | null; isDisputed: boolean }) {
     if (isDisputed) return t("game.result.disputed");
-    if (!countsAt) return t("game.result.waiting", { sender, other });
+    if (!countsAt) return t("game.result.waiting", { sender });
 
     const time = formatCountsAt(countsAt);
     return time ? t("game.result.waitingUntil", { sender, other, time }) : null;
