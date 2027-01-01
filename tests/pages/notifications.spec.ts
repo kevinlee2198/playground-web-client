@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { NextFixture } from "next/experimental/testmode/playwright";
 import { NotificationsDocument } from "@/features/notifications/reads/notifications.generated";
+import { GroupPageDocument } from "@/features/group/group-page.generated";
 import { LeaguePageDocument } from "@/features/league/league-page.generated";
 import {
   AcceptInvitationDocument,
@@ -240,6 +241,9 @@ test.describe("Notifications", () => {
       await expect(link).toBeFocused();
 
       answerPage(next);
+      await page.addStyleTag({
+        content: "[data-slot=popover-content][data-closed] { animation-duration: 3s !important; }",
+      });
       await link.press("Enter");
       await expect(page).toHaveURL(`/en/${kind}/${community.id}`);
       await expect(panel).toHaveCount(0);
@@ -248,6 +252,33 @@ test.describe("Notifications", () => {
       ).toBeFocused();
     });
   }
+
+  test("who joins in the bell on the page of a hidden group gets to the group by the link", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    answerNotifications(next, () => [mockInvitationNotification()]);
+    next.onFetch(answer(GroupPageDocument, () => ({ data: { group: null } })));
+    next.onFetch(
+      answer(AcceptInvitationDocument, () => {
+        answerGroupWithGames(next);
+        return {
+          data: { acceptInvitation: { __typename: "AcceptInvitationResponse" as const } },
+        };
+      }),
+    );
+    await page.goto("/en/group/group-1");
+    await expect(page.getByRole("heading", { level: 1, name: "404" })).toBeVisible();
+    await page.getByRole("button", { name: "Notifications" }).click();
+    const panel = page.getByRole("dialog");
+    await panel.getByRole("button", { name: "Join Tuesday Hoops" }).press("Enter");
+
+    await panel.getByRole("link", { name: "Go to Tuesday Hoops" }).press("Enter");
+
+    await expect(page.getByRole("heading", { level: 1, name: "Tuesday Hoops" })).toBeVisible();
+    await expect(page.getByText("No games yet")).toBeVisible();
+    await expect(panel).toHaveCount(0);
+  });
 
   test("the keyboard stays at an invitation that is declined, and at one that is not open any more", async ({
     authenticatedPage: page,

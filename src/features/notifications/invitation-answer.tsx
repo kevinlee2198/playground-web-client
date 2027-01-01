@@ -10,7 +10,7 @@ import { useChange } from "@/hooks/use-change";
 import { Link, usePathname } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { NotificationEntry_InvitationReceivedNotification_Fragment as InvitationNotification } from "./notification-item.generated";
 
 interface InvitationAnswerProps {
@@ -32,6 +32,7 @@ export function InvitationAnswer({ notification, readAgain }: InvitationAnswerPr
   const pathname = usePathname();
   const [isSaving, send] = useChange();
   const [answer, setAnswer] = useState<"joined" | "declined" | null>(null);
+  const linkRef = useRef<HTMLAnchorElement>(null);
 
   const path = community && communityPath(community);
   const isOpen = community && invitation && !answer;
@@ -81,10 +82,18 @@ export function InvitationAnswer({ notification, readAgain }: InvitationAnswerPr
       )}
       {path && !isOpen && answer !== "declined" ? (
         <Link
+          ref={linkRef}
           href={path}
           className={cn(buttonVariants({ variant: "link", size: "sm" }), "max-w-full")}
-          onNavigate={() => {
-            if (pathname !== path) expectArrival();
+          onNavigate={(event) => {
+            if (pathname === path) {
+              // Next keeps a "not found" page on the screen until the address changes.
+              event.preventDefault();
+              window.location.reload();
+              return;
+            }
+            expectArrival();
+            linkRef.current?.blur();
           }}
         >
           <span className="truncate">

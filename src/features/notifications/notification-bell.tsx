@@ -70,7 +70,7 @@ export function NotificationBell() {
       <PopoverContent
         align="end"
         className="w-[360px] p-0"
-        finalFocus={() => !isArrivalExpected()}
+        finalFocus={isArrivalExpected() ? false : undefined}
       >
         <div className="border-b px-4 py-3">
           <h3 id={titleId} className="text-sm font-semibold">
