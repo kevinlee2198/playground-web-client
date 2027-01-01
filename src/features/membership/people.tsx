@@ -30,11 +30,19 @@ export interface PeopleProps {
   of: PeopleOf;
   headingId: string;
   firstPage: MembersPage;
+  viewerMemberId: string | undefined;
   canInvite: boolean;
   canAddMember: boolean;
 }
 
-export function People({ of, headingId, firstPage, canInvite, canAddMember }: PeopleProps) {
+export function People({
+  of,
+  headingId,
+  firstPage,
+  viewerMemberId,
+  canInvite,
+  canAddMember,
+}: PeopleProps) {
   const t = useTranslations();
   const change = useChange();
   const [isSaving, send] = change;
@@ -113,6 +121,7 @@ export function People({ of, headingId, firstPage, canInvite, canAddMember }: Pe
           <MemberRow
             key={node.id}
             member={node}
+            isViewer={node.id === viewerMemberId}
             roles={isGroup ? IN_A_GROUP : IN_A_LEAGUE}
             headingId={headingId}
             isSaving={isSaving}

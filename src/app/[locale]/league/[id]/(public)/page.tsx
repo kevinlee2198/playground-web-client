@@ -137,6 +137,7 @@ async function renderLeague(
                         <PeoplePart
                           of={{ leagueId: league.id, seasonId: season.id }}
                           headingId={HEADING_ID}
+                          viewerMemberId={league.viewerMember?.id}
                           canInvite={league.canInvite}
                           canAddMember={league.canAddMember}
                         />,

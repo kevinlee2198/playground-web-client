@@ -101,6 +101,7 @@ async function renderGroup(params: PageProps["params"]) {
                   <PeoplePart
                     of={{ groupId: group.id }}
                     headingId={HEADING_ID}
+                    viewerMemberId={group.viewerMember?.id}
                     canInvite={group.canInvite}
                     canAddMember={group.canAddMember}
                   />

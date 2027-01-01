@@ -5,6 +5,9 @@ query GroupPage($id: ID!) {
     sportType
     status
     timezone
+    viewerMember {
+      id
+    }
     canUpdate: can(action: UPDATE)
     canAddGame: can(action: ADD_GAME)
     canLeave: can(action: LEAVE)

@@ -132,6 +132,26 @@ test("an organizer adds a name, changes it, and removes it again", async ({
   await expect(page.getByRole("heading", { level: 1, name: "Tuesday Hoops" })).toBeFocused();
 });
 
+test("one of two organizers can remove the other, but leaves only by the page's menu", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  const rights = { role: "ADMIN" as const, canRemove: true, canChangeRole: true };
+  answerGroup(next, { viewerMember: { id: ada.id } });
+  answerGroupGames(next, {
+    people: () => [mockMember({ name: "Ada", ...rights }), mockMember({ name: "Zoe", ...rights })],
+  });
+  await openPeople(page, GROUP);
+
+  await page.getByRole("button", { name: "Options for Ada" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Make member"]);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menuitem")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Options for Zoe" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Make member", "Remove"]);
+});
+
 test("an organizer of a league invites somebody, and makes a member scorekeeper", async ({
   authenticatedPage: page,
   next,

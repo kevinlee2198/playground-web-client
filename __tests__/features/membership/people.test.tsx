@@ -42,7 +42,15 @@ import {
 import { People as RealPeople, type PeopleProps } from "@/features/membership/people";
 
 function People(props: Pick<PeopleProps, "of" | "firstPage"> & Partial<PeopleProps>) {
-  return <RealPeople headingId="group-name" canInvite={false} canAddMember={false} {...props} />;
+  return (
+    <RealPeople
+      headingId="group-name"
+      viewerMemberId="member-viewer"
+      canInvite={false}
+      canAddMember={false}
+      {...props}
+    />
+  );
 }
 
 const GROUP = { groupId: "group-1" };

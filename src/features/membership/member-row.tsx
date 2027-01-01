@@ -16,6 +16,7 @@ import type { ListedMember } from "./reads/load-members";
 
 interface MemberRowProps {
   member: ListedMember;
+  isViewer: boolean;
   roles: MemberRole[];
   headingId: string;
   isSaving: boolean;
@@ -30,6 +31,7 @@ export function memberMenuId(memberId: string) {
 
 export function MemberRow({
   member,
+  isViewer,
   roles,
   headingId,
   isSaving,
@@ -39,7 +41,8 @@ export function MemberRow({
 }: MemberRowProps) {
   const t = useTranslations();
   const rowRef = useFocusAfterRow(headingId);
-  const { id, person, role, gameCount, teams = [], canUpdate, canRemove, canChangeRole } = member;
+  const { id, person, role, gameCount, teams = [], canUpdate, canChangeRole } = member;
+  const canRemove = member.canRemove && !isViewer;
   const details = [
     gameCount !== null && t("membership.noAccount"),
     ...teams.map(({ name }) => name),
