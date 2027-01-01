@@ -26,15 +26,12 @@ export function membershipHref(notification: MembershipNotification): string | n
       const path = notification.community && communityPath(notification.community);
       return path && `${path}?tab=people`;
     }
-    case "MemberRemovedNotification":
-      switch (notification.community?.__typename) {
-        case "Group":
-          return `/group/${notification.community.id}`;
-        case "League":
-          return `/league/${notification.community.id}`;
-        default:
-          return null;
-      }
+    case "MemberRemovedNotification": {
+      const { community } = notification;
+      if (community?.__typename === "Group") return `/group/${community.id}`;
+      if (community?.__typename === "League") return `/league/${community.id}`;
+      return null;
+    }
     case "TeamPlayerJoinedNotification":
     case "TeamPlayerLeftNotification": {
       const { team } = notification;
