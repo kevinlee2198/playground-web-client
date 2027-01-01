@@ -12,6 +12,7 @@ import { answer } from "../fixtures/graphql-mock";
 import { scrollsSideways } from "../fixtures/scrolls-sideways";
 import { answerLeague, answerSeason, askedList } from "../fixtures/league-answers";
 import { waitUntilLive } from "../fixtures/live-control";
+import { mockResult } from "../fixtures/mock-data/games";
 import {
   mockLeague,
   mockSeasonGame,
@@ -479,6 +480,7 @@ test.describe("League Page", () => {
       games: [
         mockSeasonGame({
           gameStatus: "COMPLETE",
+          result: mockResult({ state: "NOT_CONFIRMED" }),
           sides: [mockSide(long, 103), mockSide(unbroken, 98)],
         }),
       ],
