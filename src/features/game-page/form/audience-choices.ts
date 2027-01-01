@@ -23,11 +23,22 @@ export function audienceChoices(belongsTo: GameBelongsTo, isRecorded: boolean): 
   }
 }
 
-export function plannedAudience(
-  group: GroupToAddToFragment | null,
-  picked: GameVisibility | undefined,
-) {
+interface NewGameAudience {
+  group: GroupToAddToFragment | null;
+  groups: GroupToAddToFragment[] | null;
+  visibility: GameVisibility | undefined;
+  isRecorded: boolean;
+}
+
+export function newGameAudience({
+  group: chosen,
+  groups,
+  visibility: picked,
+  isRecorded,
+}: NewGameAudience) {
+  const group = groups?.find(({ id }) => id === chosen?.id) ?? chosen;
   const home = homeIn(group);
-  const choices = group && !group.canUpdate ? [PRIVATE] : audienceChoices(home.belongsTo, false);
+  const choices =
+    group && !group.canUpdate ? [PRIVATE] : audienceChoices(home.belongsTo, isRecorded);
   return { home, choices, visibility: picked && choices.includes(picked) ? picked : choices[0] };
 }

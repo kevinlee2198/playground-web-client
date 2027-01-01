@@ -7,16 +7,18 @@ import {
   FormTextareaField,
   FormTextField,
 } from "@/components/ui/form-field";
+import { GameAudience } from "@/features/game/game-audience";
 import { gamePath } from "@/features/game/game-link";
 import { enteredNameOf } from "@/features/game/score/side-name";
 import { logGame } from "@/features/game-page/actions";
+import type { GroupToAddToFragment } from "@/features/game-page/reads/groups-to-add-to.generated";
 import {
   draftOf,
   MAX_SETS,
   type ScoreDraft,
 } from "@/features/game-page/scoreboard/score-draft";
 import { ScoreFields } from "@/features/game-page/scoreboard/score-fields";
-import { GameBelongsTo, type SportType } from "@/graphql/enums.generated";
+import type { GameVisibility, SportType } from "@/graphql/enums.generated";
 import type { VenueDetailsFragment } from "@/graphql/place.generated";
 import { useChange } from "@/hooks/use-change";
 import { deviceTimeZone } from "@/hooks/use-viewer-time-zone";
@@ -26,8 +28,9 @@ import { pickedVenue } from "@/lib/place";
 import { useForm, useSelector } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { type KeyboardEvent, useId, useRef, useState } from "react";
-import { audienceChoices, homeIn } from "./audience-choices";
+import { newGameAudience } from "./audience-choices";
 import { FormatField, InputRefused, showFirstComplaint, SportField } from "./game-form-fields";
+import { GroupField, GroupFieldReadHere } from "./group-field";
 import { PlaceFields } from "./place-fields";
 import { PlayedDayField, useToday } from "./played-day-field";
 import {
@@ -41,9 +44,6 @@ import {
 } from "./played-game";
 import { SidePeopleField } from "./side-people-field";
 import { VisibilityRadioGroup } from "./visibility-radio-group";
-
-const HOME = homeIn(null);
-const AUDIENCES = audienceChoices(GameBelongsTo.NOTHING, true);
 
 function emptyScoreOf(sport: SportType): ScoreDraft | null {
   return draftOf(SportTypeConfig[sport].score, null, null, null);
@@ -59,6 +59,8 @@ interface PlayedGameFormProps {
   format?: SportFormat;
   day?: string;
   venue?: VenueDetailsFragment | null;
+  groups: GroupToAddToFragment[] | null;
+  openedFrom?: GroupToAddToFragment;
 }
 
 export function PlayedGameForm({
@@ -67,6 +69,8 @@ export function PlayedGameForm({
   format: openedFormat,
   day,
   venue = null,
+  groups,
+  openedFrom,
 }: PlayedGameFormProps) {
   const t = useTranslations();
   const id = useId();
@@ -96,11 +100,13 @@ export function PlayedGameForm({
       place: venue && pickedVenue(venue),
       court: "",
       description: "",
-      visibility: AUDIENCES[0],
+      group: openedFrom ?? null,
+      visibility: undefined as GameVisibility | undefined,
     } satisfies PlayedGame,
     validators: { onSubmit: ({ value }) => complaintsAbout(value, t) },
     onSubmit: ({ value }) => {
-      const input = playedGameInput(value, requestId, deviceTimeZone(), t);
+      const { visibility } = newGameAudience({ ...value, groups, isRecorded: true });
+      const input = playedGameInput({ ...value, visibility }, requestId, deviceTimeZone(), t);
       setIsInputRefused(false);
       send((owner) => logGame(owner, input), {
         worked: ({ game }) => router.push(gamePath(game)),
@@ -110,10 +116,9 @@ export function PlayedGameForm({
     onSubmitInvalid: () => showFirstComplaint(formRef.current),
   });
 
-  const { sportType, format, sides, score, place, court, visibility } = useSelector(
-    form.store,
-    ({ values }) => values,
-  );
+  const entered = useSelector(form.store, ({ values }) => values);
+  const { sportType, format, sides, score, place, court } = entered;
+  const { home, choices, visibility } = newGameAudience({ ...entered, groups, isRecorded: true });
   const chosenIds = new Set(sides.flatMap(({ people }) => people.map((person) => person.id)));
   const formats = sportType ? getFormats(sportType) : [];
   const headings = sides.map((_side, index) =>
@@ -170,6 +175,21 @@ export function PlayedGameForm({
           {(field) => <FormatField field={field} formats={formats} readOnly={isSaving} />}
         </form.Field>
       ) : null}
+
+      <form.Field name="group">
+        {(field) => {
+          const props = {
+            value: field.state.value,
+            onChange: field.handleChange,
+            readOnly: isSaving,
+          };
+          return groups ? (
+            <GroupField groups={groups} {...props} />
+          ) : (
+            <GroupFieldReadHere {...props} />
+          );
+        }}
+      </form.Field>
 
       <form.Field name="day">
         {(field) => <PlayedDayField field={field} readOnly={isSaving} />}
@@ -267,15 +287,19 @@ export function PlayedGameForm({
       </form.Field>
 
       <form.Field name="visibility">
-        {(field) => (
-          <VisibilityRadioGroup
-            home={HOME}
-            choices={AUDIENCES}
-            value={field.state.value}
-            onChange={field.handleChange}
-            disabled={isSaving}
-          />
-        )}
+        {(field) =>
+          choices.length > 1 ? (
+            <VisibilityRadioGroup
+              home={home}
+              choices={choices}
+              value={visibility}
+              onChange={field.handleChange}
+              disabled={isSaving}
+            />
+          ) : (
+            <GameAudience game={{ ...home, visibility }} />
+          )
+        }
       </form.Field>
 
       {isInputRefused ? <InputRefused>{t("game.played.checkGame")}</InputRefused> : null}

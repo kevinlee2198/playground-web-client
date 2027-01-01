@@ -4,6 +4,7 @@ import {
   type ScoreDraft,
   toSideScores,
 } from "@/features/game-page/scoreboard/score-draft";
+import type { GroupToAddToFragment } from "@/features/game-page/reads/groups-to-add-to.generated";
 import type { ScoreIssue } from "@/features/game-page/scoreboard/score-rows";
 import type { GameVisibility, SportType } from "@/graphql/enums.generated";
 import type { LogGameAthleteInput, LogGameInput } from "@/graphql/inputs.generated";
@@ -42,7 +43,8 @@ export interface PlayedGame {
   place: PickedPlace | null;
   court: string;
   description: string;
-  visibility: GameVisibility;
+  group: GroupToAddToFragment | null;
+  visibility: GameVisibility | undefined;
 }
 
 export function isSingles(format: SportFormat | undefined): boolean {
@@ -120,8 +122,9 @@ export function playedGameInput(
     place,
     court,
     description,
+    group,
     visibility,
-  }: PlayedGame,
+  }: PlayedGame & { visibility: GameVisibility },
   requestId: string,
   timeZone: string,
   t: Translator,
@@ -147,6 +150,7 @@ export function playedGameInput(
     place: place ? placeInputOf(place) : undefined,
     court: court || undefined,
     description: description.trim() || undefined,
+    groupId: group?.id,
     visibility,
   };
 }

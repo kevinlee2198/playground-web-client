@@ -1,15 +1,19 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { SportType } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
 import { foundPeople } from "../../../helpers/found-users";
 import { BOSTON_COMMON_LINE, bostonCommon } from "../../../helpers/location-search";
+import { pickOption } from "../../../helpers/pick-option";
 import { renderWithMessages } from "../../../helpers/render-with-messages";
+import { sundayTennis, tuesdayHoops } from "../../../../tests/fixtures/mock-data/groups";
 import { mockFoundUser } from "../../../../tests/fixtures/mock-data/search";
 import { mockVenue } from "../../../../tests/fixtures/mock-data/venue";
 
-const { logGame, push, readGuests, readSearchUsers } = vi.hoisted(() => ({
+const { logGame, push, readGroupsToAddTo, readGuests, readSearchUsers } = vi.hoisted(() => ({
   logGame: vi.fn(),
+  readGroupsToAddTo: vi.fn(),
   push: vi.fn(),
   readGuests: vi.fn(),
   readSearchUsers: vi.fn(),
@@ -21,6 +25,7 @@ vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("@/features/search/reads/read-search-users", () => ({ readSearchUsers }));
 vi.mock("@/features/game-page/reads/read-guests", () => ({ readGuests }));
+vi.mock("@/features/game-page/reads/read-groups-to-add-to", () => ({ readGroupsToAddTo }));
 vi.mock(
   "@/components/location/use-location-search",
   () => import("../../../helpers/location-search"),
@@ -43,8 +48,16 @@ async function choose(placeholder: string, option: string) {
   fireEvent.click(await screen.findByRole("option", { name: option }));
 }
 
-async function open(sport: string, format?: string) {
-  renderWithMessages(<PlayedGameForm viewerId="me" />);
+function renderForm(props: Partial<ComponentProps<typeof PlayedGameForm>> = {}) {
+  return renderWithMessages(<PlayedGameForm viewerId="me" groups={[]} {...props} />);
+}
+
+async function open(
+  sport: string,
+  format?: string,
+  props?: Partial<ComponentProps<typeof PlayedGameForm>>,
+) {
+  renderForm(props);
   await choose("Select a sport", sport);
   if (format) await choose("Select a format", format);
 }
@@ -214,14 +227,11 @@ describe("the game that is sent", () => {
   });
 
   it("begins with the sport, the format and the day it was opened with", async () => {
-    renderWithMessages(
-      <PlayedGameForm
-        viewerId="me"
-        sportType={SportType.BASKETBALL}
-        format={SportFormat.THREE_ON_THREE}
-        day="2026-11-22"
-      />,
-    );
+    renderForm({
+      sportType: SportType.BASKETBALL,
+      format: SportFormat.THREE_ON_THREE,
+      day: "2026-11-22",
+    });
     score("You", "21");
     score("Team 2", "15");
 
@@ -234,7 +244,7 @@ describe("the game that is sent", () => {
 
 describe("the time", () => {
   it("is sent on the chosen day", async () => {
-    renderWithMessages(<PlayedGameForm viewerId="me" day="2026-11-22" />);
+    renderForm({ day: "2026-11-22" });
     await choose("Select a sport", "Baseball");
     enter("Start Time", "19:30");
 
@@ -292,7 +302,7 @@ describe("the place", () => {
   });
 
   it("is the venue the form was opened for", async () => {
-    renderWithMessages(<PlayedGameForm viewerId="me" venue={mockVenue()} />);
+    renderForm({ venue: mockVenue() });
     await choose("Select a sport", "Baseball");
 
     expect((await savedInput()).place).toEqual({ venueId: "9" });
@@ -414,7 +424,7 @@ describe("the people of a side", () => {
 
 describe("what must be fixed first", () => {
   it("is the sport, and then its format unless another sport has none", async () => {
-    renderWithMessages(<PlayedGameForm viewerId="me" />);
+    renderForm();
     await expectComplaints("Select a sport");
     await choose("Select a sport", "Tennis");
     await expectComplaints("Select a format");
@@ -500,6 +510,72 @@ describe("another sport", () => {
 
     await choose("Select a sport", "Volleyball");
     expect(screen.getByRole("spinbutton", { name: "Jamie, Set 1" })).toHaveValue(null);
+  });
+});
+
+describe("a game of a group", () => {
+  const groups = [tuesdayHoops, sundayTennis];
+  const audience = () => screen.queryByRole("radiogroup", { name: "Who can see this" });
+
+  it("is offered to nobody without a group", async () => {
+    await open("Baseball");
+    expect(screen.queryByRole("combobox", { name: "Group" })).not.toBeInTheDocument();
+    expect((await savedInput()).groupId).toBeUndefined();
+  });
+
+  it("is seen only by the group when a member adds it, without a choice", async () => {
+    await open("Baseball", undefined, { groups, openedFrom: tuesdayHoops });
+    expect(screen.getByRole("combobox", { name: "Group" })).toHaveTextContent("Tuesday Hoops");
+    expect(screen.getByText("Who can see this: Only Tuesday Hoops")).toBeInTheDocument();
+    expect(audience()).not.toBeInTheDocument();
+
+    expect(await savedInput()).toMatchObject({ groupId: "group-1", visibility: "PRIVATE" });
+  });
+
+  it("can be opened to anyone with the link by an administrator", async () => {
+    await open("Baseball", undefined, { groups });
+    await pickOption("Group", "Sunday Tennis");
+    const names = ["Only Sunday Tennis", "Anyone with the link"];
+    const choices = within(audience()!);
+    expect(choices.getAllByRole("radio")).toEqual(
+      names.map((name) => choices.getByRole("radio", { name })),
+    );
+    expect(choices.getByRole("radio", { name: names[0] })).toBeChecked();
+    fireEvent.click(choices.getByRole("radio", { name: names[1] }));
+
+    expect(await savedInput()).toMatchObject({ groupId: "group-2", visibility: "LINK" });
+  });
+
+  it("stays as it was entered after a refusal, with the choices the person has now", async () => {
+    logGame.mockResolvedValueOnce({
+      kind: "refused",
+      error: { __typename: "RefusedError", reference: "reference-1" },
+    });
+    const { rerender } = renderForm({ groups, openedFrom: sundayTennis });
+    await choose("Select a sport", "Baseball");
+    fireEvent.click(screen.getByRole("radio", { name: "Anyone with the link" }));
+    await addTyped("Team 2", "Jamie");
+    const first = await savedInput();
+    await waitFor(() => expect(toast.add).toHaveBeenCalledOnce());
+
+    const noLongerAdmin = { ...sundayTennis, canUpdate: false };
+    rerender(<PlayedGameForm viewerId="me" groups={[noLongerAdmin]} openedFrom={noLongerAdmin} />);
+    expect(audience()).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Save" }));
+    await waitFor(() => expect(logGame).toHaveBeenCalledTimes(2));
+    expect(logGame.mock.calls[1][1]).toEqual({ ...first, visibility: "PRIVATE" });
+  });
+
+  it("can be chosen after the groups were read again", async () => {
+    readGroupsToAddTo
+      .mockResolvedValueOnce({ kind: "failed" })
+      .mockResolvedValueOnce({ kind: "loaded", data: groups });
+    await open("Baseball", undefined, { groups: null });
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Group" })).toBeVisible());
+    await pickOption("Group", "Tuesday Hoops");
+
+    expect((await savedInput()).groupId).toBe("group-1");
   });
 });
 

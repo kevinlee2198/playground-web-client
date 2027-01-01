@@ -19,7 +19,7 @@ import type { GroupToAddToFragment } from "@/features/game-page/reads/groups-to-
 import { useForm, useSelector } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
-import { plannedAudience } from "./audience-choices";
+import { newGameAudience } from "./audience-choices";
 import {
   Consequence,
   createGameFormSchema,
@@ -67,10 +67,6 @@ export function CreateGameForm({
   const [isInputRefused, setIsInputRefused] = useState(false);
   const [areRulesOpen, setAreRulesOpen] = useState(false);
 
-  function asReadLast(group: GroupToAddToFragment | null) {
-    return groups?.find(({ id }) => id === group?.id) ?? group;
-  }
-
   const formRef = useRef<HTMLFormElement>(null);
   const form = useForm({
     defaultValues: {
@@ -87,7 +83,7 @@ export function CreateGameForm({
     },
     validators: { onSubmit: createGameFormSchema(t) },
     onSubmit: ({ value }) => {
-      const { visibility } = plannedAudience(asReadLast(value.group), value.visibility);
+      const { visibility } = newGameAudience({ ...value, groups, isRecorded: false });
       const isOnlyForGroup = value.group && visibility === GameVisibility.PRIVATE;
       const input: CreateGameInput = {
         requestId,
@@ -117,10 +113,12 @@ export function CreateGameForm({
   const now = localDateTimeIn(useNowByMinute(), deviceTimeZone());
   const selectedGroup = useSelector(form.store, (s) => s.values.group);
   const pickedVisibility = useSelector(form.store, (s) => s.values.visibility);
-  const { home, choices, visibility } = plannedAudience(
-    asReadLast(selectedGroup),
-    pickedVisibility,
-  );
+  const { home, choices, visibility } = newGameAudience({
+    group: selectedGroup,
+    groups,
+    visibility: pickedVisibility,
+    isRecorded: false,
+  });
 
   const availableFormats =
     selectedSportType && selectedSportType in SportType

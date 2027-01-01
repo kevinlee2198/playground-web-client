@@ -16,5 +16,6 @@ query GroupsToAddTo($after: String) {
 fragment GroupToAddTo on Group {
   id
   name
+  timezone
   canUpdate: can(action: UPDATE)
 }
