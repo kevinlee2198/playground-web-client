@@ -1154,6 +1154,18 @@
         "cancelInstead": "For a game that is already there, cancel the game.",
         "chooseAnother": "There would be no game on that date anyway. Choose another one."
       },
+      "end": {
+        "action": "End the weekly game",
+        "title": "End this weekly game?",
+        "laterGames": "Later games that somebody is in are cancelled, and the people in them are told. The other later games are removed.",
+        "confirm": "End",
+        "checkDay": "Choose today or a later day."
+      },
+      "otherDays": {
+        "action": "Change the days",
+        "title": "Change the days?",
+        "description": "This weekly game ends, and you make a new one that is filled in already. Nobody is always in the new one yet."
+      },
       "then": "{weeks, plural, =1 {Then every {days}} other {Then every second week on {days}}}. Answers open two weeks before.",
       "every": "{weeks, plural, =1 {Every {days}} other {Every second week on {days}}}. Answers open two weeks before.",
       "from": "{weeks, plural, =1 {Every {days}} other {Every second week on {days}}} from {day}. Answers open two weeks before.",

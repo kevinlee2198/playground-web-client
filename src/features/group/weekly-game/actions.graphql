@@ -40,6 +40,18 @@ mutation RemoveSkipDate($input: GameSeriesSkipDateInput!) {
   }
 }
 
+mutation EndWeeklyGame($seriesId: ID!, $lastDay: Date!) {
+  endGameSeries(seriesId: $seriesId, lastDay: $lastDay) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+    ... on InputError {
+      reference
+    }
+  }
+}
+
 mutation SetAlwaysIn($seriesId: ID!, $alwaysIn: Boolean!, $memberId: ID) {
   setAlwaysIn(seriesId: $seriesId, alwaysIn: $alwaysIn, memberId: $memberId) {
     __typename

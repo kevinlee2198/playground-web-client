@@ -4,6 +4,7 @@ import { SignInState } from "@/components/playground/sign-in-state";
 import { TypographyH1, TypographyMuted } from "@/components/ui/typography";
 import { todayAt } from "@/features/group/today-at";
 import { ChangeWeeklyGame } from "@/features/group/weekly-game/change-weekly-game";
+import { EndWeeklyGame } from "@/features/group/weekly-game/end-weekly-game";
 import { SkipDates } from "@/features/group/weekly-game/skip-dates";
 import { WeeklyGamePageDocument } from "@/features/group/weekly-game/weekly-game-pages.generated";
 import { readFor } from "@/lib/graphql/read-for";
@@ -51,6 +52,7 @@ async function renderWeeklyGame(params: PageProps["params"]) {
       <div className="space-y-10">
         <ChangeWeeklyGame groupId={groupId} weeklyGame={weeklyGame} today={today} />
         <SkipDates weeklyGame={weeklyGame} today={today} />
+        <EndWeeklyGame groupId={groupId} weeklyGame={weeklyGame} today={today} />
       </div>
     </div>
   );

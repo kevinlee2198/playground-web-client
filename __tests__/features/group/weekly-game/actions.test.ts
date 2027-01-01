@@ -8,6 +8,7 @@ import {
   addSkipDate,
   changeWeeklyGame,
   createWeeklyGame,
+  endWeeklyGame,
   removeSkipDate,
   setAlwaysIn,
 } from "@/features/group/weekly-game/actions";
@@ -15,6 +16,7 @@ import {
   AddSkipDateDocument,
   ChangeWeeklyGameDocument,
   CreateWeeklyGameDocument,
+  EndWeeklyGameDocument,
   RemoveSkipDateDocument,
   SetAlwaysInDocument,
 } from "@/features/group/weekly-game/actions.generated";
@@ -63,6 +65,15 @@ describeChange("removeSkipDate", {
   document: RemoveSkipDateDocument,
   answer: { removeGameSeriesSkipDate: { __typename: "RemoveGameSeriesSkipDateResponse" } },
   input: skipped,
+});
+
+const end = { seriesId: "series-1", lastDay: "2031-01-30" };
+describeChange("endWeeklyGame", {
+  call: (owner) => endWeeklyGame(owner, end),
+  document: EndWeeklyGameDocument,
+  answer: { endGameSeries: { __typename: "EndGameSeriesResponse" } },
+  variables: end,
+  checksInput: true,
 });
 
 const variables = { seriesId: "series-1", alwaysIn: true };

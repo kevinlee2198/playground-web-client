@@ -11,6 +11,8 @@ import {
   AddSkipDateDocument,
   ChangeWeeklyGameDocument,
   CreateWeeklyGameDocument,
+  EndWeeklyGameDocument,
+  type EndWeeklyGameMutationVariables,
   RemoveSkipDateDocument,
   SetAlwaysInDocument,
   type SetAlwaysInMutationVariables,
@@ -36,6 +38,12 @@ export async function addSkipDate(owner: Owner, input: GameSeriesSkipDateInput) 
 
 export async function removeSkipDate(owner: Owner, input: GameSeriesSkipDateInput) {
   const outcome = await change(owner, RemoveSkipDateDocument, { input });
+  if (outcome.kind === "worked") refresh();
+  return outcome;
+}
+
+export async function endWeeklyGame(owner: Owner, variables: EndWeeklyGameMutationVariables) {
+  const outcome = await change(owner, EndWeeklyGameDocument, variables);
   if (outcome.kind === "worked") refresh();
   return outcome;
 }

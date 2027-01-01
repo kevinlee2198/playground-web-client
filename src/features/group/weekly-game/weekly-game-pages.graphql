@@ -1,10 +1,14 @@
-query NewWeeklyGamePage($groupId: ID!) {
+query NewWeeklyGamePage($groupId: ID!, $endedId: ID!, $hasEnded: Boolean!) {
   group(id: $groupId) {
     id
     name
     sportType
     timezone
     canUpdate: can(action: UPDATE)
+    series(id: $endedId) @include(if: $hasEnded) {
+      ...WeeklyGameDetails
+      lastDay
+    }
   }
 }
 
