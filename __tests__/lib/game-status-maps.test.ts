@@ -23,7 +23,7 @@ describe("GameStatus", () => {
   it.each([
     [GameStatus.SCHEDULED, "Upcoming", "Game not yet started"],
     [GameStatus.IN_PROGRESS, "Live", "Game in progress"],
-    [GameStatus.COMPLETE, "Final", "Game finished, final score"],
+    [GameStatus.COMPLETE, "Final", "Game finished"],
     [GameStatus.CANCELLED, "Cancelled", "Game cancelled"],
   ])("%s reads %s, and %s to a screen reader", (status, name, ariaLabel) => {
     expect(t(`status.${status}`)).toBe(name);

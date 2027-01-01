@@ -273,7 +273,7 @@
     "statusAriaLabel": {
       "SCHEDULED": "Game not yet started",
       "IN_PROGRESS": "Game in progress",
-      "COMPLETE": "Game finished, final score",
+      "COMPLETE": "Game finished",
       "CANCELLED": "Game cancelled"
     },
     "editors": {

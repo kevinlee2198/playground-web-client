@@ -132,9 +132,9 @@ describe("GameCard", () => {
     expect(screen.getByText("Team Beta")).toBeInTheDocument();
   });
 
-  it("says Final once for a game that is over, and that it is the final score to a screen reader", () => {
+  it("says Final once for a game that is over, and that it is finished to a screen reader", () => {
     renderWithMessages(<GameCard game={basketballGameCard()} />);
-    const status = screen.getByRole("img", { name: "Game finished, final score" });
+    const status = screen.getByRole("img", { name: "Game finished" });
     expect(status).toHaveTextContent(/^Final$/);
     expect(within(status).queryByRole("img")).not.toBeInTheDocument();
   });
