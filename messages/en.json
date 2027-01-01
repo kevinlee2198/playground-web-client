@@ -190,6 +190,8 @@
       "oneOrTwoPerTeam": "Choose one or two people for each team.",
       "finalScore": "Final score",
       "personAdded": "{name} added",
+      "youAdded": "You were added",
+      "onlyInOtherGroup": "No longer chosen, because they are only in {group}: {names}",
       "removeTime": "Remove the time",
       "timeUnfinished": "Finish the time or remove it.",
       "checkGame": "Check the date, the time and the people."

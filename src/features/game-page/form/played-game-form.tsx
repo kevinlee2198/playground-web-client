@@ -26,10 +26,16 @@ import { useRouter } from "@/i18n/navigation";
 import { getFormats, type SportFormat, SportTypeConfig } from "@/lib/constants";
 import { pickedVenue } from "@/lib/place";
 import { useForm, useSelector } from "@tanstack/react-form";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { type KeyboardEvent, useId, useRef, useState } from "react";
 import { newGameAudience } from "./audience-choices";
-import { FormatField, InputRefused, showFirstComplaint, SportField } from "./game-form-fields";
+import {
+  Consequence,
+  FormatField,
+  InputRefused,
+  showFirstComplaint,
+  SportField,
+} from "./game-form-fields";
 import { GroupField, GroupFieldReadHere } from "./group-field";
 import { PlaceFields } from "./place-fields";
 import { PlayedDayField, useToday } from "./played-day-field";
@@ -73,11 +79,14 @@ export function PlayedGameForm({
   openedFrom,
 }: PlayedGameFormProps) {
   const t = useTranslations();
+  const formatter = useFormatter();
   const id = useId();
   const router = useRouter();
   const [isSaving, send] = useChange();
   const [requestId] = useState(() => crypto.randomUUID());
   const [isInputRefused, setIsInputRefused] = useState(false);
+  const [refusals, setRefusals] = useState(0);
+  const [takenOff, setTakenOff] = useState<string | null>(null);
   const [openedOn] = useState(useToday());
   const viewer: ChosenPerson = {
     id: viewerId,
@@ -111,13 +120,14 @@ export function PlayedGameForm({
       send((owner) => logGame(owner, input), {
         worked: ({ game }) => router.push(gamePath(game)),
         input: () => setIsInputRefused(true),
+        readAgain: () => setRefusals((count) => count + 1),
       });
     },
     onSubmitInvalid: () => showFirstComplaint(formRef.current),
   });
 
   const entered = useSelector(form.store, ({ values }) => values);
-  const { sportType, format, sides, score, place, court } = entered;
+  const { sportType, format, sides, score, place, court, group } = entered;
   const { home, choices, visibility } = newGameAudience({ ...entered, groups, isRecorded: true });
   const chosenIds = new Set(sides.flatMap(({ people }) => people.map((person) => person.id)));
   const formats = sportType ? getFormats(sportType) : [];
@@ -144,6 +154,26 @@ export function PlayedGameForm({
     if (!sport) return;
     if (score?.kind === SportTypeConfig[sport].score.kind) return;
     form.setFieldValue("score", emptyScoreOf(sport));
+  }
+
+  function changeGroup(chosen: GroupToAddToFragment | null) {
+    if (chosen?.id === group?.id) return;
+    form.setFieldValue("group", chosen);
+    const names: string[] = [];
+    for (const [index, { people }] of sides.entries()) {
+      const gone = people.filter(({ athlete }) => athlete.memberId);
+      if (gone.length === 0) continue;
+      names.push(...gone.map(({ name }) => name));
+      form.setFieldValue(
+        `sides[${index}].people`,
+        people.filter((person) => !gone.includes(person)),
+      );
+    }
+    setTakenOff(
+      group && names.length > 0
+        ? t("game.played.onlyInOtherGroup", { group: group.name, names: formatter.list(names) })
+        : null,
+    );
   }
 
   return (
@@ -180,13 +210,18 @@ export function PlayedGameForm({
         {(field) => {
           const props = {
             value: field.state.value,
-            onChange: field.handleChange,
+            onChange: changeGroup,
             readOnly: isSaving,
           };
-          return groups ? (
-            <GroupField groups={groups} {...props} />
-          ) : (
-            <GroupFieldReadHere {...props} />
+          return (
+            <div>
+              {groups ? (
+                <GroupField groups={groups} {...props} />
+              ) : (
+                <GroupFieldReadHere {...props} />
+              )}
+              <Consequence>{takenOff}</Consequence>
+            </div>
           );
         }}
       </form.Field>
@@ -235,6 +270,8 @@ export function PlayedGameForm({
                         places={placesOnSide(format)}
                         chosenIds={chosenIds}
                         viewer={viewer}
+                        group={group}
+                        refusals={refusals}
                         complaint={
                           (typed.state.meta.errors[0] ?? field.state.meta.errors[0])?.message ??
                           null

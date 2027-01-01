@@ -7,17 +7,23 @@ import { foundPeople } from "../../../helpers/found-users";
 import { BOSTON_COMMON_LINE, bostonCommon } from "../../../helpers/location-search";
 import { pickOption } from "../../../helpers/pick-option";
 import { renderWithMessages } from "../../../helpers/render-with-messages";
-import { sundayTennis, tuesdayHoops } from "../../../../tests/fixtures/mock-data/groups";
+import {
+  mockGroupPeople,
+  sundayTennis,
+  tuesdayHoops,
+} from "../../../../tests/fixtures/mock-data/groups";
 import { mockFoundUser } from "../../../../tests/fixtures/mock-data/search";
 import { mockVenue } from "../../../../tests/fixtures/mock-data/venue";
 
-const { logGame, push, readGroupsToAddTo, readGuests, readSearchUsers } = vi.hoisted(() => ({
-  logGame: vi.fn(),
-  readGroupsToAddTo: vi.fn(),
-  push: vi.fn(),
-  readGuests: vi.fn(),
-  readSearchUsers: vi.fn(),
-}));
+const { logGame, push, readGroupPeople, readGroupsToAddTo, readGuests, readSearchUsers } =
+  vi.hoisted(() => ({
+    logGame: vi.fn(),
+    push: vi.fn(),
+    readGroupPeople: vi.fn(),
+    readGroupsToAddTo: vi.fn(),
+    readGuests: vi.fn(),
+    readSearchUsers: vi.fn(),
+  }));
 
 vi.mock("@/features/game-page/actions", () => ({ logGame }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
@@ -25,6 +31,7 @@ vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("@/features/search/reads/read-search-users", () => ({ readSearchUsers }));
 vi.mock("@/features/game-page/reads/read-guests", () => ({ readGuests }));
+vi.mock("@/features/game-page/reads/read-group-people", () => ({ readGroupPeople }));
 vi.mock("@/features/game-page/reads/read-groups-to-add-to", () => ({ readGroupsToAddTo }));
 vi.mock(
   "@/components/location/use-location-search",
@@ -42,6 +49,11 @@ const priya = mockFoundUser({
   displayName: "Priya Shah",
 });
 const PRIYA = /^Priya Shah/;
+const memberPriya = {
+  id: "member-1",
+  name: "Priya Shah",
+  user: { id: "priya-id", username: "priya" },
+};
 
 async function choose(placeholder: string, option: string) {
   fireEvent.keyDown(screen.getByPlaceholderText(placeholder), { key: "ArrowDown" });
@@ -130,6 +142,16 @@ beforeEach(() => {
   });
   readSearchUsers.mockReset().mockResolvedValue(foundPeople(priya));
   readGuests.mockReset().mockResolvedValue(earlierNames());
+  readGroupPeople.mockReset().mockResolvedValue({
+    kind: "loaded",
+    data: mockGroupPeople([
+      { id: "member-0", name: "Dev", user: { id: "me", username: "dev" } },
+      memberPriya,
+      { id: "member-2", name: "Kim" },
+      { id: "member-5", name: null },
+      { id: "member-3", name: "Jamie" },
+    ]),
+  });
   push.mockReset();
   vi.mocked(toast.add).mockReset();
 });
@@ -349,7 +371,10 @@ describe("the people of a side", () => {
       "Jamila",
       "Priya Shah@priya",
     ]);
-    expect(readGuests).toHaveBeenCalledExactlyOnceWith({ search: "Jam" }, expect.any(AbortSignal));
+    expect(readGuests).toHaveBeenCalledExactlyOnceWith(
+      { search: "Jam", first: 5 },
+      expect.any(AbortSignal),
+    );
     fireEvent.click(found.getByRole("button", { name: "Jamie" }));
     expect(side("Team 2").getByLabelText("Add Players")).toHaveValue("");
 
@@ -377,11 +402,11 @@ describe("the people of a side", () => {
   it("are read out again when the next one has the same name", async () => {
     await open("Basketball", "5v5");
     await addTyped("Team 2", "Sam");
-    const announced = side("Team 2").getByText("Sam added");
+    expect(side("Team 2").getByText("Sam added")).toBeInTheDocument();
     search("Team 2", "Sam");
-    expect(announced).toBeEmptyDOMElement();
+    expect(side("Team 2").queryByText("Sam added")).not.toBeInTheDocument();
     await addTyped("Team 2", "Sam");
-    expect(announced).toHaveTextContent("Sam added");
+    expect(side("Team 2").getByText("Sam added")).toBeInTheDocument();
   });
 
   it("offer Add me on each team with room while the person is on none",async () => {
@@ -395,6 +420,7 @@ describe("the people of a side", () => {
     fireEvent.click(side("Side 2").getByRole("button", { name: "Add me" }));
 
     expect(side("Side 2").getByText("You")).toBeInTheDocument();
+    expect(side("Side 2").getByText("You were added")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add me" })).not.toBeInTheDocument();
   });
 
@@ -576,6 +602,144 @@ describe("a game of a group", () => {
     await pickOption("Group", "Tuesday Hoops");
 
     expect((await savedInput()).groupId).toBe("group-1");
+  });
+});
+
+describe("the people of the group", () => {
+  const groups = [tuesdayHoops, sundayTennis];
+  const ofTheGroup = (on: string, group = "Tuesday Hoops") =>
+    within(side(on).getByRole("list", { name: group }));
+  const namesIn = (list: ReturnType<typeof ofTheGroup>) =>
+    list.getAllByRole("listitem").map(({ textContent }) => textContent);
+
+  async function openInGroup(format = "5v5") {
+    await open("Basketball", format, { groups, openedFrom: tuesdayHoops });
+    await waitFor(() => expect(screen.getAllByRole("list", { name: "Tuesday Hoops" })).toHaveLength(2));
+  }
+
+  it("stand below the empty box, without the person and without whom they may not see", async () => {
+    await openInGroup();
+    expect(namesIn(ofTheGroup("Team 1"))).toEqual(["Priya Shah@priya", "Kim", "Jamie"]);
+    expect(readGroupPeople).toHaveBeenCalledWith(
+      { groupId: "group-1", first: 20 },
+      expect.any(AbortSignal),
+    );
+
+    search("Team 1", "x");
+    expect(screen.getAllByRole("list", { name: "Tuesday Hoops" })).toHaveLength(1);
+  });
+
+  it("are sent by their account, and without one as the same member", async () => {
+    await openInGroup();
+    fireEvent.click(ofTheGroup("Team 1").getByRole("button", { name: PRIYA }));
+    expect(ofTheGroup("Team 1").getByRole("button", { name: "Kim" })).toHaveFocus();
+    fireEvent.click(ofTheGroup("Team 2").getByRole("button", { name: "Jamie" }));
+    expect(ofTheGroup("Team 2").getByRole("button", { name: "Kim" })).toHaveFocus();
+    expect(namesIn(ofTheGroup("Team 2"))).toEqual(["Priya Shah@priyaChosen", "Kim", "JamieChosen"]);
+
+    expect((await savedInput()).sides).toMatchObject([
+      { athletes: [{ userId: "me" }, { userId: "priya-id" }] },
+      { athletes: [{ memberId: "member-3" }] },
+    ]);
+  });
+
+  it("come first in a search, each person once, with at most five of each kind", async () => {
+    readGuests.mockResolvedValue(earlierNames("Prince"));
+    const pradeep = mockFoundUser({ ...priya, id: "pradeep-id", username: "pradeep", firstName: "Pradeep" });
+    readSearchUsers.mockResolvedValue(foundPeople(priya, pradeep));
+    await openInGroup();
+    readGroupPeople.mockResolvedValue({
+      kind: "loaded",
+      data: mockGroupPeople([memberPriya, { id: "member-4", name: "Capri" }]),
+    });
+    search("Team 2", "Pri");
+    const found = within(await side("Team 2").findByRole("list", { name: "Results" }));
+    expect(namesIn(found)).toEqual([
+      "Priya Shah@priya",
+      "Capri",
+      "Prince",
+      "Pradeep Shah@pradeep",
+    ]);
+    const signal = expect.any(AbortSignal);
+    expect(readGroupPeople).toHaveBeenLastCalledWith(
+      { groupId: "group-1", nameContains: "Pri", first: 5 },
+      signal,
+    );
+    expect(readGuests).toHaveBeenLastCalledWith({ search: "Pri", first: 5 }, signal);
+    expect(readSearchUsers).toHaveBeenLastCalledWith({ input: { query: "Pri" }, first: 5 }, signal);
+  });
+
+  it("are read in pages", async () => {
+    readGroupPeople.mockImplementation(async ({ after }) => ({
+      kind: "loaded",
+      data: after
+        ? mockGroupPeople([{ id: "member-21", name: "Zoe" }])
+        : mockGroupPeople([memberPriya], "cursor-20"),
+    }));
+    await openInGroup();
+    fireEvent.click(side("Team 2").getByRole("button", { name: "Load More" }));
+
+    expect(await ofTheGroup("Team 2").findByRole("button", { name: "Zoe" })).toBeInTheDocument();
+    expect(readGroupPeople).toHaveBeenLastCalledWith({
+      groupId: "group-1",
+      first: 20,
+      after: "cursor-20",
+    });
+    expect(side("Team 2").queryByRole("button", { name: "Load More" })).not.toBeInTheDocument();
+  });
+
+  it("are each read out, also two of the same name one after the other", async () => {
+    readGroupPeople.mockResolvedValue({
+      kind: "loaded",
+      data: mockGroupPeople([
+        { id: "member-7", name: "Kim" },
+        { id: "member-8", name: "Kim" },
+      ]),
+    });
+    await openInGroup();
+    fireEvent.click(ofTheGroup("Team 1").getAllByRole("button", { name: "Kim" })[0]);
+    const first = side("Team 1").getByText("Kim added");
+    fireEvent.click(ofTheGroup("Team 1").getByRole("button", { name: "Kim" }));
+
+    expect(side("Team 1").getByText("Kim added")).not.toBe(first);
+  });
+
+  it("can be read again when they could not be read", async () => {
+    readGroupPeople.mockResolvedValueOnce({ kind: "failed" });
+    await open("Baseball", undefined, { groups, openedFrom: tuesdayHoops });
+    fireEvent.click(await side("Team 1").findByRole("button", { name: "Try again" }));
+
+    await waitFor(() => expect(ofTheGroup("Team 1").getByText("Kim")).toBeInTheDocument());
+  });
+
+  it("without an account are taken off and named when the group changes, and everybody else stays", async () => {
+    await openInGroup();
+    fireEvent.click(ofTheGroup("Team 1").getByRole("button", { name: PRIYA }));
+    fireEvent.click(ofTheGroup("Team 1").getByRole("button", { name: "Kim" }));
+    await addTyped("Team 2", "Sam");
+    fireEvent.click(ofTheGroup("Team 2").getByRole("button", { name: "Jamie" }));
+    await pickOption("Group", "Sunday Tennis");
+
+    const line = "No longer chosen, because they are only in Tuesday Hoops: Kim and Jamie";
+    expect(screen.getByText(line)).toBeInTheDocument();
+    expect(await side("Team 2").findByRole("list", { name: "Sunday Tennis" })).toBeInTheDocument();
+    await pickOption("Group", "None");
+    expect(screen.queryByText(line)).not.toBeInTheDocument();
+    expect((await savedInput()).sides).toMatchObject([
+      { athletes: [{ userId: "me" }, { userId: "priya-id" }] },
+      { athletes: [{ newGuestName: "Sam" }] },
+    ]);
+  });
+
+  it("are read again after a refusal", async () => {
+    logGame.mockResolvedValueOnce({
+      kind: "refused",
+      error: { __typename: "RefusedError", reference: "reference-1" },
+    });
+    await openInGroup();
+    await savedInput();
+
+    await waitFor(() => expect(readGroupPeople).toHaveBeenCalledTimes(4));
   });
 });
 
