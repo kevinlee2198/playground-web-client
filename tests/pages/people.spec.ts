@@ -152,6 +152,36 @@ test("one of two organizers can remove the other, but leaves only by the page's 
   await expect(page.getByRole("menuitem")).toHaveText(["Make member", "Remove"]);
 });
 
+test("after somebody is removed the focus is on the next person, or on the one before the last", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  const others = ["Ben", "Cleo", "Dora"].map((name) => mockMember({ name, canRemove: true }));
+  let members = [ada, ...others];
+  answerGroup(next, { viewerMember: { id: ada.id } });
+  answerGroupGames(next, { people: () => members });
+  next.onFetch(
+    answer(RemoveMemberDocument, ({ memberId }) => {
+      members = members.filter(({ id }) => id !== memberId);
+      return { data: { removeMember: { __typename: "RemoveMemberResponse" as const } } };
+    }),
+  );
+  await openPeople(page, GROUP);
+
+  for (const [removed, focused] of [
+    ["Cleo", "Dora"],
+    ["Dora", "Ben"],
+  ]) {
+    await page.getByRole("button", { name: `Options for ${removed}` }).click();
+    await page.getByRole("menuitem", { name: "Remove" }).click();
+    const question = page.getByRole("alertdialog", { name: `Remove ${removed}?` });
+    await question.getByRole("button", { name: "Remove" }).click();
+    await expect(question).toHaveCount(0);
+    await expect(people(page).filter({ hasText: removed })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: `Options for ${focused}` })).toBeFocused();
+  }
+});
+
 test("an organizer of a league invites somebody, and makes a member scorekeeper", async ({
   authenticatedPage: page,
   next,

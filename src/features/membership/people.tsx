@@ -14,6 +14,7 @@ import { MemberRole } from "@/graphql/enums.generated";
 import { useChange } from "@/hooks/use-change";
 import { useNextPages } from "@/hooks/use-next-pages";
 import { focusableHeading } from "@/lib/focus-heading";
+import { othersNearestFirst } from "@/lib/others-nearest-first";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { addMember, changeMemberRole, removeMember, renameMember } from "./actions";
@@ -48,6 +49,7 @@ export function People({
   const [isSaving, send] = change;
   const [asked, setAsked] = useState<"invite" | "add" | "rename" | "remove" | null>(null);
   const [member, setMember] = useState({ id: "", name: "" });
+  const [nearestIds, setNearestIds] = useState<string[]>([]);
   const [requestId, setRequestId] = useState("");
   const [text, setText] = useState("");
   const [shownPage, setShownPage] = useState(firstPage);
@@ -74,10 +76,14 @@ export function People({
   const isGroup = "groupId" in of;
   const community = isGroup ? { groupId: of.groupId } : { leagueId: of.leagueId };
   const stopAsking = () => setAsked(null);
-  const menuOrHeading = () =>
-    document.getElementById(memberMenuId(member.id)) ?? focusableHeading(headingId);
+  const nearestMenuOrHeading = () =>
+    nearestIds
+      .map((id) => document.getElementById(memberMenuId(id)))
+      .find((menu) => menu !== null) ?? focusableHeading(headingId);
 
   function ask(question: "rename" | "remove", { id, person }: ListedMember) {
+    const ids = shown.map(({ node }) => node.id);
+    setNearestIds([id, ...othersNearestFirst(ids, id)]);
     setMember({ id, name: personName(person, t) });
     setAsked(question);
   }
@@ -177,7 +183,7 @@ export function People({
         submitLabel={t("common.actions.save")}
         save={(owner, name) => renameMember(owner, member.id, name)}
         onClose={stopAsking}
-        finalFocus={menuOrHeading}
+        finalFocus={nearestMenuOrHeading}
       />
 
       <ChangeQuestion
@@ -191,7 +197,7 @@ export function People({
           send((owner) => removeMember(owner, member.id), { worked: stopAsking })
         }
         isSending={isSaving}
-        finalFocus={menuOrHeading}
+        finalFocus={nearestMenuOrHeading}
       />
     </div>
   );
