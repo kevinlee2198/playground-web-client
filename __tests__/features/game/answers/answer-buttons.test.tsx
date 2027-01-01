@@ -9,7 +9,7 @@ vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" 
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 
 import { toast } from "@/components/ui/toast";
-import { AnswerButtons } from "@/features/game/answers/answer-buttons";
+import { AnswerButtons, type AnsweredGame } from "@/features/game/answers/answer-buttons";
 import { answerGame } from "@/features/game/answers/answer-game";
 import type { AnswerableGameFragment } from "@/features/game/answers/answerable-game.generated";
 import { GameAnswer } from "@/graphql/enums.generated";
@@ -20,7 +20,7 @@ function renderButtons(game: AnswerableGameFragment) {
   return renderWithMessages(<AnswerButtons game={game} onAnswered={onAnswered} />);
 }
 
-function serverAnswers(game: AnswerableGameFragment) {
+function serverAnswers(game: AnsweredGame) {
   vi.mocked(answerGame).mockResolvedValue({
     kind: "worked",
     data: { __typename: "AnswerGameResponse", game },
@@ -192,7 +192,7 @@ describe("giving up a place", () => {
   });
 
   it.each([
-    ["nobody waits", { ...wanted, answers: { count: { in: 10 }, waitingCount: 0 } }],
+    ["nobody waits", { ...wanted, answers: { count: { in: 10, notAnswered: null }, waitingCount: 0 } }],
     ["the person only waits", { ...wanted, viewerAthlete: viewer(GameAnswer.WAITING, 1) }],
   ])("does not ask when %s", async (_when, game) => {
     serverAnswers(game);

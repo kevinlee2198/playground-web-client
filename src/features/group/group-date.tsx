@@ -4,10 +4,9 @@ import { ShareText } from "@/components/playground/share-text";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { TypographyH2, TypographyMuted, TypographyP } from "@/components/ui/typography";
-import { AnswerButtons } from "@/features/game/answers/answer-buttons";
+import { AnswerButtons, type AnsweredGame } from "@/features/game/answers/answer-buttons";
 import { AnswerCount } from "@/features/game/answers/answer-count";
 import { isFull, useIsComing } from "@/features/game/answers/answerable-game";
-import type { AnswerableGameFragment } from "@/features/game/answers/answerable-game.generated";
 import { gamePath } from "@/features/game/game-link";
 import { GamePlace } from "@/features/game/game-place";
 import { GameTime } from "@/features/game/game-time";
@@ -28,7 +27,7 @@ export function GroupDate({ game, sportOfGroup }: GroupDateProps) {
   const t = useTranslations();
   const format = useFormatter();
   const isComing = useIsComing(game);
-  const [answered, setAnswered] = useState<AnswerableGameFragment>(game);
+  const [answered, setAnswered] = useState<AnsweredGame>(game);
   const latest = answered.revision > game.revision ? answered : game;
   const { places, answers } = latest;
 

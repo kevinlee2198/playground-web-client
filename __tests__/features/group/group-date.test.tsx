@@ -71,6 +71,7 @@ it("counts an answer at once, also in the text to share", async () => {
         group: { id: "group-1" },
         places: 10,
         inCount: 9,
+        notAnswered: 4,
         viewerAthlete: viewer(GameAnswer.IN),
       }),
     },
@@ -78,7 +79,7 @@ it("counts an answer at once, also in the text to share", async () => {
   show();
   fireEvent.click(screen.getByRole("button", { name: "I'm in" }));
 
-  expect(await screen.findByText("9 of 10 in")).toBeInTheDocument();
+  expect(await screen.findByText("9 of 10 in · 4 not answered")).toBeInTheDocument();
   expect(await sharedText()).toEqual([
     `${AT_SEVEN}. 9 of 10 in, 1 place left http://localhost:3000/en/game/date-1`,
   ]);
