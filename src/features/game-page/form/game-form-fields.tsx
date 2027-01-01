@@ -123,7 +123,9 @@ export function PlacesField({ field, readOnly }: GameFieldProps) {
 export function Consequence({ children }: { children: ReactNode }) {
   return (
     <div role="status">
-      {children ? <TypographyMuted className="mt-2 text-pretty">{children}</TypographyMuted> : null}
+      {children ? (
+        <TypographyMuted className="mt-2 text-pretty wrap-anywhere">{children}</TypographyMuted>
+      ) : null}
     </div>
   );
 }

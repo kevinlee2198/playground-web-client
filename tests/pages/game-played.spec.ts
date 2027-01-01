@@ -421,7 +421,7 @@ test.describe("on a 320px-wide phone", () => {
     authenticatedPage: page,
     next,
   }) => {
-    const longName = "Wolfeschlegelsteinhausenbergerdorff-Featherstone";
+    const longName = "WolfeschlegelsteinhausenbergerdorffFeatherstone";
     answerViewer(next);
     answerSearch(next);
     answerGroupsToAddTo(next, [{ ...tuesdayHoops, name: longName }]);
