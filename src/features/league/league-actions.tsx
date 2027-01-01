@@ -5,31 +5,34 @@ import { PageMenu } from "@/components/playground/page-menu";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { LeaveQuestion } from "@/features/membership/leave-question";
 import { useChange } from "@/hooks/use-change";
-import { CalendarPlus, LogOut, Pencil } from "lucide-react";
+import { CalendarPlus, ClipboardList, LogOut, Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { updateLeague, updateSeason } from "./actions";
 import type { LeaguePageQuery } from "./league-page.generated";
 import { NewSeasonDialog } from "./new-season";
+import { NumbersDialog } from "./numbers-dialog";
 
 interface LeagueActionsProps {
   league: Pick<
     NonNullable<LeaguePageQuery["league"]>,
-    "id" | "name" | "viewerMember" | "canLeave" | "canUpdate"
+    "id" | "name" | "statEntryMode" | "viewerMember" | "canLeave" | "canUpdate"
   >;
-  season?: { id: string; name: string };
+  season?: { id: string; name: string; canUpdate: boolean };
 }
 
 export function LeagueActions({ league, season }: LeagueActionsProps) {
   const t = useTranslations();
   const change = useChange();
   const [asked, setAsked] = useState<
-    "newSeason" | "renameLeague" | "renameSeason" | "leave" | null
+    "newSeason" | "renameLeague" | "numbers" | "renameSeason" | "leave" | null
   >(null);
   const stopAsking = () => setAsked(null);
   const menuRef = useRef<HTMLButtonElement>(null);
   const menu = () => menuRef.current;
-  if (asked && asked !== "leave" && !league.canUpdate) stopAsking();
+  const canGoOn =
+    asked === "leave" || (asked === "renameSeason" ? season?.canUpdate : league.canUpdate);
+  if (asked && !canGoOn) stopAsking();
 
   return (
     <>
@@ -44,13 +47,17 @@ export function LeagueActions({ league, season }: LeagueActionsProps) {
               <Pencil aria-hidden="true" />
               {t("leagues.rename")}
             </DropdownMenuItem>
-            {season ? (
-              <DropdownMenuItem onClick={() => setAsked("renameSeason")}>
-                <Pencil aria-hidden="true" />
-                {t("leagues.renameSeason")}
-              </DropdownMenuItem>
-            ) : null}
+            <DropdownMenuItem onClick={() => setAsked("numbers")}>
+              <ClipboardList aria-hidden="true" />
+              {t("leagues.numbers.title")}
+            </DropdownMenuItem>
           </>
+        ) : null}
+        {season?.canUpdate ? (
+          <DropdownMenuItem onClick={() => setAsked("renameSeason")}>
+            <Pencil aria-hidden="true" />
+            {t("leagues.renameSeason")}
+          </DropdownMenuItem>
         ) : null}
         {league.viewerMember ? (
           <DropdownMenuItem variant="destructive" onClick={() => setAsked("leave")}>
@@ -74,6 +81,15 @@ export function LeagueActions({ league, season }: LeagueActionsProps) {
         name={league.name}
         submitLabel={t("common.actions.save")}
         save={(owner, name) => updateLeague(owner, { leagueId: league.id, name })}
+        onClose={stopAsking}
+        finalFocus={menu}
+      />
+
+      <NumbersDialog
+        open={asked === "numbers"}
+        leagueId={league.id}
+        mode={league.statEntryMode}
+        change={change}
         onClose={stopAsking}
         finalFocus={menu}
       />

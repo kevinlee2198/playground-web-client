@@ -11,13 +11,18 @@ import type {
 import { change, type ChangeError, type Outcome, type Owner } from "@/lib/graphql/change";
 import { refresh } from "next/cache";
 import {
+  CopyTeamsDocument,
+  CreateDivisionDocument,
   CreateLeagueDocument,
   CreateSeasonDocument,
   CreateTeamDocument,
+  RemoveDivisionDocument,
   RemoveTeamDocument,
+  RenameDivisionDocument,
   UpdateLeagueDocument,
   UpdateSeasonDocument,
   UpdateTeamDocument,
+  type CopyTeamsMutationVariables,
 } from "./actions.generated";
 
 export interface NewName {
@@ -53,8 +58,9 @@ async function addEach<TError extends ChangeError>(
     notAdded.push(one.name);
   }
 
-  if (problem && notAdded.length === names.length) return problem;
+  if (problem?.kind === "failed" && notAdded.length === names.length) return problem;
   refresh();
+  if (problem && notAdded.length === names.length) return problem;
   return { kind: "worked", data: { notAdded } };
 }
 
@@ -76,10 +82,28 @@ export async function updateSeason(owner: Owner, input: UpdateSeasonInput) {
 
 export async function addTeams(
   owner: Owner,
-  place: Pick<CreateLeagueTeamInput, "seasonId">,
+  place: Pick<CreateLeagueTeamInput, "seasonId" | "divisionId">,
   names: NewName[],
 ) {
   return addEach(names, (one) => change(owner, CreateTeamDocument, { input: { ...place, ...one } }));
+}
+
+export async function copyTeams(owner: Owner, seasons: CopyTeamsMutationVariables) {
+  return refreshAfter(change(owner, CopyTeamsDocument, seasons));
+}
+
+export async function addDivisions(owner: Owner, seasonId: string, names: NewName[]) {
+  return addEach(names, (one) =>
+    change(owner, CreateDivisionDocument, { input: { seasonId, ...one } }),
+  );
+}
+
+export async function renameDivision(owner: Owner, divisionId: string, name: string) {
+  return refreshAfter(change(owner, RenameDivisionDocument, { input: { divisionId, name } }));
+}
+
+export async function removeDivision(owner: Owner, divisionId: string) {
+  return refreshAfter(change(owner, RemoveDivisionDocument, { divisionId }));
 }
 
 export async function updateTeam(owner: Owner, input: UpdateLeagueTeamInput) {

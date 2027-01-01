@@ -22,6 +22,7 @@ export function mockLeague(
     name: "Autumn League",
     sportType: "SOCCER",
     timezone: "America/New_York",
+    statEntryMode: "SELF_REPORT",
     viewerMember: null,
     canUpdate: false,
     canLeave: false,
@@ -36,7 +37,14 @@ export function mockLeague(
 type Season = NonNullable<LeaguePageQuery["league"]>["seasons"]["edges"][number]["node"];
 
 export function mockSeason(overrides: Partial<Season> = {}): Season {
-  return { id: "71", name: "Autumn 2026", status: "ACTIVE", ...overrides };
+  return {
+    id: "71",
+    name: "Autumn 2026",
+    canUpdate: false,
+    canAddTeams: false,
+    divisions: [],
+    ...overrides,
+  };
 }
 
 export function mockSeasonTeam(overrides: Partial<SeasonTeamFragment> = {}): SeasonTeamFragment {
@@ -44,8 +52,12 @@ export function mockSeasonTeam(overrides: Partial<SeasonTeamFragment> = {}): Sea
     id: "1",
     name: "Reds",
     color: null,
+    division: null,
+    captain: null,
     canUpdate: false,
+    canMove: false,
     canDelete: false,
+    canInvite: false,
     ...overrides,
   };
 }

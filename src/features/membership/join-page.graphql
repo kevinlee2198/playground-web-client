@@ -5,18 +5,13 @@ query JoinPage($token: String!) {
     }
     sport
     namesArePublic
-  }
-}
-
-query AlreadyIn($id: ID!, $isGroup: Boolean!) {
-  group(id: $id) @include(if: $isGroup) {
-    viewerMember {
-      id
+    viewerIsIn
+    team {
+      name
     }
-  }
-  league(idOrSlug: $id) @skip(if: $isGroup) {
-    viewerMember {
-      id
+    viewerTeam {
+      name
     }
+    canBeCaptain
   }
 }

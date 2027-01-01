@@ -63,6 +63,21 @@ export function answerSeasonGames(
   );
 }
 
+export function answerSeasonTeams(
+  next: NextFixture,
+  teamsOf: (seasonId: string) => SeasonTeamFragment[],
+) {
+  next.onFetch(
+    answer(SeasonTeamsDocument, ({ seasonId, forMembers }) => {
+      const teams = teamsOf(seasonId).map((team) => {
+        const { id, name, color, division } = team;
+        return forMembers ? team : { id, name, color, division };
+      });
+      return { data: { league: { season: mockSeasonTeams(teams) } } };
+    }),
+  );
+}
+
 const ANSWERS = {
   games: answerSeasonGames,
   standings: (next: NextFixture, standings: StandingsRowFragment[]) =>
@@ -70,9 +85,7 @@ const ANSWERS = {
       answer(SeasonStandingsDocument, () => ({ data: { league: { season: { standings } } } })),
     ),
   teams: (next: NextFixture, teams: SeasonTeamFragment[]) =>
-    next.onFetch(
-      answer(SeasonTeamsDocument, () => ({ data: { league: { season: mockSeasonTeams(teams) } } })),
-    ),
+    answerSeasonTeams(next, () => teams),
 };
 
 interface Season {

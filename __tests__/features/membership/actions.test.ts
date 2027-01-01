@@ -98,10 +98,10 @@ describeChange("revokeInviteLink", {
 });
 
 describeChange("joinByLink", {
-  call: (owner) => joinByLink(owner, MADE_UP_TOKEN),
+  call: (owner) => joinByLink(owner, MADE_UP_TOKEN, true),
   document: JoinByLinkDocument,
-  answer: { joinByLink: { __typename: "JoinByLinkResponse" } },
-  variables: { token: MADE_UP_TOKEN },
+  answer: { joinByLink: { __typename: "JoinByLinkResponse", team: { id: "9" } } },
+  variables: { token: MADE_UP_TOKEN, asCaptain: true },
   refreshes: false,
 });
 

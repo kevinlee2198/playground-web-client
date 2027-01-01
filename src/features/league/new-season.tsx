@@ -3,10 +3,10 @@
 import { NameDialog } from "@/components/playground/name-dialog";
 import { Button } from "@/components/ui/button";
 import { useChange } from "@/hooks/use-change";
+import { useFocusTitleWhenGone } from "@/hooks/use-focus-title-when-gone";
 import { useLatestParams } from "@/hooks/use-latest-params";
-import { focusPageTitleIfLost } from "@/lib/focus-heading";
 import { useTranslations } from "next-intl";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { createSeason } from "./actions";
 
 interface NewSeasonDialogProps {
@@ -46,16 +46,7 @@ export function NewSeasonDialog({ leagueId, open, onClose, finalFocus }: NewSeas
 export function FirstSeason({ leagueId }: { leagueId: string }) {
   const t = useTranslations("leagues");
   const [isOpen, setIsOpen] = useState(false);
-  const partRef = useRef<HTMLDivElement>(null);
-
-  useLayoutEffect(() => {
-    const part = partRef.current;
-    return () => {
-      queueMicrotask(() => {
-        if (!part?.isConnected) focusPageTitleIfLost();
-      });
-    };
-  }, []);
+  const partRef = useFocusTitleWhenGone();
 
   return (
     <div ref={partRef} className="flex justify-center">

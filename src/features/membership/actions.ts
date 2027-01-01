@@ -1,7 +1,7 @@
 "use server";
 
 import type { MemberRole } from "@/graphql/enums.generated";
-import type { CommunityRefInput } from "@/graphql/inputs.generated";
+import type { CommunityRefInput, InviteLinkPlaceInput } from "@/graphql/inputs.generated";
 import { change, type Owner } from "@/lib/graphql/change";
 import { refresh } from "next/cache";
 import {
@@ -51,16 +51,16 @@ export async function inviteMembers(
   return change(owner, InviteMembersDocument, { in: community, userIds });
 }
 
-export async function shareInviteLink(owner: Owner, community: CommunityRefInput) {
-  return change(owner, ShareInviteLinkDocument, { in: community });
+export async function shareInviteLink(owner: Owner, place: InviteLinkPlaceInput) {
+  return change(owner, ShareInviteLinkDocument, { in: place });
 }
 
 export async function revokeInviteLink(owner: Owner, linkId: string) {
   return change(owner, RevokeInviteLinkDocument, { linkId });
 }
 
-export async function joinByLink(owner: Owner, token: string) {
-  return change(owner, JoinByLinkDocument, { token });
+export async function joinByLink(owner: Owner, token: string, asCaptain: boolean) {
+  return change(owner, JoinByLinkDocument, { token, asCaptain });
 }
 
 export async function acceptInvitation(owner: Owner, invitationId: string) {

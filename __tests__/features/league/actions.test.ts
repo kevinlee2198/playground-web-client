@@ -6,19 +6,27 @@ vi.mock("@/lib/env", () => ({ env: { API_SERVER_URL: "http://backend" } }));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
 import {
+  addDivisions,
   addTeams,
+  copyTeams,
   createLeague,
   createSeason,
+  removeDivision,
   removeTeam,
+  renameDivision,
   updateLeague,
   updateSeason,
   updateTeam,
 } from "@/features/league/actions";
 import {
+  CopyTeamsDocument,
+  CreateDivisionDocument,
   CreateLeagueDocument,
   CreateSeasonDocument,
   CreateTeamDocument,
+  RemoveDivisionDocument,
   RemoveTeamDocument,
+  RenameDivisionDocument,
   UpdateLeagueDocument,
   UpdateSeasonDocument,
   UpdateTeamDocument,
@@ -74,6 +82,49 @@ describeChange("updateTeam", {
   answer: { updateLeagueTeam: { __typename: "UpdateLeagueTeamResponse" } },
   input: { teamId: "1", name: "Golds" },
   checksInput: true,
+});
+
+const seasons = { fromSeasonId: "71", toSeasonId: "72" };
+describeChange("copyTeams", {
+  call: (owner) => copyTeams(owner, seasons),
+  document: CopyTeamsDocument,
+  answer: { copyTeams: { __typename: "CopyTeamsResponse", teams: [{ id: "9" }] } },
+  variables: seasons,
+});
+
+describeChange("renameDivision", {
+  call: (owner) => renameDivision(owner, "5", "North"),
+  document: RenameDivisionDocument,
+  answer: { renameDivision: { __typename: "RenameDivisionResponse" } },
+  input: { divisionId: "5", name: "North" },
+  checksInput: true,
+});
+
+describeChange("removeDivision", {
+  call: (owner) => removeDivision(owner, "5"),
+  document: RemoveDivisionDocument,
+  answer: { deleteDivision: { __typename: "DeleteDivisionResponse" } },
+  variables: { divisionId: "5" },
+});
+
+it("makes one division after the other, in the order they were typed", async () => {
+  const made = { data: { createDivision: { __typename: "CreateDivisionResponse" } } };
+  answerEachWith(made, made);
+  const names = ["North", "South"].map((name) => ({ name, requestId: `request-${name}` }));
+
+  expect(await addDivisions("subject", "71", names)).toStrictEqual({
+    kind: "worked",
+    data: { notAdded: [] },
+  });
+
+  expect(sentRequests()).toEqual(
+    names.map((one) =>
+      expect.objectContaining({
+        query: CreateDivisionDocument,
+        variables: { input: { seasonId: "71", ...one } },
+      }),
+    ),
+  );
 });
 
 describeChange("removeTeam", {
@@ -134,6 +185,14 @@ describe("addTeams", () => {
 
     expect(await add()).toMatchObject(outcome);
     expect(sentNames()).toEqual(["Reds", "Blues"]);
+  });
+
+  it("reads the page again when the server can use none of the names", async () => {
+    const notUsable = refusedWith("InputError");
+    answerEachWith(notUsable, notUsable, notUsable);
+
+    expect(await add()).toMatchObject({ kind: "refused", error: { __typename: "InputError" } });
+    expect(refresh).toHaveBeenCalledOnce();
   });
 
   it("says what happened when no team was made", async () => {

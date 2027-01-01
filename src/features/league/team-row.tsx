@@ -1,47 +1,111 @@
-import { RowMenu } from "@/components/playground/row-menu";
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { TypographyP } from "@/components/ui/typography";
+import { personName } from "@/components/playground/person";
+import {
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+} from "@/components/ui/dropdown-menu";
+import { TypographyMuted, TypographyP } from "@/components/ui/typography";
+import { ShareLink } from "@/features/membership/share-link";
 import { useTranslations } from "next-intl";
 import { CardLink } from "./card-link";
+import { EditMenu } from "./edit-menu";
 import type { SeasonTeamFragment } from "./season-teams.generated";
 import { TeamMark } from "./team-mark";
 
 interface TeamRowProps {
   leagueId: string;
   team: SeasonTeamFragment;
+  divisions: { id: string; name: string }[];
+  menuId: string;
   isSaving: boolean;
   onRename: () => void;
+  onMove: (divisionId: string | null) => void;
   onRemove: () => void;
 }
 
-export function teamMenuId(teamId: string) {
-  return `team-menu-${teamId}`;
-}
-
-export function TeamRow({ leagueId, team, isSaving, onRename, onRemove }: TeamRowProps) {
+export function TeamRow({
+  leagueId,
+  team,
+  divisions,
+  menuId,
+  isSaving,
+  onRename,
+  onMove,
+  onRemove,
+}: TeamRowProps) {
   const t = useTranslations();
-  const { id, name, color, canUpdate, canDelete } = team;
+  const { id, name, color, captain, canUpdate, canDelete, canInvite } = team;
+  const captainLine = captain
+    ? t("leagues.teams.captain", { name: personName(captain.person, t) })
+    : canInvite && t("leagues.teams.noCaptain");
 
   return (
     <li className="flex items-center gap-2">
       <div className="min-w-0 flex-1 self-stretch">
         <CardLink href={`/league/${leagueId}/team/${id}`}>
           <TeamMark color={color} />
-          <TypographyP className="min-w-0 font-medium wrap-anywhere">{name}</TypographyP>
+          <div className="min-w-0">
+            <TypographyP className="font-medium wrap-anywhere">{name}</TypographyP>
+            {captainLine ? (
+              <TypographyMuted className="text-xs wrap-anywhere">{captainLine}</TypographyMuted>
+            ) : null}
+          </div>
         </CardLink>
       </div>
-      {canUpdate || canDelete ? (
-        <RowMenu id={teamMenuId(id)} name={name} disabled={isSaving}>
-          {canUpdate ? (
-            <DropdownMenuItem onClick={onRename}>{t("membership.changeName")}</DropdownMenuItem>
-          ) : null}
-          {canDelete ? (
-            <DropdownMenuItem variant="destructive" onClick={onRemove}>
-              {t("common.actions.remove")}
-            </DropdownMenuItem>
-          ) : null}
-        </RowMenu>
-      ) : null}
+      {canInvite ? <ShareLink place={{ teamId: id }} team={name} /> : null}
+      <EditMenu
+        id={menuId}
+        name={name}
+        isSaving={isSaving}
+        canRename={canUpdate}
+        canRemove={canDelete}
+        onRename={onRename}
+        onRemove={onRemove}
+      >
+        {canUpdate && divisions.length > 0 ? (
+          <DivisionChoice team={team} divisions={divisions} onMove={onMove} />
+        ) : null}
+      </EditMenu>
     </li>
+  );
+}
+
+function DivisionChoice({
+  team,
+  divisions,
+  onMove,
+}: Pick<TeamRowProps, "team" | "divisions" | "onMove">) {
+  const t = useTranslations("leagues.divisions");
+
+  if (!team.canMove) {
+    return (
+      <DropdownMenuItem disabled className="max-w-56 text-muted-foreground data-disabled:opacity-100">
+        {t("teamStays")}
+      </DropdownMenuItem>
+    );
+  }
+
+  const current = team.division?.id ?? null;
+
+  return (
+    <DropdownMenuRadioGroup
+      value={current}
+      onValueChange={(divisionId: string | null) => {
+        if (divisionId !== current) onMove(divisionId);
+      }}
+    >
+      <DropdownMenuLabel>{t("label")}</DropdownMenuLabel>
+      {[...divisions, { id: null, name: t("none") }].map(({ id, name }) => (
+        <DropdownMenuRadioItem
+          key={id ?? "none"}
+          value={id}
+          closeOnClick
+          className="max-w-56 wrap-anywhere"
+        >
+          {name}
+        </DropdownMenuRadioItem>
+      ))}
+    </DropdownMenuRadioGroup>
   );
 }
