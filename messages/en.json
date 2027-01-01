@@ -330,6 +330,8 @@
       "teamDescriptionPlaceholder": "Enter team description (optional)",
       "leaveStatsWarning": "The stats recorded for you in this game will be deleted.",
       "leaveScoredSideWarning": "The stats and the score recorded for you in this game will be deleted.",
+      "leaveIsFinal": "This is final: neither you nor the organizer can add you again.",
+      "leaveOnlyYouReturn": "Only you can add yourself to this game again.",
       "removeStatsWarning": "The stats of {name} in this game will be deleted.",
       "removeScoredSideWarning": "The stats and the score of {name} in this game will be deleted.",
       "removeTeamStatsWarning": "The stats of its members in this game will be deleted.",

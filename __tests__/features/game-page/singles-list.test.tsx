@@ -164,7 +164,7 @@ describe("SinglesList", () => {
     it.each([
       ["with its score", mineWithScore, false, "The stats and the score recorded for you in this game will be deleted."],
       ["without a score", mine, false, "The stats recorded for you in this game will be deleted."],
-      ["whose score stays, in a logged game", mineWithScore, true, "The stats recorded for you in this game will be deleted."],
+      ["whose score stays, in a logged game", mineWithScore, true, "The stats recorded for you in this game will be deleted. Only you can add yourself to this game again."],
     ])("asks before somebody leaves: %s", async (_what, side, isLogged, text) => {
       const answer = Promise.withResolvers<never>();
       vi.mocked(removeAthletes).mockReturnValue(answer.promise);

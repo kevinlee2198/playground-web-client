@@ -47,6 +47,7 @@ import { useRef, useState } from "react";
 import { AddSomebody } from "./add-somebody";
 import { AthleteRow } from "./athlete-row";
 import { AthleteRows } from "./athlete-rows";
+import { leaveQuestion } from "./leave-question";
 import { focusParticipantsTitle, participantsTitle } from "./participants-title";
 import { useAddAthlete } from "./use-add-athlete";
 
@@ -97,6 +98,8 @@ export function TeamCard({
   const viewerOnOtherTeam = ownAthlete(otherTeams, currentUserId);
 
   const showLeaveButton = viewer !== undefined && canLeave;
+  const isLogged = game.recording !== null;
+  const losesNumbers = viewer !== undefined && hasNumbers([viewer]);
 
   const borderColor = BORDER_COLORS[sideIndex % BORDER_COLORS.length];
   const teamName = sideName(team, ParticipationType.TEAM, t);
@@ -181,7 +184,7 @@ export function TeamCard({
                 variant="outline"
                 size="sm"
                 onClick={
-                  viewer && hasNumbers([viewer])
+                  isLogged || losesNumbers
                     ? () => setShowLeaveDialog(true)
                     : handleLeaveTeam
                 }
@@ -282,7 +285,15 @@ export function TeamCard({
         open={showLeaveDialog}
         onOpenChange={setShowLeaveDialog}
         title={t("game.participants.leaveTeam")}
-        description={t("game.participants.leaveStatsWarning")}
+        description={leaveQuestion(
+          {
+            isLogged,
+            canAddParticipants: canManageParticipants,
+            losesNumbers,
+            losses: t("game.participants.leaveStatsWarning"),
+          },
+          t,
+        )}
         confirmLabel={t(isPending ? "common.pending.leaving" : "game.participants.leaveTeam")}
         onConfirm={handleLeaveTeam}
         isSending={isPending}
