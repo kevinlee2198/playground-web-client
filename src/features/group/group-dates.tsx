@@ -35,7 +35,9 @@ export function GroupDates({ list, firstPage, sportOfGroup, onAnswered }: GroupD
         ))}
       </ul>
 
-      <EndOfList {...endOfList} headingId={dateId(edges[edges.length - 1].node.id)} />
+      {endOfList.hasNextPage ? (
+        <EndOfList {...endOfList} headingId={dateId(edges[edges.length - 1].node.id)} />
+      ) : null}
     </>
   );
 }

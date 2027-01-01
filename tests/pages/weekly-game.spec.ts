@@ -25,7 +25,7 @@ test("a member is always in, then not, and sees the games it touches", async ({
       mockGroupDate({
         id,
         revision,
-        startDate: `${day}T23:00:00Z`,
+        startDate: `${day}T19:00-05:00`,
         viewerAthlete: own && { answer: own, waitingPosition: null, invitedBy: null },
       }),
     );
