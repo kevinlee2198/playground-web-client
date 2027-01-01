@@ -26,7 +26,7 @@ const other = mockTeamRecord("8", { rank: 1, wins: 4, gamesPlayed: 4 });
 
 it.each([
   ["its division", { name: "Division 1" }, "2nd in Division 1 · 3 wins, 1 loss"],
-  ["the teams in no division", null, "2nd in Other teams · 3 wins, 1 loss"],
+  ["the teams in no division", null, "2nd among the other teams · 3 wins, 1 loss"],
 ])("says that the place is one among %s", (_what, division, text) => {
   show([
     { division: { name: "Division 2" }, rows: [other] },

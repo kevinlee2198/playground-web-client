@@ -1031,6 +1031,7 @@
       "unnamed": "Unnamed Team",
       "place": "{rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}",
       "placeInDivision": "{place} in {division}",
+      "placeAmongOtherTeams": "{place} among the other teams",
       "record": "{place} · {wins, plural, one {# win} other {# wins}}, {ties, plural, =0 {} one {# tie, } other {# ties, }}{losses, plural, one {# loss} other {# losses}}",
       "noRecord": "No confirmed results yet"
     },

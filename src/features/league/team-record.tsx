@@ -15,11 +15,11 @@ export function TeamRecord({ tables, teamId }: { tables: Tables; teamId: string 
 
   const { rank, wins, ties, losses } = record;
   const isSplit = tables.some(({ division }) => division);
-  const division = table.division?.name ?? t("divisions.otherTeams");
   const placeInTable = t("team.place", { rank });
-  const place = isSplit
-    ? t("team.placeInDivision", { place: placeInTable, division })
-    : placeInTable;
+  const placeInPart = table.division
+    ? t("team.placeInDivision", { place: placeInTable, division: table.division.name })
+    : t("team.placeAmongOtherTeams", { place: placeInTable });
+  const place = isSplit ? placeInPart : placeInTable;
   return (
     <TypographyMuted className="wrap-anywhere">
       {t("team.record", { place, wins, ties, losses })}
