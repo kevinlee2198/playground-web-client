@@ -79,6 +79,10 @@ const ALLOWED: { keys: string[]; reason: string }[] = [
     reason: "people who wait for a place in a game; reports nobody decided yet",
   },
   {
+    keys: ["groups.tabs.results", "search.results"],
+    reason: "the played games of a group; what a search found",
+  },
+  {
     keys: ["profile.message", "report.staff.kind.CHAT_MESSAGE"],
     reason: "the verb on the button; the noun for what was reported",
   },

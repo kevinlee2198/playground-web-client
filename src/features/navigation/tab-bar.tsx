@@ -23,12 +23,12 @@ interface TabItem {
   labelKey: "nav.feed" | "nav.games" | "nav.messages" | "nav.profile";
   href: string;
   icon: typeof Home;
-  alsoFor?: string;
+  alsoFor?: string[];
 }
 
 const STATIC_TABS: TabItem[] = [
   { labelKey: "nav.feed", href: "/", icon: Home },
-  { labelKey: "nav.games", href: "/games", icon: Gamepad2, alsoFor: "/league" },
+  { labelKey: "nav.games", href: "/games", icon: Gamepad2, alsoFor: ["/group", "/league"] },
   { labelKey: "nav.messages", href: "/chat", icon: MessageCircle },
 ];
 
@@ -78,7 +78,7 @@ export function TabBar({ signedInOnServer }: TabBarProps): ReactNode {
         {tabs.map((tab) => {
           const isUnknownProfile = tab.labelKey === "nav.profile" && username == null;
           const isHere = !isUnknownProfile && matchesRoute(pathname, tab.href);
-          const isActive = isHere || (!!tab.alsoFor && matchesRoute(pathname, tab.alsoFor));
+          const isActive = isHere || !!tab.alsoFor?.some((route) => matchesRoute(pathname, route));
           const newChats = tab.labelKey === "nav.messages" ? unreadChats : 0;
           const Icon = tab.icon;
 

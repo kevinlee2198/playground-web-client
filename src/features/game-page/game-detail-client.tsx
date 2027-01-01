@@ -10,7 +10,8 @@ import { GameParticipants } from "@/features/game-page/game-participants";
 import { hasSettledLeagueResult } from "@/features/game/score/result-words";
 import { sideName } from "@/features/game/score/side-name";
 import { SignInToSeeWho } from "@/features/game-page/sign-in-to-see-who";
-import { GameVisibility, ParticipationType } from "@/graphql/enums.generated";
+import { personName } from "@/components/playground/person";
+import { GameVisibility } from "@/graphql/enums.generated";
 import { createStatsStore } from "@/features/stats/stats-grid/stats-store";
 import { StatEntryProvider, useNewStatEntry } from "@/features/stats/stats-grid/use-stat-entry";
 import { StatsStoreProvider } from "@/features/stats/stats-grid/use-stats-store";
@@ -98,14 +99,13 @@ export function GameDetailClient({
           name: sideName(newSide, game.participationType, t),
         });
       }
-    } else if (game.participationType === ParticipationType.INDIVIDUAL) {
-      const takenSideIds = new Set(
-        prev.sides.filter(({ athletes }) => athletes.length > 0).map(({ id }) => id),
-      );
-      const sideVacated = game.sides.some(
-        ({ id, athletes }) => athletes.length === 0 && takenSideIds.has(id),
-      );
-      if (sideVacated) {
+    } else if (game.recording !== null) {
+      const before = prev.sides.flatMap(({ athletes }) => athletes);
+      const now = game.sides.flatMap(({ athletes }) => athletes);
+      const added = now.find(({ id }) => before.every((athlete) => athlete.id !== id));
+      if (added) {
+        message = t("game.live.participantAdded", { name: personName(added.person, t) });
+      } else if (now.length < before.length) {
         message = t("game.live.participantRemoved");
       }
     }

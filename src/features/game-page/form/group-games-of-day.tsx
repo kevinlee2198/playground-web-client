@@ -50,7 +50,7 @@ function GameOfDay({ game }: { game: GroupGameOfDayFragment }) {
       href={`/game/${game.id}`}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex min-h-11 items-center rounded-sm text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      className="inline-flex min-h-11 items-center rounded-sm text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground [&_time~span]:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
     >
       <span className="min-w-0 wrap-anywhere">
         {isDateOnly(game) ? null : (

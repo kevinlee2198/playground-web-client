@@ -67,6 +67,7 @@ interface PlayedGameFormProps {
   venue?: VenueDetailsFragment | null;
   groups: GroupToAddToFragment[] | null;
   openedFrom?: GroupToAddToFragment;
+  askedGroupId?: string;
 }
 
 export function PlayedGameForm({
@@ -77,6 +78,7 @@ export function PlayedGameForm({
   venue = null,
   groups,
   openedFrom,
+  askedGroupId,
 }: PlayedGameFormProps) {
   const t = useTranslations();
   const formatter = useFormatter();
@@ -209,6 +211,8 @@ export function PlayedGameForm({
           <div>
             <GroupField
               groups={groups}
+              askedGroupId={field.state.meta.isDirty ? undefined : askedGroupId}
+              readAgainWhen={refusals}
               onRead={setGroupsReadHere}
               value={field.state.value}
               onChange={changeGroup}

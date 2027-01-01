@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { SportType } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
-import { foundPeople } from "../../../helpers/found-users";
+import { found, foundPeople } from "../../../helpers/found-users";
 import { BOSTON_COMMON_LINE, bostonCommon } from "../../../helpers/location-search";
 import { pickOption } from "../../../helpers/pick-option";
 import { renderWithMessages } from "../../../helpers/render-with-messages";
@@ -637,6 +637,44 @@ describe("a game of a group", () => {
 
     expect((await savedInput()).groupId).toBe("group-1");
   });
+
+  it("is the one of the address once the field has read the groups the page could not", async () => {
+    readGroupsToAddTo.mockResolvedValue({ kind: "loaded", data: groups });
+    await open("Baseball", undefined, { groups: null, askedGroupId: "group-1" });
+
+    expect(await screen.findByRole("combobox", { name: "Group" })).toHaveTextContent(
+      "Tuesday Hoops",
+    );
+    expect(await savedInput()).toMatchObject({ groupId: "group-1", visibility: "PRIVATE" });
+  });
+
+  it("is not chosen for a person who has taken it back", async () => {
+    readGroupsToAddTo.mockResolvedValue({ kind: "loaded", data: groups });
+    const props = { viewerId: "me", askedGroupId: "group-1" };
+    const { rerender } = renderForm({ ...props, groups, openedFrom: tuesdayHoops });
+    await pickOption("Group", "None");
+    rerender(<PlayedGameForm {...props} groups={null} />);
+    await waitFor(() => expect(readGroupsToAddTo).toHaveBeenCalled());
+
+    expect(await screen.findByRole("combobox", { name: "Group" })).toHaveTextContent("None");
+  });
+
+  it("is said to take no more games after a refusal, also when only the field could read the groups", async () => {
+    logGame.mockResolvedValueOnce({
+      kind: "refused",
+      error: { __typename: "RefusedError", reference: "reference-1" },
+    });
+    readGroupsToAddTo
+      .mockResolvedValueOnce({ kind: "loaded", data: groups })
+      .mockResolvedValueOnce({ kind: "loaded", data: [sundayTennis] });
+    await open("Baseball", undefined, { groups: null, askedGroupId: "group-1" });
+    await screen.findByText("Who can see this: Only Tuesday Hoops");
+    await savedInput();
+
+    expect(
+      await screen.findByText("You can no longer add games to this group."),
+    ).toBeInTheDocument();
+  });
 });
 
 describe("the people of the group", () => {
@@ -701,6 +739,24 @@ describe("the people of the group", () => {
     );
     expect(readGuests).toHaveBeenLastCalledWith({ search: "Pri", first: 5 }, signal);
     expect(readSearchUsers).toHaveBeenLastCalledWith({ input: { query: "Pri" }, first: 5 }, signal);
+  });
+
+  it.each([
+    ["the group", () => readGroupPeople.mockResolvedValue({ kind: "loaded", data: mockGroupPeople([memberPriya], "next") })],
+    ["earlier names", () => readGuests.mockResolvedValue({ kind: "loaded", data: { ...earlierNames("Prince").data, pageInfo: { hasNextPage: true, endCursor: "next" } } })],
+    ["accounts", () => readSearchUsers.mockResolvedValue(found("priya", "Priya", "next"))],
+  ])("are not all shown in a search when there are more of %s, and that is said", async (_where, answerWithMore) => {
+    await openInGroup();
+    search("Team 2", "Pri");
+    await side("Team 2").findByRole("list", { name: "Results" });
+    const more = "There are more. Type more of the name.";
+    expect(screen.queryByText(more)).not.toBeInTheDocument();
+
+    answerWithMore();
+    search("Team 2", "Pr");
+    expect(await side("Team 2").findByText(more)).toBeInTheDocument();
+    search("Team 2", "");
+    expect(screen.queryByText(more)).not.toBeInTheDocument();
   });
 
   it("are told apart in a search from a name of an earlier game", async () => {

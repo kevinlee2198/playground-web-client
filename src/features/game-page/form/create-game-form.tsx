@@ -51,6 +51,7 @@ interface CreateGameFormProps {
   venue?: VenueDetailsFragment | null;
   groups: GroupToAddToFragment[] | null;
   openedFrom?: GroupToAddToFragment;
+  askedGroupId?: string;
 }
 
 export function CreateGameForm({
@@ -58,12 +59,14 @@ export function CreateGameForm({
   venue = null,
   groups,
   openedFrom,
+  askedGroupId,
 }: CreateGameFormProps) {
   const t = useTranslations();
   const router = useRouter();
   const [isPending, send] = useChange();
   const [requestId] = useState(() => crypto.randomUUID());
   const [isInputRefused, setIsInputRefused] = useState(false);
+  const [refusals, setRefusals] = useState(0);
   const [areRulesOpen, setAreRulesOpen] = useState(false);
 
   const formRef = useRef<HTMLFormElement>(null);
@@ -101,6 +104,7 @@ export function CreateGameForm({
       send((owner) => createGame(owner, input), {
         worked: ({ game }) => router.push(`/game/${game.id}`),
         input: () => setIsInputRefused(true),
+        readAgain: () => setRefusals((count) => count + 1),
       });
     },
     onSubmitInvalid: () =>
@@ -215,6 +219,8 @@ export function CreateGameForm({
         {(field) => (
           <GroupField
             groups={groups}
+            askedGroupId={field.state.meta.isDirty ? undefined : askedGroupId}
+            readAgainWhen={refusals}
             value={field.state.value}
             onChange={field.handleChange}
             readOnly={isPending}

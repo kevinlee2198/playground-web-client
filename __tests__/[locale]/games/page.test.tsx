@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { authExchange, discoverFeed, gameInfiniteList } = vi.hoisted(() => ({
@@ -44,6 +44,8 @@ vi.mock("@/features/find-games/game-infinite-list", () => ({
 import GamesPage from "@/app/[locale]/games/page";
 import { GamesDocument } from "@/features/find-games/reads/games.generated";
 import { MyLeaguesDocument } from "@/features/league/reads/my-leagues.generated";
+import { MyGroupsDocument } from "@/features/group/reads/my-groups.generated";
+import { mockMyGroups } from "../../../tests/fixtures/mock-data/group-page";
 import { mockMyLeagues } from "../../../tests/fixtures/mock-data/league";
 import { basketballGameList } from "../../helpers/basketball-game-card";
 import { renderWithMessages } from "../../helpers/render-with-messages";
@@ -113,27 +115,72 @@ describe("the games tab", () => {
 });
 
 describe("the groups and leagues tab", () => {
-  function answerLeagues(...[leagues]: Parameters<typeof mockMyLeagues>) {
-    authExchange.mockResolvedValue({
-      kind: "answer",
-      data: { myLeagues: mockMyLeagues(leagues) },
-      errors: [],
-    });
+  const answer = (data: object | null) => ({ kind: "answer", data, errors: data ? [] : [{}] });
+
+  function answerBoth({
+    groups = { myGroups: mockMyGroups() },
+    leagues = { myLeagues: mockMyLeagues() },
+  }: { groups?: object | null; leagues?: object | null } = {}) {
+    authExchange.mockImplementation(async (document) =>
+      answer(document === MyGroupsDocument ? groups : leagues),
+    );
   }
 
-  it("asks for the leagues of the person, and leads to them", async () => {
-    answerLeagues();
+  const NO_GROUPS = { myGroups: mockMyGroups([]) };
+  const NO_LEAGUES = { myLeagues: mockMyLeagues([]) };
+
+  it("asks for the groups and the leagues of the person, and leads to them and to a new group", async () => {
+    answerBoth();
     await openPage({ tab: "groups" });
 
-    expect(authExchange).toHaveBeenCalledExactlyOnceWith(MyLeaguesDocument, {}, { auth: "required" });
-    expect(screen.getByRole("link", { name: /Autumn League/ })).toHaveAttribute("href", "/league/7");
+    expect(authExchange.mock.calls).toEqual([
+      [MyGroupsDocument, {}, { auth: "required" }],
+      [MyLeaguesDocument, {}, { auth: "required" }],
+    ]);
+    const groups = screen.getByRole("region", { name: "groups.mine" });
+    expect(within(groups).getByRole("link", { name: /Tuesday Hoops/ })).toHaveAttribute(
+      "href",
+      "/group/group-1",
+    );
+    const leagues = screen.getByRole("region", { name: "leagues.mine.heading" });
+    expect(within(leagues).getByRole("link", { name: /Autumn League/ })).toHaveAttribute(
+      "href",
+      "/league/7",
+    );
+    expect(screen.getByRole("link", { name: "groups.new.title" })).toHaveAttribute(
+      "href",
+      "/group/new",
+    );
   });
 
-  it("says so when the person is in no league", async () => {
-    answerLeagues([]);
+  it.each([
+    ["groups", { leagues: NO_LEAGUES }, "groups.mine"],
+    ["leagues", { groups: NO_GROUPS }, "leagues.mine.heading"],
+  ])("shows only the %s of somebody who has nothing else", async (_what, answers, shown) => {
+    answerBoth(answers);
     await openPage({ tab: "groups" });
 
-    expect(screen.getByText("leagues.mine.none")).toBeInTheDocument();
+    expect(screen.getAllByRole("region")).toHaveLength(1);
+    expect(screen.getByRole("region", { name: shown })).toBeInTheDocument();
+  });
+
+  it("says so when the person is in no group and no league, and still offers a new group", async () => {
+    answerBoth({ groups: NO_GROUPS, leagues: NO_LEAGUES });
+    await openPage({ tab: "groups" });
+
+    expect(screen.getByText("groups.none")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "groups.new.title" })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["groups", { groups: null }, /Autumn League/],
+    ["leagues", { leagues: null }, /Tuesday Hoops/],
+  ])("shows the others when the %s cannot be read", async (_what, answers, other) => {
+    answerBoth(answers);
+    await openPage({ tab: "groups" });
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
+    expect(screen.getByRole("link", { name: other })).toBeInTheDocument();
   });
 });
 

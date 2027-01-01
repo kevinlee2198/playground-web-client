@@ -1,0 +1,21 @@
+query GroupDates(
+  $groupId: ID!
+  $filter: GamesOfInput!
+  $sort: GameSort!
+  $first: Int!
+  $after: String
+) {
+  group(id: $groupId) {
+    games(filter: $filter, sort: $sort, first: $first, after: $after) {
+      edges {
+        node {
+          ...GroupDate
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+}

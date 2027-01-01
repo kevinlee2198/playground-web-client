@@ -185,6 +185,7 @@
       "side": "Side {number, number}",
       "addPlayers": "Add Players",
       "searchOrType": "Search people or type a name…",
+      "moreFound": "There are more. Type more of the name.",
       "addNamed": "Add “{name}”",
       "nameNotAdded": "Add this name or clear it.",
       "addMe": "Add me",
@@ -381,7 +382,8 @@
       "nameAt": "{name} ({position, number} of {count, number})",
       "memberCount": "{count, plural, one {# member} other {# members}}",
       "removeTeamConfirm": "Are you sure you want to remove {teamName}? This action cannot be undone.",
-      "removeMemberConfirm": "Are you sure you want to remove {userName} from this team? This action cannot be undone."
+      "removeMemberConfirm": "Are you sure you want to remove {userName} from this team? This action cannot be undone.",
+      "removeMemberOfPlayedGame": "Are you sure you want to remove {userName} from this team?"
     },
     "filters": {
       "title": "Filters",
@@ -997,8 +999,7 @@
   "leagues": {
     "mine": {
       "title": "Groups & leagues",
-      "none": "No leagues yet",
-      "noneDescription": "The leagues you are in are listed here."
+      "heading": "Leagues"
     },
     "team": {
       "unnamed": "Unnamed Team",
@@ -1039,6 +1040,38 @@
       },
       "legend": "P: played, W: won, T: tied, L: lost",
       "confirmedOnly": "Only confirmed results count."
+    }
+  },
+  "groups": {
+    "new": {
+      "title": "Start a group",
+      "submit": "Start the group"
+    },
+    "mine": "Groups",
+    "none": "No groups or leagues yet",
+    "noneDescription": "The groups and leagues you are in are listed here.",
+    "closed": "Closed",
+    "tabs": {
+      "next": "Next",
+      "results": "Results"
+    },
+    "noResults": "No results yet",
+    "whoIsIn": "Who is in",
+    "share": {
+      "noLimit": "{when}. {count, number} in",
+      "placesLeft": "{when}. {count, number} of {places, number} in, {left, plural, one {# place} other {# places}} left",
+      "full": "{when}. Full, {count, number} in"
+    },
+    "rename": "Rename",
+    "leave": {
+      "action": "Leave the group",
+      "title": "Leave this group?",
+      "description": "You are taken out of its coming games, with the people you brought."
+    },
+    "close": {
+      "action": "Close the group",
+      "title": "Close this group?",
+      "description": "Coming games are cancelled. Played games stay."
     }
   },
   "venues": {

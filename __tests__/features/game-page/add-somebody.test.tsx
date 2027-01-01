@@ -11,6 +11,7 @@ import {
   mockSingles,
   mockTeam,
   mockUserRef,
+  nameless,
   nothingAllowed,
   tennisDoubles,
   type MockGame,
@@ -150,6 +151,16 @@ describe("somebody added to a played game afterwards", () => {
     expect(third).not.toBe(first);
   });
 
+  it("is looked for in an empty box when the dialog is opened again", async () => {
+    renderGame();
+    const picker = openPicker();
+    search(picker, "Jamie");
+    fireEvent.click(picker.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    expect(openPicker().getByLabelText("Add Players")).toHaveValue("");
+  });
+
   it("is not somebody who is in the game already, on either team", async () => {
     readSearchUsers.mockResolvedValue(
       foundPeople(mockFoundUser({ ...priya, id: "bob-id", username: "bob", firstName: "Bob" })),
@@ -193,6 +204,22 @@ describe("somebody added to a played game afterwards", () => {
   });
 });
 
+it.each<[string, Partial<MockGame>, string]>([
+  ["in a played game, where they can be added again", {}, "Are you sure you want to remove Bob from this team?"],
+  [
+    "in a planned game",
+    { recording: null },
+    "Are you sure you want to remove Bob from this team? This action cannot be undone.",
+  ],
+])("the question before somebody is taken off a team: %s", (_where, overrides, question) => {
+  renderGame({ sides: [blues], ...overrides });
+  fireEvent.click(screen.getByRole("button", { name: "Remove member Bob" }));
+
+  expect(screen.getByRole("alertdialog", { name: "Remove member" })).toHaveAccessibleDescription(
+    question,
+  );
+});
+
 describe("Add somebody", () => {
   const doubles = { ...teamGame, ...tennisDoubles } as Partial<MockGame>;
   const pair = mockTeam({ id: "reds", name: "Reds", athletes: mockAthletes(me, mockGuest("Gus")) });
@@ -212,6 +239,46 @@ describe("Add somebody", () => {
   it("is not offered in singles with two sides", () => {
     renderGame(singles);
     expect(offers()).toEqual([]);
+  });
+
+  const emptyPlace = mockSingles(null, { id: "side-2" });
+
+  it.each<[string, Partial<MockGame>, string[]]>([
+    ["on a place somebody left", { sides: [mockSingles(me), emptyPlace] }, ["Add somebody to Side 2"]],
+    [
+      "on the place and for a new side while one is missing",
+      { sides: [emptyPlace] },
+      ["Add somebody to Side 1", "Add somebody"],
+    ],
+    [
+      "not on the place of somebody without a name",
+      { sides: [mockSingles(me), mockSingles(nameless, { id: "side-2" })] },
+      [],
+    ],
+    [
+      "not to whoever may not add people",
+      { sides: [mockSingles(me), emptyPlace], canAddParticipants: false },
+      [],
+    ],
+  ])("is offered in singles %s", (_where, overrides, expected) => {
+    renderGame({ ...singles, ...overrides });
+    expect(offers()).toEqual(expected);
+  });
+
+  it("puts the person in the empty place", async () => {
+    renderGame({ ...singles, sides: [mockSingles(me, { id: "side-1" }), emptyPlace] });
+    const picker = openPicker("Add somebody to Side 2");
+    search(picker, "Pri");
+    fireEvent.click(await picker.findByRole("button", { name: /^Priya Shah/ }));
+
+    await waitFor(() =>
+      expect(addAthlete).toHaveBeenCalledExactlyOnceWith("alice", {
+        requestId: expect.any(String),
+        gameId: "game-logged-1",
+        sideId: "side-2",
+        athlete: { userId: "priya-id" },
+      }),
+    );
   });
 
   it("is offered in singles while a side is missing, and names no side", async () => {

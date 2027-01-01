@@ -238,6 +238,25 @@ test("a member adds a game of their group, with two of its people, and only the 
   ]);
 });
 
+test.describe("a game of the group that is still to come, read in another time zone", () => {
+  test.use({ timezoneId: "America/New_York" });
+
+  test("is underlined as one link, the reader's own time too", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    answerViewer(next);
+    answerGroupsToAddTo(next, [tuesdayHoops]);
+    answerPlayedInGroup(next, [], [{ gameStatus: "SCHEDULED" }]);
+    await page.goto(`${ADDRESS}?group=group-1&day=2026-12-29`);
+
+    await expect(page.getByText("10:00 PM your time")).toHaveCSS(
+      "text-decoration-line",
+      "underline",
+    );
+  });
+});
+
 test("the keyboard chooses several of the group's people, and keeps its place when the group changes", async ({
   authenticatedPage: page,
   next,

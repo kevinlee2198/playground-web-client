@@ -41,6 +41,7 @@ export interface AthleteOptions {
 export interface AthleteRowsContext {
   gameId: string;
   isComing: boolean;
+  isLogged: boolean;
   currentUserId: string | null;
   hasNumbers: HasNumbers;
   change: ReturnType<typeof useChange>;
@@ -64,6 +65,7 @@ export function AthleteRows<TAthlete extends RowAthlete>({
   gameId,
   sideId,
   isComing,
+  isLogged,
   currentUserId,
   hasNumbers,
   change: [isPending, send],
@@ -110,7 +112,12 @@ export function AthleteRows<TAthlete extends RowAthlete>({
   function takeOffQuestion(athlete: TAthlete): string {
     const question = isComing
       ? t("game.answers.takeOffQuestion", { name: nameToTakeOff })
-      : t("game.participants.removeMemberConfirm", { userName: nameToTakeOff });
+      : t(
+          isLogged
+            ? "game.participants.removeMemberOfPlayedGame"
+            : "game.participants.removeMemberConfirm",
+          { userName: nameToTakeOff },
+        );
     return hasNumbers([athlete])
       ? `${question} ${t("game.participants.removeStatsWarning", { name: nameToTakeOff })}`
       : question;

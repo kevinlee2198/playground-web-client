@@ -87,7 +87,9 @@ import {
 } from "../../../tests/fixtures/mock-data/game-stats";
 import {
   athleteIdOf,
+  mockAthletes,
   mockSingles,
+  mockTeam,
   mockUserRef,
   nameless,
   nothingAllowed,
@@ -213,10 +215,47 @@ describe("GameDetailClient live announcements", () => {
     expect(announcement(container)).toBe("game.live.participantRemoved");
   });
 
+  it("announces somebody who is added to an empty singles place", () => {
+    const { container, rerender } = render(client(singlesGame(null)));
+
+    rerender(client(singlesGame(alice)));
+
+    expect(announcement(container)).toBe("game.live.participantAdded");
+  });
+
+  describe("in a team game", () => {
+    const teams = (reds: MockPerson[], blues: MockPerson[], recording: unknown = {}) =>
+      ({
+        ...singlesGame(null),
+        participationType: "TEAM",
+        recording,
+        sides: [
+          mockTeam({ id: "1", name: "Reds", athletes: mockAthletes(...reds) }),
+          mockTeam({ id: "2", name: "Blues", athletes: mockAthletes(...blues) }),
+        ],
+      }) as unknown as GameDetailFragment;
+    const bea = mockUserRef("8", "Bea");
+
+    it.each([
+      ["somebody added afterwards", teams([bea], []), teams([bea], [alice]), "game.live.participantAdded"],
+      ["somebody taken off afterwards", teams([bea], [alice]), teams([bea], []), "game.live.participantRemoved"],
+      ["nobody who only changed teams", teams([bea, alice], []), teams([bea], [alice]), ""],
+      ["nobody in a planned game", teams([bea], [], null), teams([bea], [alice], null), ""],
+    ])("announces %s", (_who, before, after, expected) => {
+      const { container, rerender } = render(client(before));
+
+      rerender(client(after));
+
+      expect(announcement(container)).toBe(expected);
+    });
+  });
+
   it("announces nothing when an athlete's name is hidden", () => {
     const { container, rerender } = render(client(singlesGame(alice)));
 
-    rerender(client(singlesGame(nameless)));
+    const hidden = singlesGame(nameless);
+    hidden.sides[1].athletes[0].id = athleteIdOf(alice);
+    rerender(client(hidden));
 
     expect(announcement(container)).toBe("");
   });

@@ -1,7 +1,13 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Field, FieldSet } from "@/components/ui/field";
 import type { GameDetailFragment, GameSideFragment } from "@/features/game/game-detail.generated";
 import { sideName } from "@/features/game/score/side-name";
@@ -10,6 +16,7 @@ import type { LogGameAthleteInput, NewAthleteInput } from "@/graphql/inputs.gene
 import { useChange } from "@/hooks/use-change";
 import { getFormatFromMetadata } from "@/lib/constants";
 import { isFocusLost } from "@/lib/focused-control";
+import { cn } from "@/lib/utils";
 import { UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
@@ -26,11 +33,12 @@ function newAthleteOf(athlete: LogGameAthleteInput): NewAthleteInput {
 
 interface AddSomebodyProps {
   game: GameDetailFragment;
-  team?: GameSideFragment;
+  side?: GameSideFragment;
   viewerId: string;
+  className?: string;
 }
 
-export function AddSomebody({ game, team, viewerId }: AddSomebodyProps) {
+export function AddSomebody({ game, side, viewerId, className }: AddSomebodyProps) {
   const t = useTranslations();
   const [isSending, send] = useChange();
   const addAthlete = useAddAthlete(send);
@@ -40,13 +48,19 @@ export function AddSomebody({ game, team, viewerId }: AddSomebodyProps) {
   const openerRef = useRef<HTMLButtonElement>(null);
   const boxRef = useRef<HTMLInputElement>(null);
 
-  const hasRoom = team
-    ? team.athletes.length < placesOnSide(getFormatFromMetadata(game.metadata) ?? undefined)
+  const isTeamGame = game.participationType === ParticipationType.TEAM;
+  const places = isTeamGame
+    ? placesOnSide(getFormatFromMetadata(game.metadata) ?? undefined)
+    : 1;
+  const hasRoom = side
+    ? side.athletes.length < places
     : game.sides.length < SIDES_IN_SINGLES;
   const isOffered = game.recording !== null && game.canAddParticipants && hasRoom;
-  const title = team
+  const title = side
     ? t("game.participants.addSomebodyTo", {
-        teamName: sideName(team, ParticipationType.TEAM, t),
+        teamName: isTeamGame
+          ? sideName(side, ParticipationType.TEAM, t)
+          : t("game.played.side", { number: game.sides.indexOf(side) + 1 }),
       })
     : t("game.participants.addSomebody");
   const idsInGame = new Set(
@@ -56,61 +70,62 @@ export function AddSomebody({ game, team, viewerId }: AddSomebodyProps) {
   if (isOpen && !isOffered) setIsOpen(false);
 
   useEffect(() => {
-    if (isOpen && !isSending && isFocusLost()) boxRef.current?.focus();
-  }, [isOpen, isSending, refusals]);
+    if (refusals > 0 && isFocusLost()) boxRef.current?.focus();
+  }, [refusals]);
 
-  function open(): void {
-    setText("");
-    setIsOpen(true);
+  function changeOpen(willOpen: boolean): void {
+    if (willOpen) setText("");
+    setIsOpen(willOpen);
   }
 
   function add({ athlete }: ChosenPerson): void {
     addAthlete(
-      { gameId: game.id, sideId: team?.id, athlete: newAthleteOf(athlete) },
+      { gameId: game.id, sideId: side?.id, athlete: newAthleteOf(athlete) },
       () => setIsOpen(false),
       () => setRefusals((count) => count + 1),
     );
   }
 
   return (
-    <>
+    <Dialog open={isOpen} onOpenChange={isSending ? undefined : changeOpen}>
       {isOffered ? (
-        <Button
+        <DialogTrigger
           ref={openerRef}
-          variant="ghost"
-          onClick={open}
-          aria-label={title}
-          className="min-h-11"
+          render={
+            <Button
+              variant="ghost"
+              aria-label={title}
+              className={cn("min-h-11", className)}
+            />
+          }
         >
           <UserPlus data-icon="inline-start" aria-hidden="true" />
           {t("game.participants.addSomebody")}
-        </Button>
+        </DialogTrigger>
       ) : null}
-      <Dialog open={isOpen} onOpenChange={isSending ? undefined : setIsOpen}>
-        <DialogContent finalFocus={() => openerRef.current ?? participantsTitle()}>
-          <DialogHeader>
-            <DialogTitle className="pr-8 leading-normal">{title}</DialogTitle>
-          </DialogHeader>
-          <FieldSet disabled={isSending} className="min-w-0">
-            <Field>
-              <PlayerPicker
-                boxRef={boxRef}
-                text={text}
-                onTextChange={setText}
-                chosenIds={idsInGame}
-                viewer={{
-                  id: viewerId,
-                  name: t("common.labels.you"),
-                  athlete: { userId: viewerId },
-                }}
-                group={game.group}
-                refusals={refusals}
-                onChoose={add}
-              />
-            </Field>
-          </FieldSet>
-        </DialogContent>
-      </Dialog>
-    </>
+      <DialogContent finalFocus={() => openerRef.current ?? participantsTitle()}>
+        <DialogHeader>
+          <DialogTitle className="pr-8 leading-normal">{title}</DialogTitle>
+        </DialogHeader>
+        <FieldSet disabled={isSending} className="min-w-0">
+          <Field>
+            <PlayerPicker
+              boxRef={boxRef}
+              text={text}
+              onTextChange={setText}
+              chosenIds={idsInGame}
+              viewer={{
+                id: viewerId,
+                name: t("common.labels.you"),
+                athlete: { userId: viewerId },
+              }}
+              group={game.group}
+              refusals={refusals}
+              onChoose={add}
+            />
+          </Field>
+        </FieldSet>
+      </DialogContent>
+    </Dialog>
   );
 }

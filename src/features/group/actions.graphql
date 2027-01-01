@@ -1,0 +1,46 @@
+mutation CreateGroup($input: CreateGroupInput!) {
+  createGroup(input: $input) {
+    __typename
+    ... on CreateGroupResponse {
+      group {
+        id
+      }
+    }
+    ... on RefusedError {
+      reference
+    }
+    ... on InputError {
+      reference
+    }
+  }
+}
+
+mutation RenameGroup($input: UpdateGroupInput!) {
+  updateGroup(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+    ... on InputError {
+      reference
+    }
+  }
+}
+
+mutation CloseGroup($groupId: ID!) {
+  archiveGroup(groupId: $groupId) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation LeaveGroup($input: CommunityRefInput!) {
+  leaveCommunity(in: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}

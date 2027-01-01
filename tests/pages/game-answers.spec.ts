@@ -84,7 +84,7 @@ function answerWith(next: NextFixture, said: "IN" | "OUT", after: Partial<MockGa
     answer(AnswerGameDocument, ({ input }) => {
       expect(input).toEqual({ gameId: "game-1", answer: said, token: null });
       answerGamePage(next, after);
-      const card = mockGameCard({ id: "game-1" });
+      const card = { ...mockGameCard({ id: "game-1" }), answers: mockAnswers() };
       return {
         data: {
           answerGame: { __typename: "AnswerGameResponse" as const, game: { ...card, ...after } },

@@ -95,7 +95,7 @@ test("somebody opens a shared link, signs in, comes back to it and joins", async
     answer(AnswerGameDocument, ({ input }) => {
       expect(input).toEqual({ gameId: "game-1", answer: "IN", token: MADE_UP_TOKEN });
       answerByToken(next, joined);
-      const card = mockGameCard({ id: "game-1" });
+      const card = { ...mockGameCard({ id: "game-1" }), answers: mockAnswers() };
       return {
         data: {
           answerGame: { __typename: "AnswerGameResponse" as const, game: { ...card, ...joined } },

@@ -1,0 +1,6 @@
+fragment GroupRow on Group {
+  id
+  name
+  sportType
+  status
+}
