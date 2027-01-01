@@ -100,6 +100,7 @@ describe("the games tab", () => {
     [{ myGames: "true" }, { myGames: true }],
     [{ myGames: "true", myGamesFilter: "notAnswered" }, { notAnsweredByMe: true }],
     [{ myGames: "true", myGamesFilter: "managing" }, { organizedByMe: true }],
+    [{ myGames: "true", myGamesFilter: "scoreWaits" }, { resultWaitsForMe: true }],
   ])("turns the address %j into the filter %j", async (searchParams, input) => {
     await openPage(searchParams);
 

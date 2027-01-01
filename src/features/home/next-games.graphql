@@ -1,0 +1,27 @@
+query NextGames {
+  nextGames: games(
+    input: { expectsMe: true }
+    sort: [{ field: START_DATE, direction: ASC }]
+    first: 3
+  ) {
+    edges {
+      node {
+        ...GameCard
+      }
+    }
+  }
+  waitingScores: games(
+    input: { resultWaitsForMe: true }
+    sort: [{ field: START_DATE, direction: DESC }]
+    first: 3
+  ) {
+    edges {
+      node {
+        ...WaitingScoreGame
+      }
+    }
+    pageInfo {
+      hasNextPage
+    }
+  }
+}
