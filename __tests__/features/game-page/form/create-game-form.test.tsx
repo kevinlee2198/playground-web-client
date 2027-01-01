@@ -831,6 +831,20 @@ describe("CreateGameForm's group", () => {
     expect(mockCreateGame.mock.calls[1][1]).toEqual(first);
   });
 
+  it("gives way to another group once it takes no more games, and is then no longer offered", async () => {
+    renderForm({ groups: [sundayTennis], openedFrom: tuesdayHoops });
+    expect(screen.getByText(NO_LONGER)).toBeInTheDocument();
+    await pickOption("Group", "Sunday Tennis");
+
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+    expect(group()).toHaveTextContent("Sunday Tennis");
+    expect(screen.queryByText(NO_LONGER)).toBeNull();
+    fireEvent.click(group()!);
+    const options = await screen.findAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual(["None", "Sunday Tennis"]);
+    expect(options[1]).toHaveAttribute("aria-selected", "true");
+  });
+
   it("is not called lost while the groups could not be read", async () => {
     readGroupsToAddTo.mockResolvedValueOnce({ kind: "failed" });
     renderForm({ groups: null, openedFrom: tuesdayHoops });

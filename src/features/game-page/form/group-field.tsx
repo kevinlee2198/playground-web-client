@@ -72,7 +72,11 @@ function GroupSelect({
         {groups ? (
           <Select<string>
             value={value?.id ?? null}
-            onValueChange={(id) => onChange(offered.find((group) => group.id === id) ?? null)}
+            onValueChange={(id, { reason }) => {
+              // Base UI sends null when the option chosen before is no longer in the list.
+              if (id === null && reason === "none") return;
+              onChange(offered.find((group) => group.id === id) ?? null);
+            }}
             readOnly={readOnly}
             items={options}
           >
