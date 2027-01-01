@@ -3,6 +3,7 @@ fragment NotificationEntry on Notification {
   id
   isRead
   createdDate
+  ...ResultNotification
   ... on NewFollowerNotification {
     follower {
       username

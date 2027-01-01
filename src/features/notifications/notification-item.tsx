@@ -16,6 +16,7 @@ import { ChangedGames } from "./changed-games";
 import { InvitationAnswer } from "./invitation-answer";
 import { membershipHref, MembershipSentence } from "./membership-sentence";
 import type { NotificationEntryFragment } from "./notification-item.generated";
+import { ResultNotificationBody } from "./result-notification";
 
 type FollowRequestAction = "approved" | "declined";
 
@@ -146,6 +147,23 @@ function getNotificationContent(
           asks: game && isComing(game, now) ? "yes" : "no",
           link: renderLink,
         }),
+        href: game ? `/game/${game.id}` : null,
+      };
+    }
+    case "GameResultReportedNotification":
+    case "GameResultDisputedNotification":
+    case "GameResultConfirmedNotification":
+    case "GameResultReopenedNotification":
+    case "GameForfeitedNotification": {
+      const { __typename: kind, game } = notification;
+      return {
+        title: tNotif(`result.title.${kind}`),
+        body: (
+          <ResultNotificationBody
+            notification={notification}
+            gameValues={{ ...gameAndDate(game), link: renderLink }}
+          />
+        ),
         href: game ? `/game/${game.id}` : null,
       };
     }

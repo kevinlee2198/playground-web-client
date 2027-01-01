@@ -28,6 +28,7 @@ import {
 } from "../fixtures/mock-data/membership-notifications";
 import { answerGroup, answerGroupGames } from "../fixtures/group-answers";
 import { answerLeague, answerSeason } from "../fixtures/league-answers";
+import { noticeOfReported } from "../fixtures/mock-data/result-notices";
 import { serveNotificationEvents } from "../fixtures/notification-events";
 
 function answerGroupWithGames(next: NextFixture) {
@@ -400,6 +401,14 @@ test.describe("Notifications", () => {
           user: { displayName: "Ben" },
           game: { ...plan, id: "cannot", places: 10, answers },
         },
+      ],
+      [
+        "reported",
+        /Reds 21, Blues 18\. Right\? Final \w+day \d+:05\s[AP]M unless somebody objects\./,
+        noticeOfReported({
+          ...entry,
+          game: { id: "reported", result: { waiting: { countsAt: "2027-01-08T19:05:00Z" } } },
+        }),
       ],
     ];
     answerNotifications(next, () => notices.map(([, , notice]) => notice));

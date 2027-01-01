@@ -12,7 +12,7 @@ interface PersonProps {
   className?: string;
 }
 
-export function personName({ name }: PersonFragment, t: Translator): string {
+export function personName({ name }: Pick<PersonFragment, "name">, t: Translator): string {
   return name ?? t("common.labels.athlete");
 }
 
