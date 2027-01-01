@@ -824,6 +824,17 @@ describe("CreateGameForm's group", () => {
     expect(await screen.findByText(NO_LONGER)).toBeInTheDocument();
   });
 
+  it("is not chosen for a person who has taken it back", async () => {
+    readGroupsToAddTo.mockResolvedValue({ kind: "loaded", data: groups });
+    const props = { startDate: new Date(), askedGroupId: "group-1" };
+    const { rerender } = renderForm({ ...props, groups, openedFrom: tuesdayHoops });
+    await pickOption("Group", "None");
+    rerender(<CreateGameForm {...props} groups={null} />);
+    await waitFor(() => expect(readGroupsToAddTo).toHaveBeenCalled());
+
+    expect(await screen.findByRole("combobox", { name: "Group" })).toHaveTextContent("None");
+  });
+
   it("stays chosen after a refusal, also when it is no longer among the person's groups", async () => {
     mockCreateGame.mockResolvedValueOnce({
       kind: "refused",
