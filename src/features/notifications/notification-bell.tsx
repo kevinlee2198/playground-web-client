@@ -2,6 +2,7 @@
 
 import { useHasNoAccount } from "@/components/auth/current-user";
 import { PageSubjectProvider } from "@/components/auth/page-person";
+import { isArrivalExpected } from "@/components/playground/arrival";
 import { NewCount, newCountText } from "@/components/playground/new-count";
 import { Button } from "@/components/ui/button";
 import {
@@ -66,7 +67,11 @@ export function NotificationBell() {
           </Button>
         }
       />
-      <PopoverContent align="end" className="w-[360px] p-0">
+      <PopoverContent
+        align="end"
+        className="w-[360px] p-0"
+        finalFocus={() => !isArrivalExpected()}
+      >
         <div className="border-b px-4 py-3">
           <h3 id={titleId} className="text-sm font-semibold">
             {t("title")}

@@ -5,8 +5,10 @@ vi.mock("@/lib/env", () => ({ env: { API_SERVER_URL: "http://backend" } }));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
 import {
+  acceptInvitation,
   addMember,
   changeMemberRole,
+  declineInvitation,
   inviteMembers,
   joinByLink,
   leaveCommunity,
@@ -16,8 +18,10 @@ import {
   shareInviteLink,
 } from "@/features/membership/actions";
 import {
+  AcceptInvitationDocument,
   AddMemberDocument,
   ChangeMemberRoleDocument,
+  DeclineInvitationDocument,
   InviteMembersDocument,
   JoinByLinkDocument,
   LeaveCommunityDocument,
@@ -98,6 +102,21 @@ describeChange("joinByLink", {
   document: JoinByLinkDocument,
   answer: { joinByLink: { __typename: "JoinByLinkResponse" } },
   variables: { token: MADE_UP_TOKEN },
+  refreshes: false,
+});
+
+describeChange("acceptInvitation", {
+  call: (owner) => acceptInvitation(owner, "41"),
+  document: AcceptInvitationDocument,
+  answer: { acceptInvitation: { __typename: "AcceptInvitationResponse" } },
+  variables: { invitationId: "41" },
+});
+
+describeChange("declineInvitation", {
+  call: (owner) => declineInvitation(owner, "41"),
+  document: DeclineInvitationDocument,
+  answer: { declineInvitation: { __typename: "DeclineInvitationResponse" } },
+  variables: { invitationId: "41" },
   refreshes: false,
 });
 

@@ -1,0 +1,13 @@
+fragment MembershipNotification on Notification {
+  ... on InvitationReceivedNotification {
+    community {
+      ...CommunityLink
+    }
+    invitation {
+      id
+    }
+    inviter {
+      name
+    }
+  }
+}

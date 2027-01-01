@@ -5,8 +5,10 @@ import type { CommunityRefInput } from "@/graphql/inputs.generated";
 import { change, type Owner } from "@/lib/graphql/change";
 import { refresh } from "next/cache";
 import {
+  AcceptInvitationDocument,
   AddMemberDocument,
   ChangeMemberRoleDocument,
+  DeclineInvitationDocument,
   InviteMembersDocument,
   JoinByLinkDocument,
   LeaveCommunityDocument,
@@ -59,6 +61,16 @@ export async function revokeInviteLink(owner: Owner, linkId: string) {
 
 export async function joinByLink(owner: Owner, token: string) {
   return change(owner, JoinByLinkDocument, { token });
+}
+
+export async function acceptInvitation(owner: Owner, invitationId: string) {
+  const outcome = await change(owner, AcceptInvitationDocument, { invitationId });
+  if (outcome.kind === "worked") refresh();
+  return outcome;
+}
+
+export async function declineInvitation(owner: Owner, invitationId: string) {
+  return change(owner, DeclineInvitationDocument, { invitationId });
 }
 
 export async function leaveCommunity(owner: Owner, community: CommunityRefInput) {

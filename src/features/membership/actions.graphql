@@ -91,6 +91,24 @@ mutation JoinByLink($token: String!) {
   }
 }
 
+mutation AcceptInvitation($invitationId: ID!) {
+  acceptInvitation(invitationId: $invitationId) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
+mutation DeclineInvitation($invitationId: ID!) {
+  declineInvitation(invitationId: $invitationId) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+  }
+}
+
 mutation LeaveCommunity($in: CommunityRefInput!) {
   leaveCommunity(in: $in) {
     __typename

@@ -10,6 +10,10 @@ export function expectArrival() {
   isMoving = true;
 }
 
+export function isArrivalExpected(): boolean {
+  return isMoving;
+}
+
 export function useMoveOn() {
   const router = useRouter();
 

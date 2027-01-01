@@ -1479,6 +1479,14 @@
         "FollowRequestApprovedNotification": "<link>{displayName}</link> approved your follow request",
         "ReportDecidedNotification": "{actionTaken, select, yes {We looked at your report and took action.} other {We looked at your report and took no action.}}"
       },
+      "membership": {
+        "InvitationReceivedNotification": "{hasName, select, yes {<link>{name}</link> invited you} other {You were invited}} to {hasCommunity, select, yes {<link>{community}</link>} other {a group or a league}}"
+      },
+      "invitation": {
+        "join": "Join {name}",
+        "joined": "You joined",
+        "goTo": "Go to {name}"
+      },
       "answerNow": "{answer, select, IN {You're in} WAITING {You're waiting} other {You're not in}}",
       "unknown": "You have a new notification"
     }
