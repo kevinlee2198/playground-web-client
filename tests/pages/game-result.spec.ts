@@ -4,11 +4,14 @@ import {
   ReportGameResultDocument,
 } from "@/features/game-page/game-score.generated";
 import type { ConfirmGameResultInput, ReportGameResultInput } from "@/graphql/inputs.generated";
+import { expectToKeepFocus } from "../fixtures/focus";
 import { answerGamePage } from "../fixtures/game-answers";
+import { serveGameEvents } from "../fixtures/game-events";
 import { answer } from "../fixtures/graphql-mock";
 import { waitUntilLive } from "../fixtures/live-control";
 import {
   belongsToSeason,
+  mockGame,
   mockResult,
   mockTeam,
   type MockGame,
@@ -161,4 +164,44 @@ test("a player of the other team says it is not right, and sends another score",
   await expect(main.getByText("The teams disagree.")).toBeVisible();
   await expect(main.getByText("23", { exact: true })).toBeVisible();
   expect(sent).toEqual([{ gameId: "game-1", totals: totals(21, 23) }]);
+});
+
+test("a score that is taken back closes the question about it, and the keyboard stays in the form", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  const live = await serveGameEvents(page);
+  const waiting = {
+    ...nothingAllowed,
+    ...belongsToSeason,
+    kind: "REGULAR" as const,
+    gameStatus: "COMPLETE" as const,
+    revision: 1,
+    sides: scored(21, 18),
+    result: sentBy("reds"),
+    canReportResult: true,
+    canDisputeResult: true,
+  };
+  answerGamePage(next, waiting);
+  await page.goto("/en/game/game-1");
+  const events = await live.subscription();
+  const notRight = page.getByRole("button", { name: "Not Right" });
+  await waitUntilLive(notRight);
+  await notRight.press("Enter");
+  await page.getByRole("button", { name: "Just Say It's Wrong" }).press("Enter");
+  const question = page.getByRole("alertdialog", { name: "Say the score is wrong?" });
+  await expect(question.getByRole("textbox")).toBeFocused();
+
+  events.change(
+    mockGame({
+      ...waiting,
+      revision: 2,
+      sides: noScore,
+      result: mockResult({ state: "NOT_CONFIRMED" }),
+      canDisputeResult: false,
+    }),
+  );
+
+  await expect(question).toHaveCount(0);
+  await expectToKeepFocus(page.getByRole("spinbutton", { name: "Reds" }));
 });

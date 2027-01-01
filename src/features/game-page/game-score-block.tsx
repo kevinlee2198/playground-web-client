@@ -188,7 +188,10 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
         onDone={handleAnswered}
         finalFocus={() =>
           questionOpenerRef.current?.isConnected === false
-            ? (editButtonRef.current ?? document.getElementById("game-status"))
+            ? (editButtonRef.current ??
+              document.getElementById("game-status") ??
+              formContainerRef.current?.querySelector("input") ??
+              null)
             : null
         }
       />
