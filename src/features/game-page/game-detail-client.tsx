@@ -40,7 +40,7 @@ export function GameDetailClient({
   initialStats,
   seesChanges,
   currentUserId,
-}:GameDetailClientProps) {
+}: GameDetailClientProps) {
   const t = useTranslations();
   const [game, setGame] = useState(pageGame);
   const [statsStore] = useState(() => createStatsStore(initialStats));

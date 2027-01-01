@@ -41,7 +41,8 @@
       "new": "New",
       "required": "(required)",
       "opensInNewTab": "(opens in new tab)",
-      "noResults": "No results found"
+      "noResults": "No results found",
+      "nothingYet": "Nothing here yet."
     },
     "success": {
       "contentUpdated": "Content updated",
@@ -249,7 +250,6 @@
       },
       "changes": {
         "title": "Changes",
-        "empty": "Nothing here yet.",
         "someScore": "a score",
         "line": {
           "RESULT_SENT": "{hasName, select, yes {<who>{name}</who> sent {score}} other {Sent: {score}}}{hasBefore, select, yes { (before {before})} other {}}",

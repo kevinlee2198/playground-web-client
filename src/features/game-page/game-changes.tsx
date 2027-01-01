@@ -35,10 +35,6 @@ interface GameChangesProps {
   game: GameDetailFragment;
 }
 
-interface ChangeListProps extends GameChangesProps {
-  titleId: string;
-}
-
 export function GameChanges({ game }: GameChangesProps) {
   const t = useTranslations("game.result.changes");
   const titleId = useId();
@@ -61,7 +57,7 @@ export function GameChanges({ game }: GameChangesProps) {
   );
 }
 
-function ChangeList({ game, titleId }: ChangeListProps) {
+function ChangeList({ game, titleId }: GameChangesProps & { titleId: string }) {
   const t = useTranslations();
   const { firstPage, failure, isReadingAgain, readAgain } = useFirstPage(
     (signal) => readGameChanges({ gameId: game.id }, signal),
@@ -88,13 +84,13 @@ function ChangeList({ game, titleId }: ChangeListProps) {
         {isEmpty && !failure ? (
           <Empty className="border-none py-8">
             <EmptyHeader>
-              <EmptyDescription>{t("game.result.changes.empty")}</EmptyDescription>
+              <EmptyDescription>{t("common.labels.nothingYet")}</EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : null}
       </div>
       {firstPage && !isEmpty && !failure ? (
-        <ChangePages firstPage={firstPage} game={game} titleId={titleId} />
+        <ChangePages firstPage={firstPage} game={game} />
       ) : null}
     </>
   );
@@ -107,13 +103,11 @@ function changeEntryId(changeId: string): string {
 function ChangePages({
   firstPage,
   game,
-  titleId,
-}: ChangeListProps & { firstPage: Page<{ node: GameChangeFragment }> }) {
+}: GameChangesProps & { firstPage: Page<{ node: GameChangeFragment }> }) {
   const { edges, hasNextPage, isPending, failure, loadNextPage } = useNextPages(
     firstPage,
     (after) => readGameChanges({ gameId: game.id, after }),
   );
-  const lastChange = edges.at(-1)?.node;
 
   return (
     <>
@@ -124,7 +118,7 @@ function ChangePages({
       </ul>
       {hasNextPage ? (
         <LoadMore
-          headingId={lastChange ? changeEntryId(lastChange.id) : titleId}
+          headingId={changeEntryId(edges[edges.length - 1].node.id)}
           onLoadMore={loadNextPage}
           isLoading={isPending}
           failure={failure}
@@ -150,6 +144,7 @@ function ChangeEntry({ change, game }: GameChangesProps & { change: GameChangeFr
   const winner = game.sides.find(({ id }) => id === change.winnerSide?.id);
 
   function renderLine(): ReactNode {
+    const { action } = change;
     const person = {
       hasName: by ? "yes" : "no",
       name: by ? personName(by, t) : "",
@@ -165,25 +160,21 @@ function ChangeEntry({ change, game }: GameChangesProps & { change: GameChangeFr
       winner: winner ? sideName(winner, game.participationType, t) : "",
     };
 
-    switch (change.action) {
+    switch (action) {
       case GameChangeKind.RESULT_SENT:
-        return tLine.rich("RESULT_SENT", { ...person, score, ...earlier });
-      case GameChangeKind.RESULT_OBJECTED:
-        return tLine.rich("RESULT_OBJECTED", person);
-      case GameChangeKind.RESULT_TAKEN_BACK:
-        return tLine.rich("RESULT_TAKEN_BACK", person);
-      case GameChangeKind.RESULT_CONFIRMED:
-        return tLine.rich("RESULT_CONFIRMED", { ...person, score });
-      case GameChangeKind.RESULT_REOPENED:
-        return tLine.rich("RESULT_REOPENED", person);
       case GameChangeKind.SCORE_SET:
-        return tLine.rich("SCORE_SET", { ...person, score, ...earlier });
+        return tLine.rich(action, { ...person, score, ...earlier });
+      case GameChangeKind.RESULT_CONFIRMED:
+        return tLine.rich(action, { ...person, score });
       case GameChangeKind.WINNER_STATED:
-        return tLine.rich("WINNER_STATED", { ...person, ...won, ...earlier });
+        return tLine.rich(action, { ...person, ...won, ...earlier });
       case GameChangeKind.GAME_FORFEITED:
-        return tLine.rich("GAME_FORFEITED", { ...person, ...won });
+        return tLine.rich(action, { ...person, ...won });
+      case GameChangeKind.RESULT_OBJECTED:
+      case GameChangeKind.RESULT_TAKEN_BACK:
+      case GameChangeKind.RESULT_REOPENED:
       case GameChangeKind.KIND_CHANGED:
-        return tLine.rich("KIND_CHANGED", person);
+        return tLine.rich(action, person);
       default:
         return tLine.rich("other", person);
     }
