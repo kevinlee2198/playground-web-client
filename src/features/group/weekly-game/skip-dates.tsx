@@ -11,6 +11,7 @@ import { useForm } from "@tanstack/react-form";
 import { X } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
+import { z } from "zod";
 import { addSkipDate, removeSkipDate } from "./actions";
 import { daysFrom } from "./days-from";
 import type { OpenedWeeklyGameFragment } from "./weekly-game-pages.generated";
@@ -31,10 +32,12 @@ export function SkipDates({
   const [isSaving, send] = useChange();
   const [isInputRefused, setIsInputRefused] = useState(false);
   const form = useForm({
-    defaultValues: { date: today },
-    onSubmit: ({ value: { date } }) => {
+    defaultValues: { date: "" },
+    listeners: { onChange: () => setIsInputRefused(false) },
+    onSubmit: ({ value: { date }, formApi }) => {
       setIsInputRefused(false);
       send((owner) => addSkipDate(owner, { seriesId, date }), {
+        worked: () => formApi.reset(),
         input: () => setIsInputRefused(true),
       });
     },
@@ -81,7 +84,10 @@ export function SkipDates({
         }}
         className="space-y-4"
       >
-        <form.Field name="date">
+        <form.Field
+          name="date"
+          validators={{ onSubmit: z.string().min(1, t("common.errors.required")) }}
+        >
           {(field) => (
             <FormDayField
               field={field}

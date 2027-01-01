@@ -157,7 +157,7 @@ export function GameListFilters({ currentFilters, statusChoice }: GameListFilter
                   <span id="start-after-value">
                     {startAfterDate
                       ? formatForViewer(startAfterDate, { dateStyle: "long" })
-                      : t("game.form.selectDate")}
+                      : t("common.labels.pickDate")}
                   </span>
                 </Button>
               }
@@ -196,7 +196,7 @@ export function GameListFilters({ currentFilters, statusChoice }: GameListFilter
                   <span id="start-before-value">
                     {startBeforeDate
                       ? formatForViewer(startBeforeDate, { dateStyle: "long" })
-                      : t("game.form.selectDate")}
+                      : t("common.labels.pickDate")}
                   </span>
                 </Button>
               }
