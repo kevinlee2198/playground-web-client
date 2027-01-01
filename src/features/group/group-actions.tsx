@@ -25,22 +25,16 @@ interface GroupActionsProps {
 export function GroupActions({ group }: GroupActionsProps) {
   const t = useTranslations();
   const router = useRouter();
-  const renaming = useChange();
-  const [isRenaming] = renaming;
-  const [isClosing, sendClose] = useChange();
-  const [isLeaving, sendLeave] = useChange();
+  const change = useChange();
+  const [isSaving, send] = change;
   const [asked, setAsked] = useState<"rename" | "close" | "leave" | null>(null);
+  const stopAsking = () => setAsked(null);
   const menuRef = useRef<HTMLButtonElement>(null);
   const menuOrPage = () => menuRef.current ?? document.getElementById("main-content");
 
   const { canUpdate, canLeave } = group;
-  if ((asked === "leave" && !canLeave) || (asked && asked !== "leave" && !canUpdate)) {
-    setAsked(null);
-  }
-
-  function askOnly(question: typeof asked) {
-    return (isOpen: boolean) => setAsked(isOpen ? question : null);
-  }
+  const isAllowed = asked === "leave" ? canLeave : canUpdate;
+  if (asked && !isAllowed) stopAsking();
 
   return (
     <>
@@ -90,44 +84,42 @@ export function GroupActions({ group }: GroupActionsProps) {
 
       <Dialog
         open={asked === "rename"}
-        onOpenChange={isRenaming ? undefined : askOnly("rename")}
+        onOpenChange={isSaving ? undefined : stopAsking}
         disablePointerDismissal
       >
         <DialogContent finalFocus={menuOrPage}>
           <DialogHeader>
             <DialogTitle>{t("groups.rename")}</DialogTitle>
           </DialogHeader>
-          <RenameGroupForm change={renaming} group={group} onClose={() => setAsked(null)} />
+          <RenameGroupForm change={change} group={group} onClose={stopAsking} />
         </DialogContent>
       </Dialog>
 
       <ChangeQuestion
         open={asked === "close"}
-        onOpenChange={askOnly("close")}
+        onOpenChange={stopAsking}
         title={t("groups.close.title")}
         description={t("groups.close.description")}
         confirmLabel={t("groups.close.action")}
         confirmVariant="destructive"
-        onConfirm={() =>
-          sendClose((owner) => closeGroup(owner, group.id), { worked: () => setAsked(null) })
-        }
-        isSending={isClosing}
+        onConfirm={() => send((owner) => closeGroup(owner, group.id), { worked: stopAsking })}
+        isSending={isSaving}
         finalFocus={menuOrPage}
       />
 
       <ChangeQuestion
         open={asked === "leave"}
-        onOpenChange={askOnly("leave")}
+        onOpenChange={stopAsking}
         title={t("groups.leave.title")}
         description={t("groups.leave.description")}
         confirmLabel={t("groups.leave.action")}
         confirmVariant="destructive"
         onConfirm={() =>
-          sendLeave((owner) => leaveGroup(owner, group.id), {
+          send((owner) => leaveGroup(owner, group.id), {
             worked: () => router.push("/games?tab=groups"),
           })
         }
-        isSending={isLeaving}
+        isSending={isSaving}
         finalFocus={menuOrPage}
       />
     </>
