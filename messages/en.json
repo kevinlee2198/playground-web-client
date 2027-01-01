@@ -1124,6 +1124,46 @@
       "action": "Close the group",
       "title": "Close this group?",
       "description": "Coming games are cancelled. Played games stay."
+    },
+    "weekly": {
+      "title": "Weekly games",
+      "one": "Weekly game",
+      "form": {
+        "days": "Days",
+        "chooseDay": "Choose at least one day.",
+        "howOften": "How often",
+        "everyWeek": "Every week",
+        "everySecondWeek": "Every second week",
+        "firstDay": "First day",
+        "hasLastDay": "Set a last day",
+        "lastDay": "Last day",
+        "lastBeforeFirst": "The last day can't be before the first.",
+        "time": "Time, at the place",
+        "length": "Length in minutes",
+        "checkDays": "Check the days and the dates."
+      },
+      "then": "{weeks, plural, =1 {Then every {days}} other {Then every second week on {days}}}. Answers open two weeks before.",
+      "from": "{weeks, plural, =1 {Every {days}} other {Every second week on {days}}} from {day}. Answers open two weeks before.",
+      "until": "{weeks, plural, =1 {Every {days}} other {Every second week on {days}}} until {day}. Answers open two weeks before.",
+      "day": {
+        "MONDAY": "Monday",
+        "TUESDAY": "Tuesday",
+        "WEDNESDAY": "Wednesday",
+        "THURSDAY": "Thursday",
+        "FRIDAY": "Friday",
+        "SATURDAY": "Saturday",
+        "SUNDAY": "Sunday"
+      },
+      "alwaysIn": {
+        "label": "Always in",
+        "description": "Puts you in the coming games you haven't answered, and in each new one.",
+        "in": "You're in on {games}.",
+        "stillIn": "You're still in on {games}.",
+        "waiting": "You're waiting on {games}.",
+        "who": "Who is always in",
+        "endTitle": "End always in for {name}?",
+        "endDescription": "They keep their place in the games that are there, and answer each new one themselves."
+      }
     }
   },
   "membership": {

@@ -1,0 +1,11 @@
+query WeeklyGames($groupId: ID!) {
+  group(id: $groupId) {
+    gameSeries(first: 100) {
+      edges {
+        node {
+          ...WeeklyGame
+        }
+      }
+    }
+  }
+}

@@ -21,9 +21,10 @@ import type { GroupDateFragment } from "./group-date.generated";
 interface GroupDateProps {
   game: GroupDateFragment;
   sportOfGroup: SportType | null;
+  onAnswered: (game: AnsweredGame) => void;
 }
 
-export function GroupDate({ game, sportOfGroup }: GroupDateProps) {
+export function GroupDate({ game, sportOfGroup, onAnswered }: GroupDateProps) {
   const t = useTranslations();
   const format = useFormatter();
   const isComing = useIsComing(game);
@@ -69,7 +70,13 @@ export function GroupDate({ game, sportOfGroup }: GroupDateProps) {
             places={places}
             waitingCount={answers.waitingCount}
           />
-          <AnswerButtons game={latest} onAnswered={setAnswered} />
+          <AnswerButtons
+            game={latest}
+            onAnswered={(answeredGame) => {
+              setAnswered(answeredGame);
+              onAnswered(answeredGame);
+            }}
+          />
         </>
       ) : null}
 

@@ -19,12 +19,15 @@ import { answerableGame, hoursFromNow, viewer } from "../../helpers/answerable-g
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 const AT_SEVEN = "Tuesday, Mar 4, 2031, 7:00 PM EST";
+const onAnswered = vi.fn();
 
 function show(
   date: Parameters<typeof mockGroupDate>[0] = {},
   sportOfGroup: SportType | null = SportType.BASKETBALL,
 ) {
-  return renderWithMessages(<GroupDate game={mockGroupDate(date)} sportOfGroup={sportOfGroup} />);
+  return renderWithMessages(
+    <GroupDate game={mockGroupDate(date)} sportOfGroup={sportOfGroup} onAnswered={onAnswered} />,
+  );
 }
 
 async function sharedText() {
@@ -101,7 +104,9 @@ it("shows a newer count that is read after the person's own answer", async () =>
     revision: 3,
     answers: { count: { in: 7, notAnswered: 4 }, waitingCount: 0 },
   });
-  rerender(<GroupDate game={newer} sportOfGroup={SportType.BASKETBALL} />);
+  rerender(
+    <GroupDate game={newer} sportOfGroup={SportType.BASKETBALL} onAnswered={onAnswered} />,
+  );
 
   expect(screen.getByText("7 of 10 in · 4 not answered")).toBeInTheDocument();
 });

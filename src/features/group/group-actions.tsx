@@ -7,7 +7,7 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { LeaveQuestion } from "@/features/membership/leave-question";
 import { useChange } from "@/hooks/use-change";
 import { Link } from "@/i18n/navigation";
-import { Archive, CalendarPlus, LogOut, Pencil } from "lucide-react";
+import { Archive, CalendarPlus, CalendarSync, LogOut, Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { closeGroup, renameGroup } from "./actions";
@@ -39,6 +39,10 @@ export function GroupActions({ group }: GroupActionsProps) {
               <DropdownMenuItem render={<Link href={`/game?group=${group.id}`} />}>
                 <CalendarPlus aria-hidden="true" />
                 {t("game.played.plan")}
+              </DropdownMenuItem>
+              <DropdownMenuItem render={<Link href={`/group/${group.id}/weekly-game`} />}>
+                <CalendarSync aria-hidden="true" />
+                {t("groups.weekly.one")}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => setAsked("rename")}>
                 <Pencil aria-hidden="true" />

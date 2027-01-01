@@ -64,12 +64,12 @@ it.each([
   [
     "the only organizer all of it",
     ORGANIZER,
-    ["Plan a game", "Rename", "Leave the group", "Close the group"],
+    ["Plan a game", "Weekly game", "Rename", "Leave the group", "Close the group"],
   ],
   [
     "one of two organizers all of it",
     { canUpdate: true },
-    ["Plan a game", "Rename", "Leave the group", "Close the group"],
+    ["Plan a game", "Weekly game", "Rename", "Leave the group", "Close the group"],
   ],
 ])("offers %s", async (_who, group, actions) => {
   expect(await openMenu(group)).toEqual(actions);

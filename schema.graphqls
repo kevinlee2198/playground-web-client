@@ -1,4 +1,4 @@
-# From the backend at bf1d96ce437e9ec89d3e93080feef3df6c60eda2
+# From the backend at 8014f43688b7b95ee54dc78a43a5689712fec5de
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -889,11 +889,6 @@ type RateLimitedError implements Error {
   reference: String!
 }
 
-type GameNotFoundError implements Error {
-  message: String!
-  gameId: ID!
-}
-
 type FollowRequest implements Node {
     id: ID!
     """The user who sent the follow request."""
@@ -1732,8 +1727,8 @@ type AnswerCount {
 }
 
 """
-The answers to a game. Who waits, who can't come and who has not answered is only for the game's owner and editors, the
-members of its Group and the admins of its League. The players and the captain of a League's team also get it for their
+The answers to a game. Who waits, who can't come and who has not answered is only for the people who run the game (see
+GameAction) and the members of its Group. The players and the captain of a League's team also get it for their
 own team, on the GameSide and its athletes, never for the other team or the whole game.
 """
 type GameAnswers {
@@ -1991,10 +1986,14 @@ enum GameAction {
   CHANGE_GROUP
   """
   For the owner, and for the admins of the game's League or Group. In a League only for its admins, and for nobody once
-  the result is final or the game was forfeited.
+  the result is final or the game was forfeited. A game made by a weekly series can be cancelled while it is planned, and
+  deleted once it is started: while it is planned or cancelled, this is false.
   """
   DELETE
-  """Before it began, with startGame. In a League also for its scorekeepers."""
+  """
+  Before it began, with startGame. In a Group also for a member who plays in the game, in a League also for its
+  scorekeepers.
+  """
   START
   """While it is played, with endGame. For whoever may START it."""
   END
@@ -2042,17 +2041,30 @@ enum GameAction {
   """
   FORFEIT
   """
-  Name editors and pass the ownership on. For the owner, and for a Group's admins while the game has no owner. For nobody
-  in a League's game.
+  Say that the viewer's team cannot play, with reportGameIssue and TEAM_CANNOT_PLAY. For the captain of one of the
+  game's teams, before the start. Always false in a game of no League.
+  """
+  REPORT_CANNOT_PLAY
+  """
+  Name editors and pass the ownership on. For the owner and for a Group's admins. For nobody in a League's game.
   """
   MANAGE_EDITORS
   """
   Invite people and take invitations back. For who runs the game and for a Group's admins. For nobody in a League's game.
   """
   INVITE
-  """Add, move and remove other people, and remove teams. Stays true when the game is full."""
+  """Add and remove other people, and remove teams. Stays true when the game is full."""
   ADD_PARTICIPANTS
-  """Add a team to a team game. False when the game has no room for another team."""
+  """
+  Put the people who play already, guests included, on the teams of a team game, with moveAthlete. For who runs the game,
+  and in a Group also for a member who plays in it, until the game is closed for its players. Always false in a singles
+  game.
+  """
+  MANAGE_SIDES
+  """
+  Add a team to a team game, for whoever may MANAGE_SIDES. Putting somebody on it who does not play yet takes
+  ADD_PARTICIPANTS too. False when the game has no room for another team.
+  """
   ADD_TEAM
   """The statistics of every athlete."""
   ENTER_STATS
@@ -2165,6 +2177,26 @@ input GameFilterInput {
   said they can't come to.
   """
   myGames: Boolean
+  """
+  When true, only the current viewer's next games: those they play in, wait for a place in, or were asked about and have
+  not answered, the games of their Groups among them. Not a game they said they can't come to, and not one they only run.
+  Sort by START_DATE, ASC, for the next one first.
+  - A game that is SCHEDULED or IN_PROGRESS, until a day after its start.
+  - A game that is CANCELLED, until the end of its day in the game's time zone.
+  A visitor gets no games.
+  """
+  expectsMe: Boolean
+  """
+  When true, only games that started in the last 14 days and whose next step is the current viewer's. Sort by START_DATE,
+  DESC, for the newest first. Not a cancelled game, and not one of an archived League or Group.
+  - In a League, no score was sent, and the viewer is on the roster of one of the teams.
+  - In a League, a team sent a score, and the viewer may confirm it as the other team's captain.
+  - In a League the viewer runs, a score was disputed, a team sent one that no captain may confirm, or none was sent and
+    nobody on the rosters of the two teams has an account.
+  - Elsewhere, the viewer runs the game, and it has begun and was not ended.
+  Somebody who could act too, while another person's turn is next, does not get the game here. A visitor gets no games.
+  """
+  resultWaitsForMe: Boolean
   """
   Filter games by proximity to a geographic point.
   Only games with coordinates within the specified radius are returned.
@@ -2849,7 +2881,9 @@ type GameSeries implements Node {
 
 """What a person may do about a GameSeries."""
 enum GameSeriesAction {
-  """Change it, end it, and end somebody's always in, for the group's administrators."""
+  """
+  Change it, skip a date or take that back, end it, and end somebody's always in, for the group's administrators.
+  """
   UPDATE
   """Say that they are always in, for the group's members."""
   ALWAYS_IN
@@ -2981,74 +3015,23 @@ type SetAlwaysInResponse {
   series: GameSeries!
 }
 
-"""The series does not exist, or the caller is not a member of its group."""
-type GameSeriesNotFoundError implements Error {
-  message: String!
-  seriesId: ID!
-}
+union CreateGameSeriesResult = CreateGameSeriesResponse | InputError | RefusedError
 
-"""The series' last day has passed."""
-type GameSeriesEndedError implements Error {
-  message: String!
-  seriesId: ID!
-}
+union UpdateGameSeriesResult = UpdateGameSeriesResponse | RefusedError
 
-"""The Group is archived and cannot accept the requested mutation."""
-type GroupArchivedError implements Error {
-  message: String!
-  groupId: ID!
-}
+union EndGameSeriesResult = EndGameSeriesResponse | InputError | RefusedError
 
-"""The date already has a Game: cancel the Game instead of skipping the date."""
-type DateHasItsGameError implements Error {
-  message: String!
-  seriesId: ID!
-  date: Date!
-}
+union AddGameSeriesSkipDateResult = AddGameSeriesSkipDateResponse | InputError | RefusedError
 
-union CreateGameSeriesResult =
-    CreateGameSeriesResponse
-  | GroupNotFoundError
-  | InsufficientGroupRoleError
-  | GroupArchivedError
-  | InputError
-  | RefusedError
-
-union UpdateGameSeriesResult =
-    UpdateGameSeriesResponse
-  | GameSeriesNotFoundError
-  | InsufficientGroupRoleError
-  | GroupArchivedError
-  | GameSeriesEndedError
-  | RefusedError
-
-union EndGameSeriesResult =
-    EndGameSeriesResponse
-  | GameSeriesNotFoundError
-  | InsufficientGroupRoleError
-  | GroupArchivedError
-  | GameSeriesEndedError
-  | InputError
-
-union AddGameSeriesSkipDateResult =
-    AddGameSeriesSkipDateResponse
-  | GameSeriesNotFoundError
-  | InsufficientGroupRoleError
-  | GroupArchivedError
-  | DateHasItsGameError
-
-union RemoveGameSeriesSkipDateResult =
-    RemoveGameSeriesSkipDateResponse
-  | GameSeriesNotFoundError
-  | InsufficientGroupRoleError
-  | GroupArchivedError
+union RemoveGameSeriesSkipDateResult = RemoveGameSeriesSkipDateResponse | RefusedError
 
 union SetAlwaysInResult = SetAlwaysInResponse | RefusedError
 
 extend type Mutation {
   """
   Create a weekly series in a group (group admin only). Its games of the next two weeks are there afterwards.
-  Returns GroupArchivedError once the Group is archived, and InputError for a last day before the first.
+  Refused when the Group is gone or archived, or the caller is no administrator of it. No day chosen and a last day before
+  the first must be fixed.
   """
   createGameSeries(input: CreateGameSeriesInput!): CreateGameSeriesResult!
   """
@@ -3059,25 +3042,33 @@ extend type Mutation {
   When games get another start, place or court, everybody who is in one, waits or is asked and has not answered, except
   who changed the series, is told of all of them with one GamesChangedNotification; of another start also who said that
   they cannot come.
+  Refused when the series is gone or its last day has passed, its Group is archived, the caller is no administrator of it,
+  the sport is another one, or a court is sent for a series without a place.
   """
   updateGameSeries(input: UpdateGameSeriesInput!): UpdateGameSeriesResult!
   """
-  Set the last day of a series (group admin only), a date in its time zone. Today is allowed, an earlier day returns
-  InputError. A day before firstDay means the series never gets a game. Its coming games after that day are cancelled
-  when somebody is in, waits or is invited; the others are gone. The same day again changes nothing. Until the last day
-  has passed, another one can be set; a cancelled game stays cancelled.
+  Set the last day of a series (group admin only), a date in its time zone. Today is allowed, an earlier day must be
+  fixed. A day before firstDay means the series never gets a game. Its coming games after that day are cancelled
+  when somebody is in, waits or is invited; the others are gone. The same day again changes nothing, also once it has
+  passed. Until the last day has passed, another one can be set; a cancelled game stays cancelled.
   Everybody who is in a cancelled game, waits or is asked and has not answered, except who set the day, is told of all of
   them with one GamesChangedNotification.
+  Refused when the series is gone or its last day has passed, its Group is archived, or the caller is no administrator of
+  it.
   """
   endGameSeries(seriesId: ID!, lastDay: Date!): EndGameSeriesResult!
   """
-  Say that a date gets no game (group admin only). Idempotent. A date that already
-  has its Game cannot be skipped — cancel the Game instead.
+  Say that a coming date of a series gets no game (group admin only). A date that is skipped already changes nothing.
+  Refused when the date has its Game already, which can be cancelled instead (see comingGames), the series is gone or its
+  last day has passed, its Group is archived, or the caller is no administrator of it. A date on which the series has no
+  game to come must be fixed: another day of the week, a week between, after the last day, or passed.
   """
   addGameSeriesSkipDate(input: GameSeriesSkipDateInput!): AddGameSeriesSkipDateResult!
   """
   Let a skipped date have its game again (group admin only). Within the next two weeks the Game is there afterwards.
-  Idempotent.
+  A date that is not skipped changes nothing.
+  Refused when the series is gone or its last day has passed, its Group is archived, or the caller is no administrator of
+  it.
   """
   removeGameSeriesSkipDate(input: GameSeriesSkipDateInput!): RemoveGameSeriesSkipDateResult!
   """
@@ -3199,16 +3190,6 @@ type UpdateGroupResponse {
 
 type ArchiveGroupResponse {
   group: Group!
-}
-
-type GroupNotFoundError implements Error {
-  message: String!
-  groupId: ID
-}
-
-type InsufficientGroupRoleError implements Error & AuthorizationError {
-  message: String!
-  groupId: ID!
 }
 
 union CreateGroupResult = CreateGroupResponse | InputError | RefusedError
@@ -3527,13 +3508,6 @@ extend type Group {
   calendarFeed: CalendarFeed
 }
 
-"""The caller did this too often just now."""
-type RateLimitError implements Error {
-  message: String!
-  """How many seconds to wait before it works again, at least 1."""
-  retryAfterSeconds: Int!
-}
-
 """
 The target `LeagueTeam` does not exist (or is not readable under the
 caller's visibility).
@@ -3570,6 +3544,11 @@ input GamesOfInput {
   not a Division of the Season.
   """
   divisionId: ID
+  """
+  When true, only games that have begun, or whose planned start has passed, without a confirmed result. Not a cancelled
+  or a forfeited one. Only for a Season: refused for a Group, whose games have no result to confirm.
+  """
+  needsResult: Boolean
 }
 
 """
@@ -3735,13 +3714,20 @@ enum GameIssueConcernType {
   INCORRECT_SCHEDULE
   INCORRECT_ROSTER
   CONDUCT
+  """
+  The sender's team cannot play a coming game of its League, see GameAction.REPORT_CANNOT_PLAY. It is a message: the
+  game, its places and everybody's answers stay as they are.
+  """
+  TEAM_CANNOT_PLAY
   OTHER
 }
 
 input ReportGameIssueInput {
+  """Made by the app when the form opens. What arrived is sent again with success and tells nobody twice."""
+  requestId: ID!
   gameId: ID!
   concernType: GameIssueConcernType!
-  """Optional free-text detail, at most 1000 characters."""
+  """Optional free-text detail, at most 1000 characters. Not shown across a block."""
   note: String
 }
 
@@ -3749,15 +3735,13 @@ type ReportGameIssueResponse {
   gameId: ID!
 }
 
-union ReportGameIssueResult =
-    ReportGameIssueResponse
-  | GameNotFoundError
-  | RateLimitError
+union ReportGameIssueResult = ReportGameIssueResponse | RefusedError | InputError | RateLimitedError
 
 extend type Mutation {
   """
-  Report a problem with a game the viewer can read. Rate-limited to 3 reports
-  per 24h per viewer. A game the viewer cannot read returns GameNotFoundError.
+  Report a problem with a game the viewer can read. At most 3 reports of any kind in 24 hours for each viewer.
+  TEAM_CANNOT_PLAY goes to the admins of the League and its Organization and to the captain of the other team. Every
+  other kind goes to the admins of the game's League or Group and to the game's owner and editors.
   """
   reportGameIssue(input: ReportGameIssueInput!): ReportGameIssueResult!
 }
@@ -4340,8 +4324,8 @@ extend type Mutation {
   editing, deleting, starting, ending, cancelling, finalizing and reopening
   them, score and stat edits, roster changes and new game invitations. Adding
   and removing game media and answering a game invitation stay open.
-  reportGameIssue, changeMemberRole, removeMember and leaveCommunity stay open;
-  leaving or being removed still takes that person off their teams and clears
+  reportGameIssue (but for TEAM_CANNOT_PLAY), changeMemberRole, removeMember and
+  leaveCommunity stay open; leaving or being removed still takes that person off their teams and clears
   their captaincies.
   """
   archiveLeague(leagueId: ID!): ArchiveLeagueResult!
@@ -4598,7 +4582,10 @@ type AthleteCannotComeNotification implements Notification & Node {
   user: User
 }
 
-"""#15 — Someone reported an issue with a game you administer or manage."""
+"""
+#15 — Someone reported an issue with a game you administer or manage, or the other team of a game you captain for cannot
+play.
+"""
 type GameIssueReportedNotification implements Notification & Node {
   id: ID!
   isRead: Boolean!
@@ -4608,6 +4595,12 @@ type GameIssueReportedNotification implements Notification & Node {
   """In a block, name and user are null."""
   reporter: Person!
   concernType: GameIssueConcernType!
+  """
+  The team that cannot play, for TEAM_CANNOT_PLAY. Null for every other kind, and when the team is gone or its League is
+  not visible to you.
+  """
+  team: LeagueTeam
+  """What the reporter wrote. Null when they wrote nothing, and when one of you has blocked the other."""
   note: String
 }
 
@@ -5885,10 +5878,10 @@ type Query {
   Filters are AND-ed together
   Sort entries are sorted in-order of the list
   Leaves out games whose owner has blocked you or whom you have blocked, except games you play in, wait for
-  or have said you can't come to, and games of your Groups.
-  Without userId, myGames, organizedByMe, notAnsweredByMe or venueId this is the list for everybody, without a game whose
-  visibility is LINK or PRIVATE, not even one of yours. Every other list has a PLANNED game with the visibility LINK only
-  for its own people.
+  or have said you can't come to, and games of your Groups. With resultWaitsForMe a block leaves out nothing.
+  Without userId, venueId or a filter for the viewer's own games (myGames, organizedByMe, notAnsweredByMe, expectsMe,
+  resultWaitsForMe) this is the list for everybody, without a game whose visibility is LINK or PRIVATE, not even one of
+  yours. Every other list has a PLANNED game with the visibility LINK only for its own people.
   Games created with logGame are returned only to a signed-in viewer, and only when userId, myGames or organizedByMe is applied.
   """
   games(
@@ -6113,12 +6106,16 @@ type Mutation {
   saveGameScore(input: SaveGameScoreInput!): SaveGameScoreResult!
   """
   Delete a game.
-  Refused when the game is gone, the caller may not delete it, it is a League's game whose result is confirmed or a
-  forfeit, or its League or Group is archived and the game is not cancelled.
+  Refused when the game is gone, the caller may not delete it, a weekly series made it and it is planned or cancelled, it
+  is a League's game whose result is confirmed or a forfeit, or its League or Group is archived and the game is not
+  cancelled.
+  The date of a weekly series' game gets a new one, without the answers, when the series next makes its games: every night
+  or when the series is changed, if the series' start on that date is still ahead then.
   """
   deleteGame(input: DeleteGameInput!): DeleteGameResult!
   """
-  Add a team to a team game. Only the people who run the Game may (GameAction.ADD_TEAM).
+  Add a team to a team game (GameAction.ADD_TEAM). Only the people who run the Game may put somebody on it who does not
+  play yet (GameAction.ADD_PARTICIPANTS).
   Each account added by someone else to a game whose result was entered after it was played is told with an
   AddedToGameNotification the first time it is added to that game.
   Refused when the Game is gone, cancelled, forfeited, a singles game or has no room for another team, the caller may
@@ -6177,9 +6174,8 @@ type Mutation {
   """
   Put an athlete of a team game, who is on another team of that game or on none yet, on a team. They keep their place,
   so GameAthlete.id and their stats stay, and nobody counts as having left or been added.
-  A caller who is not one of the people who run the Game (see GameAction) may move only themselves, where the
-  team lets them join (GameSideAction.JOIN; for everybody else, guests included, GameAction.ADD_PARTICIPANTS). Before the
-  start they change teams with answerGame instead.
+  Moving anybody, guests included, takes GameAction.MANAGE_SIDES. A caller without it may move only themselves, where the
+  team lets them join (GameSideAction.JOIN). Before the start they change teams with answerGame instead.
   Only a caller who may move just themselves needs room on the team: with the other right a full team takes one more, so
   that two partners can be exchanged.
   Refused when the athlete or the team is gone, they are not of one Game, the athlete waits for a place or can't come,
