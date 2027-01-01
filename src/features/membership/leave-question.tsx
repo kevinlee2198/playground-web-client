@@ -10,12 +10,20 @@ import { leaveCommunity } from "./actions";
 interface LeaveQuestionProps {
   of: { groupId: string } | { leagueId: string };
   canLeave: boolean;
+  canClose: boolean;
   open: boolean;
   onClose: () => void;
   finalFocus: () => HTMLElement | null;
 }
 
-export function LeaveQuestion({ of, canLeave, open, onClose, finalFocus }: LeaveQuestionProps) {
+export function LeaveQuestion({
+  of,
+  canLeave,
+  canClose,
+  open,
+  onClose,
+  finalFocus,
+}: LeaveQuestionProps) {
   const t = useTranslations();
   const router = useRouter();
   const moveOn = useMoveOn();
@@ -27,7 +35,7 @@ export function LeaveQuestion({ of, canLeave, open, onClose, finalFocus }: Leave
     return (
       <ChangeQuestion
         {...dialog}
-        title={t("membership.onlyOrganizer.title")}
+        title={t(`membership.onlyOrganizer.${canClose ? "titleOrClose" : "title"}`)}
         description={t("membership.onlyOrganizer.description")}
         confirmLabel={t("membership.onlyOrganizer.action")}
         onConfirm={() => {

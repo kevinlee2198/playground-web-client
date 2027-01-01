@@ -182,7 +182,9 @@ test("the only organizer is led to the people to make another one", async ({
   await page.goto(GROUP);
 
   await (await openMenu(page)).filter({ hasText: "Leave the group" }).click();
-  const question = page.getByRole("alertdialog", { name: "Make somebody else an organizer first" });
+  const question = page.getByRole("alertdialog", {
+    name: "Make somebody else an organizer first, or close the group",
+  });
   await question.getByRole("button", { name: "Show the people" }).click();
 
   await expect(question).toHaveCount(0);

@@ -157,7 +157,9 @@ it("leaves the group only after the question, and goes back to the groups", asyn
 
 it("leads the only organizer to the people instead of leaving", async () => {
   await choose("Leave the group", ORGANIZER);
-  await screen.findByRole("alertdialog", { name: "Make somebody else an organizer first" });
+  await screen.findByRole("alertdialog", {
+    name: "Make somebody else an organizer first, or close the group",
+  });
   await press("Show the people");
 
   expect(push).toHaveBeenCalledExactlyOnceWith("/group/group-1?tab=people");

@@ -85,6 +85,7 @@ export function GroupActions({ group }: GroupActionsProps) {
       <LeaveQuestion
         of={{ groupId: group.id }}
         canLeave={canLeave}
+        canClose={canUpdate}
         open={asked === "leave"}
         onClose={stopAsking}
         finalFocus={menuOrPage}

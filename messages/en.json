@@ -1065,6 +1065,7 @@
     },
     "onlyOrganizer": {
       "title": "Make somebody else an organizer first",
+      "titleOrClose": "Make somebody else an organizer first, or close the group",
       "description": "You are the only organizer.",
       "action": "Show the people"
     }

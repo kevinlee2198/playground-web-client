@@ -29,6 +29,7 @@ export function LeagueActions({ leagueId, canLeave }: LeagueActionsProps) {
       <LeaveQuestion
         of={{ leagueId }}
         canLeave={canLeave}
+        canClose={false}
         open={isAsking}
         onClose={() => setIsAsking(false)}
         finalFocus={() => menuRef.current}
