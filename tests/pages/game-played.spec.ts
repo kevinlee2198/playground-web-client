@@ -256,7 +256,22 @@ test("with the keyboard an earlier name is added and an unfinished time correcte
   ]);
 });
 
-test("today is chosen, and tomorrow cannot be", async ({ authenticatedPage: page, next }) => {
+test("a time nobody entered does not look like one", async ({ authenticatedPage: page, next }) => {
+  answerViewer(next);
+  await page.goto(ADDRESS);
+  await choose(page, "Select a sport", "Baseball");
+  const time = page.getByLabel("Start Time");
+  const transparent = "rgba(0, 0, 0, 0)";
+  await expect(time).toHaveCSS("color", transparent);
+  await time.focus();
+  await expect(time).not.toHaveCSS("color", transparent);
+  await time.fill("12:30");
+  await page.getByLabel("Note").focus();
+
+  await expect(time).not.toHaveCSS("color", transparent);
+});
+
+test("today is chosen, and tomorrow cannot be",async ({ authenticatedPage: page, next }) => {
   answerViewer(next);
   await page.goto(ADDRESS);
   const days = await page.evaluate(() => {

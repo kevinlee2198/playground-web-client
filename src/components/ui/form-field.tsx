@@ -33,6 +33,7 @@ import {
   type GameDateFormatter,
   localDateTimeIn,
 } from "@/lib/game-date";
+import { cn } from "@/lib/utils";
 import type { AnyFieldApi } from "@tanstack/react-form";
 import { CalendarIcon, X } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
@@ -453,7 +454,8 @@ export function FormOptionalTimeField({
           id={field.name}
           name={field.name}
           type="time"
-          className="h-11"
+          // WebKit draws an empty time as "12:30 PM".
+          className={cn("h-11", time === "" && "not-focus-within:text-transparent")}
           readOnly={readOnly}
           value={time ?? ""}
           onChange={({ target }) => field.handleChange(target.value)}
