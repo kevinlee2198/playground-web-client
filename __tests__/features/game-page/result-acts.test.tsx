@@ -20,6 +20,7 @@ vi.mock("@/features/game-page/score-actions", () => ({
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 
+import { toast } from "@/components/ui/toast";
 import * as actions from "@/features/game-page/score-actions";
 import { GameDetailActions } from "@/features/game-page/game-detail-actions";
 import { GameScoreBlock } from "@/features/game-page/game-score-block";
@@ -89,6 +90,7 @@ const entered = () =>
 
 beforeEach(() => {
   emulateReducedMotion(true);
+  vi.mocked(toast.add).mockReset();
   for (const action of Object.values<unknown>(actions)) {
     (action as Mock).mockReset().mockResolvedValue({ kind: "worked", data: {} });
   }
@@ -487,6 +489,39 @@ describe("Nobody Counted", () => {
     );
     expect(actions.saveGameScore).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByRole("spinbutton")).toBeNull());
+  });
+
+  const shownLater = ["Saved. It shows once the game is over."];
+  const nothingKept = ["OK. No score and no winner."];
+
+  it.each<[string, Game, string, string[]]>([
+    ["of a live game", { gameStatus: GameStatus.IN_PROGRESS }, "Team Alpha", shownLater],
+    ["of a live game", { gameStatus: GameStatus.IN_PROGRESS }, "We Just Played", nothingKept],
+    ["of a game that is over", {}, "Team Alpha", []],
+    ["of a game that is over", {}, "We Just Played", nothingKept],
+    [
+      "of a game whose winner goes away",
+      { result: mockResult({ isStated: true }), winnerSide: { id: "10" } },
+      "We Just Played",
+      [],
+    ],
+    ["of a game whose score goes away", { sides: scored }, "We Just Played", []],
+    [
+      "of a game that is over with it",
+      { gameStatus: GameStatus.SCHEDULED },
+      "We Just Played",
+      [],
+    ],
+  ])("says that it worked only when the page does not show it: %s", async (_what, game, name, said) => {
+    show({ ...friendly, ...game });
+    fireEvent.click(screen.getByRole("button", { name: /^(Enter|Change) (Score|Result)$/ }));
+    press("Nobody Counted");
+    const dialog = within(await screen.findByRole("alertdialog"));
+
+    fireEvent.click(dialog.getByRole("button", { name }));
+
+    await waitFor(() => expect(screen.queryByRole("spinbutton")).toBeNull());
+    expect(vi.mocked(toast.add).mock.calls.map(([{ title }]) => title)).toEqual(said);
   });
 
   it("is not offered where the server does not allow it", () => {

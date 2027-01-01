@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/components/ui/toast";
 import { ChooseSideDialog } from "@/features/game-page/choose-side-dialog";
 import { NoteDialog } from "@/features/game-page/note-dialog";
 import {
@@ -8,7 +9,9 @@ import {
   reopenGameResult,
 } from "@/features/game-page/score-actions";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
+import { isScored } from "@/features/game/score/result-words";
 import { sideName } from "@/features/game/score/side-name";
+import { GameStatus } from "@/graphql/enums.generated";
 import { useTranslations } from "next-intl";
 
 export type ResultQuestion = "whoWon" | "objection" | "reopen";
@@ -19,6 +22,16 @@ interface ResultDialogsProps {
   onClose: () => void;
   onDone: () => void;
   finalFocus: () => HTMLElement | null;
+}
+
+function unseenAnswer(
+  game: GameDetailFragment,
+  winnerSideId: string | null,
+): "shownLater" | "nothingKept" | null {
+  if (winnerSideId) return game.gameStatus === GameStatus.IN_PROGRESS ? "shownLater" : null;
+  const isSeen =
+    game.gameStatus === GameStatus.SCHEDULED || isScored(game) || game.result?.isStated;
+  return isSeen ? null : "nothingKept";
 }
 
 export function ResultDialogs({
@@ -47,6 +60,11 @@ export function ResultDialogs({
           { label: t("game.result.whoWon.nobody"), winnerSideId: null },
         ]}
         act={(owner, winnerSideId) => recordGameWithoutScore(owner, { gameId, winnerSideId })}
+        onDone={(winnerSideId) => {
+          const unseen = unseenAnswer(game, winnerSideId);
+          if (unseen) toast.add({ title: t(`game.result.whoWon.${unseen}`), type: "success" });
+          onDone();
+        }}
       />
       <NoteDialog
         open={question === "objection"}

@@ -25,7 +25,7 @@ interface ChooseSideDialogProps {
     owner: Owner,
     winnerSideId: string | null,
   ) => Promise<Outcome<unknown, ErrorWithoutInput>>;
-  onDone: () => void;
+  onDone: (winnerSideId: string | null) => void;
 }
 
 export function ChooseSideDialog({
@@ -56,7 +56,9 @@ export function ChooseSideDialog({
               className="h-auto min-h-11 whitespace-normal"
               disabled={isSending}
               focusableWhenDisabled
-              onClick={() => send((owner) => act(owner, winnerSideId), { worked: onDone })}
+              onClick={() =>
+                send((owner) => act(owner, winnerSideId), { worked: () => onDone(winnerSideId) })
+              }
             >
               {label}
             </Button>

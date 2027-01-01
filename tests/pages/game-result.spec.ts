@@ -1,6 +1,7 @@
 import type { NextFixture } from "next/experimental/testmode/playwright";
 import {
   ConfirmGameResultDocument,
+  RecordGameWithoutScoreDocument,
   ReportGameResultDocument,
 } from "@/features/game-page/game-score.generated";
 import type { ConfirmGameResultInput, ReportGameResultInput } from "@/graphql/inputs.generated";
@@ -167,6 +168,56 @@ test("a player of the other team says it is not right, and sends another score",
   await expect(main.getByText("23", { exact: true })).toBeVisible();
   expect(sent).toEqual([{ gameId: "game-1", totals: totals(21, 23) }]);
 });
+
+for (const { gameStatus, button, name, message } of [
+  {
+    gameStatus: "IN_PROGRESS",
+    button: "Enter Score",
+    name: "Reds",
+    message: "Saved. It shows once the game is over.",
+  },
+  {
+    gameStatus: "COMPLETE",
+    button: "Enter Result",
+    name: "We Just Played",
+    message: "OK. No score and no winner.",
+  },
+] as const) {
+  test(`nobody counted in a game that is ${gameStatus}: a page that stays as it was says that it worked`, async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    const game = {
+      ...nothingAllowed,
+      gameStatus,
+      sides: noScore,
+      canEnterResult: true,
+      canRecordWithoutScore: true,
+    };
+    answerGamePage(next, { ...game, revision: 1 });
+    next.onFetch(
+      answer(RecordGameWithoutScoreDocument, () => {
+        answerGamePage(next, { ...game, revision: 2 });
+        return {
+          data: {
+            recordGameWithoutScore: { __typename: "RecordGameWithoutScoreResponse" as const },
+          },
+        };
+      }),
+    );
+    await page.goto("/en/game/game-1");
+    const enter = page.getByRole("button", { name: button });
+    await waitUntilLive(enter);
+    await enter.press("Enter");
+    await page.getByRole("button", { name: "Nobody Counted" }).press("Enter");
+    const question = page.getByRole("alertdialog", { name: "Who won?" });
+    await question.getByRole("button", { name }).press("Enter");
+
+    await expect(page.getByText(message).first()).toBeVisible();
+    await expect(question).toHaveCount(0);
+    await expectToKeepFocus(enter);
+  });
+}
 
 test("a score that is taken back closes the question about it, and the keyboard stays in the form", async ({
   authenticatedPage: page,

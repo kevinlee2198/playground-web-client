@@ -238,7 +238,9 @@
       },
       "whoWon": {
         "title": "Who won?",
-        "nobody": "We Just Played"
+        "nobody": "We Just Played",
+        "shownLater": "Saved. It shows once the game is over.",
+        "nothingKept": "OK. No score and no winner."
       },
       "forfeitQuestion": {
         "title": "Which team did not play?",
