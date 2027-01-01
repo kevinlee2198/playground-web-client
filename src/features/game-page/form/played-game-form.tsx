@@ -37,6 +37,7 @@ import {
   SportField,
 } from "./game-form-fields";
 import { GroupField, GroupFieldReadHere } from "./group-field";
+import { GroupGamesOfDay } from "./group-games-of-day";
 import { PlaceFields } from "./place-fields";
 import { PlayedDayField, useToday } from "./played-day-field";
 import {
@@ -227,7 +228,18 @@ export function PlayedGameForm({
       </form.Field>
 
       <form.Field name="day">
-        {(field) => <PlayedDayField field={field} readOnly={isSaving} />}
+        {(field) => (
+          <div>
+            <PlayedDayField field={field} readOnly={isSaving} />
+            {group ? (
+              <GroupGamesOfDay
+                key={`${group.id} ${field.state.value} ${refusals}`}
+                group={group}
+                day={field.state.value}
+              />
+            ) : null}
+          </div>
+        )}
       </form.Field>
 
       <form.Field name="time">

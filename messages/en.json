@@ -191,6 +191,7 @@
       "finalScore": "Final score",
       "personAdded": "{name} added",
       "youAdded": "You were added",
+      "groupHasGames": "{group} has {count, plural, one {a game} other {games}} that day:",
       "onlyInOtherGroup": "No longer chosen, because they are only in {group}: {names}",
       "removeTime": "Remove the time",
       "timeUnfinished": "Finish the time or remove it.",

@@ -9,7 +9,7 @@ import { APP_URL, createCookieJar, createSignedInJar, loadAuth, type CookieJar }
 import { runRouteHandler } from "../../helpers/next-request";
 import { buildConnection } from "../../../tests/fixtures/mock-data/connection";
 import { MADE_UP_TOKEN } from "../../../tests/fixtures/mock-data/games";
-import { mockGroupPeople } from "../../../tests/fixtures/mock-data/groups";
+import { mockGroupGamesOfDay, mockGroupPeople } from "../../../tests/fixtures/mock-data/groups";
 import { mockDecision } from "../../../tests/fixtures/mock-data/reports";
 import { mockMyLeagues, mockSeasonGames } from "../../../tests/fixtures/mock-data/league";
 
@@ -238,6 +238,26 @@ it.each([
       query: expect.stringContaining(asksFor),
     }),
   ]);
+});
+
+it("group-games-of-day gives the games of a day to a person who is signed in, and asks anyone else to", async () => {
+  const games = mockGroupGamesOfDay([]);
+  const call = {
+    path: "group-games-of-day",
+    load: () => import("@/app/api/read/group-games-of-day/route"),
+    variables: { groupId: "group-1", day: "2026-12-29", timezone: "America/New_York" },
+  };
+  const { result, sent } = await readAs(signedIn, call, { group: { games } });
+  expect(result).toEqual({ kind: "loaded", data: games });
+  expect(sent).toEqual([
+    expect.objectContaining({
+      hasToken: true,
+      query: expect.stringContaining("{group(id:$groupId){games(filter:$filter first:20){"),
+    }),
+  ]);
+
+  const visit = await readAs(createCookieJar(), call);
+  expect(visit).toEqual({ result: { kind: "signIn" }, sent: [] });
 });
 
 const moreGames = basketballGameList();

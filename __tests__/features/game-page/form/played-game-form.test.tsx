@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { SportType } from "@/graphql/enums.generated";
@@ -8,27 +8,41 @@ import { BOSTON_COMMON_LINE, bostonCommon } from "../../../helpers/location-sear
 import { pickOption } from "../../../helpers/pick-option";
 import { renderWithMessages } from "../../../helpers/render-with-messages";
 import {
+  mockGroupGamesOfDay,
   mockGroupPeople,
+  mockScoredSides,
   sundayTennis,
   tuesdayHoops,
 } from "../../../../tests/fixtures/mock-data/groups";
 import { mockFoundUser } from "../../../../tests/fixtures/mock-data/search";
 import { mockVenue } from "../../../../tests/fixtures/mock-data/venue";
 
-const { logGame, push, readGroupPeople, readGroupsToAddTo, readGuests, readSearchUsers } =
-  vi.hoisted(() => ({
-    logGame: vi.fn(),
-    push: vi.fn(),
-    readGroupPeople: vi.fn(),
-    readGroupsToAddTo: vi.fn(),
-    readGuests: vi.fn(),
-    readSearchUsers: vi.fn(),
-  }));
+const {
+  logGame,
+  push,
+  readGroupGamesOfDay,
+  readGroupPeople,
+  readGroupsToAddTo,
+  readGuests,
+  readSearchUsers,
+} = vi.hoisted(() => ({
+  logGame: vi.fn(),
+  push: vi.fn(),
+  readGroupGamesOfDay: vi.fn(),
+  readGroupPeople: vi.fn(),
+  readGroupsToAddTo: vi.fn(),
+  readGuests: vi.fn(),
+  readSearchUsers: vi.fn(),
+}));
 
 vi.mock("@/features/game-page/actions", () => ({ logGame }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
-vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ push }) }));
+vi.mock("@/i18n/navigation", () => ({
+  Link: (props: ComponentProps<"a">) => <a {...props} />,
+  useRouter: () => ({ push }),
+}));
+vi.mock("@/features/game-page/reads/read-group-games-of-day", () => ({ readGroupGamesOfDay }));
 vi.mock("@/features/search/reads/read-search-users", () => ({ readSearchUsers }));
 vi.mock("@/features/game-page/reads/read-guests", () => ({ readGuests }));
 vi.mock("@/features/game-page/reads/read-group-people", () => ({ readGroupPeople }));
@@ -142,6 +156,9 @@ beforeEach(() => {
   });
   readSearchUsers.mockReset().mockResolvedValue(foundPeople(priya));
   readGuests.mockReset().mockResolvedValue(earlierNames());
+  readGroupGamesOfDay
+    .mockReset()
+    .mockResolvedValue({ kind: "loaded", data: mockGroupGamesOfDay([]) });
   readGroupPeople.mockReset().mockResolvedValue({
     kind: "loaded",
     data: mockGroupPeople([
@@ -740,6 +757,77 @@ describe("the people of the group", () => {
     await savedInput();
 
     await waitFor(() => expect(readGroupPeople).toHaveBeenCalledTimes(4));
+  });
+});
+
+describe("what the group already has on the day", () => {
+  const inGroup = { groups: [tuesdayHoops], openedFrom: tuesdayHoops, day: "2026-12-29" };
+  const games = (...of: Parameters<typeof mockGroupGamesOfDay>[0]) => ({
+    kind: "loaded",
+    data: mockGroupGamesOfDay(of),
+  });
+  const links = () => screen.queryAllByRole("link").map((link) => link.textContent);
+
+  async function pickDay(day: string) {
+    fireEvent.click(screen.getByRole("button", { name: /^When did you play\?/ }));
+    const cell = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>(`[data-day="${day}"] button`);
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    fireEvent.click(cell);
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-31T20:00:00Z") });
+    return () => void vi.useRealTimers();
+  });
+
+  it("is said with each game as a link, with its score or that it has none", async () => {
+    readGroupGamesOfDay.mockResolvedValue(
+      games({ sides: mockScoredSides }, { startDay: "2026-12-29" }),
+    );
+    renderForm(inGroup);
+
+    expect(await screen.findByText("Tuesday Hoops has games that day:")).toBeInTheDocument();
+    expect(links()).toEqual([
+      "7:00 PM · Reds vs Blues · 21–18",
+      "Basketball · No score recorded",
+    ]);
+    expect(screen.getAllByRole("link")[0]).toHaveAttribute("href", "/game/game-of-day-1");
+    expect(readGroupGamesOfDay).toHaveBeenCalledExactlyOnceWith(
+      { groupId: "group-1", day: "2026-12-29", timezone: "America/Los_Angeles" },
+      expect.any(AbortSignal),
+    );
+  });
+
+  it("is asked again for another day, and the answer for the day before is ignored", async () => {
+    const late = Promise.withResolvers<ReturnType<typeof games>>();
+    readGroupGamesOfDay.mockImplementation(({ day }) =>
+      day === "2026-12-29" ? late.promise : Promise.resolve(games({})),
+    );
+    renderForm(inGroup);
+    await pickDay("2026-12-28");
+    expect(await screen.findByText("Tuesday Hoops has a game that day:")).toBeInTheDocument();
+    await act(async () => late.resolve(games({ sides: mockScoredSides }, {})));
+
+    expect(links()).toEqual(["7:00 PM · Basketball · No score recorded"]);
+    expect(readGroupGamesOfDay.mock.calls.map(([{ day }]) => day)).toEqual([
+      "2026-12-29",
+      "2026-12-28",
+    ]);
+  });
+
+  it("is not said when there is nothing or it cannot be read, and the game can be saved", async () => {
+    readGroupGamesOfDay.mockResolvedValueOnce({ kind: "failed" }).mockResolvedValueOnce(games());
+    renderForm(inGroup);
+    await choose("Select a sport", "Baseball");
+    await pickDay("2026-12-28");
+    await waitFor(() => expect(readGroupGamesOfDay).toHaveBeenCalledTimes(2));
+
+    expect(screen.queryByText(/that day:$/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect((await savedInput()).start.date).toBe("2026-12-28");
   });
 });
 
