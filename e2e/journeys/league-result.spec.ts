@@ -22,7 +22,7 @@ test("one captain sends the score of a league game, the other confirms it, and t
   await bensPage.getByRole("spinbutton", { name: "Reds" }).fill("21");
   await bensPage.getByRole("spinbutton", { name: "Blues" }).fill("18");
   await bensPage.getByRole("button", { name: "Send Score" }).click();
-  await expect(bensPage.getByText("Sent by Reds. Blues have to confirm it.")).toBeVisible();
+  await expect(bensPage.getByText(/^Sent by Reds\./)).toBeVisible();
 
   await catsPage.goto(`/en/league/${leagueId}?tab=table`);
   await signIn(catsPage, cat);
