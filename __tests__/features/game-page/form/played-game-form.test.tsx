@@ -673,7 +673,7 @@ describe("the people of the group", () => {
     const found = within(await side("Team 2").findByRole("list", { name: "Results" }));
     expect(namesIn(found)).toEqual([
       "Priya Shah@priya",
-      "Capri",
+      "Capri Tuesday Hoops",
       "Prince",
       "Pradeep Shah@pradeep",
     ]);
@@ -684,6 +684,21 @@ describe("the people of the group", () => {
     );
     expect(readGuests).toHaveBeenLastCalledWith({ search: "Pri", first: 5 }, signal);
     expect(readSearchUsers).toHaveBeenLastCalledWith({ input: { query: "Pri" }, first: 5 }, signal);
+  });
+
+  it("are told apart in a search from a name of an earlier game", async () => {
+    readGuests.mockResolvedValue(earlierNames("Jamie"));
+    readSearchUsers.mockResolvedValue(foundPeople());
+    await openInGroup();
+    readGroupPeople.mockResolvedValue({
+      kind: "loaded",
+      data: mockGroupPeople([{ id: "member-3", name: "Jamie" }]),
+    });
+    search("Team 2", "Jam");
+
+    const found = within(await side("Team 2").findByRole("list", { name: "Results" }));
+    expect(found.getByRole("button", { name: "Jamie Tuesday Hoops" })).toBeInTheDocument();
+    expect(found.getByRole("button", { name: "Jamie" })).toBeInTheDocument();
   });
 
   it("are read in pages", async () => {

@@ -168,6 +168,7 @@ export function PlayerPicker({
               <FoundPerson
                 name={person.name}
                 username={username}
+                group={person.athlete.memberId ? group?.name : undefined}
                 takenAs={chosenIds.has(person.id) ? t("search.chosen") : null}
                 onChoose={() => choose(person)}
               />
