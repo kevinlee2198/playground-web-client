@@ -1,14 +1,9 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { PageMenu } from "@/components/playground/page-menu";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { LeaveQuestion } from "@/features/membership/leave-question";
-import { LogOut, MoreHorizontal } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 
@@ -24,27 +19,12 @@ export function LeagueActions({ leagueId, canLeave }: LeagueActionsProps) {
 
   return (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button
-              ref={menuRef}
-              variant="outline"
-              size="icon"
-              aria-label={t("common.actions.moreOptions")}
-              className="min-h-11 min-w-11"
-            />
-          }
-        >
-          <MoreHorizontal aria-hidden="true" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem variant="destructive" onClick={() => setIsAsking(true)}>
-            <LogOut aria-hidden="true" />
-            {t("leagues.leave.action")}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <PageMenu ref={menuRef}>
+        <DropdownMenuItem variant="destructive" onClick={() => setIsAsking(true)}>
+          <LogOut aria-hidden="true" />
+          {t("leagues.leave.action")}
+        </DropdownMenuItem>
+      </PageMenu>
 
       <LeaveQuestion
         of={{ leagueId }}

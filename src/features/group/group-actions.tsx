@@ -1,19 +1,13 @@
 "use client";
 
 import { ChangeQuestion } from "@/components/playground/change-question";
-import { NameForm } from "@/components/playground/name-form";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { NameDialog } from "@/components/playground/name-dialog";
+import { PageMenu } from "@/components/playground/page-menu";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { LeaveQuestion } from "@/features/membership/leave-question";
 import { useChange } from "@/hooks/use-change";
 import { Link } from "@/i18n/navigation";
-import { Archive, CalendarPlus, LogOut, MoreHorizontal, Pencil } from "lucide-react";
+import { Archive, CalendarPlus, LogOut, Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import { closeGroup, renameGroup } from "./actions";
@@ -39,65 +33,42 @@ export function GroupActions({ group }: GroupActionsProps) {
   return (
     <>
       {canUpdate || canLeave ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                ref={menuRef}
-                variant="outline"
-                size="icon"
-                aria-label={t("common.actions.moreOptions")}
-                className="min-h-11 min-w-11"
-              />
-            }
-          >
-            <MoreHorizontal aria-hidden="true" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {canUpdate ? (
-              <>
-                <DropdownMenuItem render={<Link href={`/game?group=${group.id}`} />}>
-                  <CalendarPlus aria-hidden="true" />
-                  {t("game.played.plan")}
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setAsked("rename")}>
-                  <Pencil aria-hidden="true" />
-                  {t("groups.rename")}
-                </DropdownMenuItem>
-              </>
-            ) : null}
-            <DropdownMenuItem variant="destructive" onClick={() => setAsked("leave")}>
-              <LogOut aria-hidden="true" />
-              {t("groups.leave.action")}
-            </DropdownMenuItem>
-            {canUpdate ? (
-              <DropdownMenuItem variant="destructive" onClick={() => setAsked("close")}>
-                <Archive aria-hidden="true" />
-                {t("groups.close.action")}
+        <PageMenu ref={menuRef}>
+          {canUpdate ? (
+            <>
+              <DropdownMenuItem render={<Link href={`/game?group=${group.id}`} />}>
+                <CalendarPlus aria-hidden="true" />
+                {t("game.played.plan")}
               </DropdownMenuItem>
-            ) : null}
-          </DropdownMenuContent>
-        </DropdownMenu>
+              <DropdownMenuItem onClick={() => setAsked("rename")}>
+                <Pencil aria-hidden="true" />
+                {t("groups.rename")}
+              </DropdownMenuItem>
+            </>
+          ) : null}
+          <DropdownMenuItem variant="destructive" onClick={() => setAsked("leave")}>
+            <LogOut aria-hidden="true" />
+            {t("groups.leave.action")}
+          </DropdownMenuItem>
+          {canUpdate ? (
+            <DropdownMenuItem variant="destructive" onClick={() => setAsked("close")}>
+              <Archive aria-hidden="true" />
+              {t("groups.close.action")}
+            </DropdownMenuItem>
+          ) : null}
+        </PageMenu>
       ) : null}
 
-      <Dialog
+      <NameDialog
         open={asked === "rename"}
-        onOpenChange={isSaving ? undefined : stopAsking}
-        disablePointerDismissal
-      >
-        <DialogContent finalFocus={menuOrPage}>
-          <DialogHeader>
-            <DialogTitle>{t("groups.rename")}</DialogTitle>
-          </DialogHeader>
-          <NameForm
-            change={change}
-            name={group.name}
-            submitLabel={t("common.actions.save")}
-            save={(owner, name) => renameGroup(owner, group.id, name)}
-            onClose={stopAsking}
-          />
-        </DialogContent>
-      </Dialog>
+        title={t("groups.rename")}
+        change={change}
+        name={group.name}
+        submitLabel={t("common.actions.save")}
+        save={(owner, name) => renameGroup(owner, group.id, name)}
+        onClose={stopAsking}
+        finalFocus={menuOrPage}
+      />
 
       <ChangeQuestion
         open={asked === "close"}

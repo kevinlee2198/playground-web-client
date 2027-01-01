@@ -10,7 +10,7 @@ import { useTranslations } from "next-intl";
 import { useRef } from "react";
 import { z } from "zod";
 
-interface NameFormProps {
+export interface NameFormProps {
   change: ReturnType<typeof useChange>;
   name: string;
   submitLabel: string;
