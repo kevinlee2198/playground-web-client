@@ -36,7 +36,7 @@ export function AnswerLists({ game, isComing, currentUserId, hasNumbers }: Answe
   const t = useTranslations("game.answers");
   const tParticipants = useTranslations("game.participants");
   const change = useChange();
-  const { sides, answers, canAddParticipants } = game;
+  const { sides, answers, canAddParticipants, canManageSides } = game;
   const isTeamBased = game.participationType === ParticipationType.TEAM;
   const teams = isTeamBased ? sides : [];
   const canPutIn = canAddParticipants && !isFull(game);
@@ -60,7 +60,7 @@ export function AnswerLists({ game, isComing, currentUserId, hasNumbers }: Answe
       title: t(teams.length > 0 ? "lists.withoutTeam" : "lists.in"),
       athletes: answers.withoutSide,
       optionsOf: (athlete: GameAthleteFragment): AthleteOptions => ({
-        teamsToMoveTo: canAddParticipants ? teams : [],
+        teamsToMoveTo: canManageSides ? teams : [],
         canTakeOff: canTakeOff(athlete),
       }),
     },

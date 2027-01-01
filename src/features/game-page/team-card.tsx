@@ -82,6 +82,7 @@ export function TeamCard({
     shareToken: token,
     canLeave,
     canAddParticipants: canManageParticipants,
+    canManageSides,
   } = game;
   const { athletes, canJoin, canAnswer } = team;
   const t = useTranslations();
@@ -240,7 +241,7 @@ export function TeamCard({
             <AthleteRows
               athletes={athletes}
               optionsOf={(athlete) => ({
-                teamsToMoveTo: canManageParticipants ? otherTeams : [],
+                teamsToMoveTo: canManageSides ? otherTeams : [],
                 canPutIn: team.canAddParticipants && isSilent(athlete),
                 canTakeOff:
                   canManageParticipants || team.canAddParticipants || athlete.broughtByViewer,

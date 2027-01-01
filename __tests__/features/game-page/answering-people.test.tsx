@@ -167,12 +167,13 @@ describe("joining a team before the start", () => {
   });
 });
 
-describe("what an organizer may do", () => {
+describe("what an organizer may do, and a member who plays", () => {
   const teams = [mockTeam({ id: "7", name: "Reds" }), mockTeam({ id: "8", name: "Blues" })];
 
   it("puts somebody without a team on one", async () => {
     show({
       canAddParticipants: true,
+      canManageSides: true,
       sides: teams,
       answers: mockAnswers({ withoutSide: mockAthletes(bob) }),
     });
@@ -185,6 +186,23 @@ describe("what an organizer may do", () => {
         sideId: "8",
       }),
     );
+  });
+
+  it("lets a member who plays only put who is in on a team, not put in or take off", () => {
+    show({
+      canManageSides: true,
+      sides: teams,
+      answers: mockAnswers({
+        withoutSide: mockAthletes(bob),
+        waiting: mockAthletes(cat),
+        asked: mockAskedAthletes(mockUserRef("4", "Dan")),
+      }),
+    });
+    expect(screen.getAllByRole("button").map(({ ariaLabel }) => ariaLabel)).toEqual([
+      "Options for Bob",
+    ]);
+    press("Options for Bob");
+    expect(menuItems()).toEqual(["Move to Reds", "Move to Blues"]);
   });
 
   it("asks before taking somebody off, and never offers it for the organizer's own place", async () => {
