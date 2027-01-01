@@ -3,7 +3,7 @@
 import { readSeasonGames } from "@/features/league/reads/read-season-games";
 import { GameTime } from "@/features/game/game-time";
 import { ResultSentence } from "@/features/game/score/result-sentence";
-import { isForfeit, statusWords } from "@/features/game/score/result-words";
+import { statusWords } from "@/features/game/score/result-words";
 import { SideList } from "@/features/game/score/side-list";
 import { totalOf } from "@/features/game/score/side-scores";
 import { EndOfList } from "@/components/playground/end-of-list";
@@ -23,7 +23,6 @@ function GameRow({ game }: { game: SeasonGameFragment }) {
   const t = useTranslations();
   const showsScore =
     !isBeforePlay(game.gameStatus) &&
-    !isForfeit(game) &&
     game.sides.every(({ score }) => totalOf(score) !== null);
   const sides = game.sides.map(({ id, name, score }) => ({
     id,
