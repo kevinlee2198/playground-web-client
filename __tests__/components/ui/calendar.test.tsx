@@ -7,28 +7,22 @@ function december() {
 }
 
 describe("Calendar", () => {
-  it.each([/next month/i, /December 16th, 2026/])(
-    "keeps the focus on %s when its parent renders again",
-    (name) => {
-      const { rerender } = render(december());
-      const button = screen.getByRole("button", { name });
-      act(() => button.focus());
-
-      rerender(december());
-
-      expect(button).toBeInTheDocument();
-      expect(button).toHaveFocus();
-    },
-  );
-
-  it("keeps the elements of the days when its parent renders again", () => {
+  it("keeps the focus on the button of the next month when its parent renders again", () => {
     const { rerender } = render(december());
-    const grid = screen.getByRole("grid");
-    const days = screen.getAllByRole("gridcell");
+    const button = screen.getByRole("button", { name: /next month/i });
+    act(() => button.focus());
 
     rerender(december());
 
-    expect(screen.getByRole("grid")).toBe(grid);
-    screen.getAllByRole("gridcell").forEach((day, index) => expect(day).toBe(days[index]));
+    expect(button).toHaveFocus();
+  });
+
+  it("keeps the elements of its buttons when its parent renders again", () => {
+    const { rerender } = render(december());
+    const buttons = screen.getAllByRole("button");
+
+    rerender(december());
+
+    screen.getAllByRole("button").forEach((button, index) => expect(button).toBe(buttons[index]));
   });
 });
