@@ -1,4 +1,5 @@
 import type { SideScoreFragment } from "@/graphql/game.generated";
+import type { SideTotalFragment } from "./side-total.generated";
 
 export interface SidesScore {
   totalA: number;
@@ -6,11 +7,7 @@ export interface SidesScore {
   sets: { a: number; b: number; tiebreakA: number | null; tiebreakB: number | null }[];
 }
 
-type Total =
-  | { __typename: "PointsScore"; points: number }
-  | { __typename: "SetsScore" | "TennisScore"; setsWon: number };
-
-export function totalOf(score: Total | null): number | null {
+export function totalOf(score: SideTotalFragment | null): number | null {
   switch (score?.__typename) {
     case "PointsScore":
       return score.points;

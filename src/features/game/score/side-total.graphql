@@ -1,0 +1,12 @@
+fragment SideTotal on SideScore {
+  __typename
+  ... on PointsScore {
+    points
+  }
+  ... on SetsScore {
+    setsWon
+  }
+  ... on TennisScore {
+    setsWon
+  }
+}
