@@ -1,13 +1,28 @@
 import type { Locator } from "@playwright/test";
+import {
+  AddAthleteDocument,
+  RemoveAthletesDocument,
+} from "@/features/game-page/game-participants.generated";
+import { GuestsDocument } from "@/features/game-page/reads/guests.generated";
+import { SearchUsersDocument } from "@/features/search/reads/search-users.generated";
+import type { AddAthleteInput } from "@/graphql/inputs.generated";
 import { test, expect } from "../fixtures/test-fixtures";
 import { answerGamePage } from "../fixtures/game-answers";
+import { answer } from "../fixtures/graphql-mock";
 import { waitUntilLive } from "../fixtures/live-control";
 import {
+  mockAthletes,
+  mockGuest,
   mockLoggedGame,
   mockSingles,
+  mockTeam,
   mockUserRef,
   nothingAllowed,
+  type MockGame,
+  type MockPerson,
 } from "../fixtures/mock-data/games";
+import { mockFoundUser, mockFoundUsers } from "../fixtures/mock-data/search";
+import { TEST_BACKEND_USER_ID } from "../fixtures/test-ids";
 
 async function box(locator: Locator) {
   const rect = await locator.boundingBox();
@@ -82,6 +97,121 @@ test("a non-member sees No score recorded",async ({
   await expect(
     authenticatedPage.getByRole("button", { name: "Add Score" }),
   ).toHaveCount(0);
+});
+
+const dev = mockUserRef(TEST_BACKEND_USER_ID, "Dev");
+
+function playedByTeams(teamTwo: MockPerson[], overrides: Partial<MockGame> = {}) {
+  return mockLoggedGame({
+    sportType: "BASKETBALL",
+    metadata: { __typename: "BasketballGameMetadata", basketballFormat: "FIVE_ON_FIVE", periods: null },
+    sides: [
+      mockTeam({ id: "reds", name: "Reds", athletes: mockAthletes(dev) }),
+      mockTeam({ id: "blues", name: "Blues", athletes: mockAthletes(...teamTwo) }),
+    ],
+    ...overrides,
+  });
+}
+
+test("the organizer adds a forgotten friend with the keyboard, and the team shows them", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  const priya = mockFoundUser({
+    id: "priya-id",
+    username: "priya",
+    firstName: "Priya",
+    lastName: "Shah",
+    displayName: "Priya Shah",
+  });
+  const sent: AddAthleteInput[] = [];
+  const pageInfo = { hasNextPage: false, endCursor: null };
+  answerGamePage(next, playedByTeams([mockGuest("Gus")]));
+  next.onFetch(
+    answer(SearchUsersDocument, () => ({ data: { searchUsers: mockFoundUsers([priya]) } })),
+  );
+  next.onFetch(answer(GuestsDocument, () => ({ data: { me: { guests: { edges: [], pageInfo } } } })));
+  next.onFetch(
+    answer(AddAthleteDocument, ({ input }) => {
+      sent.push(input);
+      if (sent.length === 1) {
+        return { data: { addAthlete: { __typename: "RefusedError" as const, reference: "r-1" } } };
+      }
+      answerGamePage(
+        next,
+        playedByTeams([mockGuest("Gus"), mockUserRef("priya-id", "Priya Shah")], { revision: 2 }),
+      );
+      return { data: { addAthlete: { __typename: "AddAthleteResponse" as const } } };
+    }),
+  );
+  await page.goto("/en/game/game-logged-1");
+  const opener = page.getByRole("button", { name: "Add somebody to Blues" });
+  await waitUntilLive(opener);
+
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  const picker = page.getByRole("dialog", { name: "Add somebody to Blues" });
+  await expect(picker.getByLabel("Add Players")).toBeFocused();
+  await page.keyboard.type("Pri");
+  const found = picker.getByRole("button", { name: /^Priya Shah/ });
+  await expect(found).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(found).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByText("That's no longer possible. This page now shows the latest."),
+  ).toBeVisible();
+  await expect(found).toBeFocused();
+  await expect(picker.getByLabel("Add Players")).toHaveValue("Pri");
+  await page.keyboard.press("Enter");
+
+  await expect(picker).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  await expect(page.getByRole("main").getByRole("link", { name: "Priya Shah" })).toBeVisible();
+  expect(sent).toEqual([
+    {
+      requestId: expect.any(String),
+      gameId: "game-logged-1",
+      sideId: "blues",
+      athlete: { userId: "priya-id" },
+    },
+    sent[0],
+  ]);
+});
+
+test("leaving asks first with the keyboard, also without numbers, and can be cancelled", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  const asPlayer = { ...nothingAllowed, canLeave: true };
+  answerGamePage(next, playedByTeams([mockGuest("Gus")], asPlayer));
+  next.onFetch(
+    answer(RemoveAthletesDocument, () => {
+      answerGamePage(next, playedByTeams([], { ...nothingAllowed, revision: 2, sides: [] }));
+      return { data: { removeAthletes: { __typename: "RemoveAthletesResponse" as const } } };
+    }),
+  );
+  await page.goto("/en/game/game-logged-1");
+  const leave = page.getByRole("button", { name: "Leave Team" });
+  await waitUntilLive(leave);
+  const question = page.getByRole("alertdialog", { name: "Leave Team" });
+
+  await leave.focus();
+  await page.keyboard.press("Enter");
+  await expect(question).toHaveAccessibleDescription(
+    "This is final: neither you nor the organizer can add you again.",
+  );
+  await expect(question.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(question).toHaveCount(0);
+  await expect(leave).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await question.getByRole("button", { name: "Leave Team" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(question).toHaveCount(0);
+  await expect(leave).toHaveCount(0);
+  await expect(page.getByText("No participants yet")).toBeVisible();
 });
 
 test.describe("logged game page on a 320px-wide phone", () => {

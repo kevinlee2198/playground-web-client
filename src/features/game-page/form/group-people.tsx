@@ -15,8 +15,10 @@ import { type FoundPlayer, playersAmong } from "./search-players";
 
 const PAGE_SIZE = 20;
 
+export type GroupOfPeople = Pick<GroupToAddToFragment, "id" | "name">;
+
 interface GroupPeopleProps {
-  group: GroupToAddToFragment;
+  group: GroupOfPeople;
   viewerId: string;
   chosenIds: ReadonlySet<string>;
   onChoose: (person: FoundPlayer, nextToFocus: HTMLElement | undefined) => void;
