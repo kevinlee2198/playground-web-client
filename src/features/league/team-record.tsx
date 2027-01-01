@@ -6,21 +6,20 @@ type Tables = NonNullable<NonNullable<TeamRecordsQuery["league"]>["season"]>["ta
 
 export function TeamRecord({ tables, teamId }: { tables: Tables; teamId: string }) {
   const t = useTranslations("leagues");
-  const isOwnRow = ({ team }: Tables[number]["rows"][number]) => team.id === teamId;
-  const table = tables.find(({ rows }) => rows.some(isOwnRow));
-  const record = table?.rows.find(isOwnRow);
+  const isOfTeam = ({ team }: Tables[number]["rows"][number]) => team.id === teamId;
+  const table = tables.find(({ rows }) => rows.some(isOfTeam));
+  const record = table?.rows.find(isOfTeam);
   if (!table || !record || record.gamesPlayed === 0) {
     return <TypographyMuted>{t("team.noRecord")}</TypographyMuted>;
   }
 
   const { rank, wins, ties, losses } = record;
   const isSplit = tables.some(({ division }) => division);
+  const division = table.division?.name ?? t("divisions.otherTeams");
+  const placeInTable = t("team.place", { rank });
   const place = isSplit
-    ? t("team.placeInDivision", {
-        rank,
-        division: table.division?.name ?? t("divisions.otherTeams"),
-      })
-    : t("team.place", { rank });
+    ? t("team.placeInDivision", { place: placeInTable, division })
+    : placeInTable;
   return (
     <TypographyMuted className="wrap-anywhere">
       {t("team.record", { place, wins, ties, losses })}
