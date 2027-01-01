@@ -1110,6 +1110,22 @@
       "titleOrClose": "Make somebody else an organizer first, or close the group",
       "description": "You are the only organizer.",
       "action": "Show the people"
+    },
+    "link": {
+      "share": "Share link",
+      "description": "Anyone with this link can join for the next 30 days.",
+      "text": "Join us on Playground",
+      "end": "End this link",
+      "endTitle": "End this link?",
+      "endDescription": "Nobody can join with it any more. People who joined stay."
+    },
+    "join": {
+      "invitedTo": "You are invited to",
+      "action": "Join",
+      "signIn": "Sign in to join",
+      "needsAccount": "You need an account. It takes a minute.",
+      "namesArePublic": "Everyone can see who is in it.",
+      "gone": "This link doesn't work any more. Ask for a new one."
     }
   },
   "venues": {

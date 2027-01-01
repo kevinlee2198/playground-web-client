@@ -7,6 +7,7 @@ import { SeasonSelect } from "@/features/league/season-select";
 import { SeasonTeams } from "@/features/league/season-teams";
 import { StandingsTable } from "@/features/league/standings-table";
 import { PeoplePart } from "@/features/membership/people-part";
+import { FocusOnArrival } from "@/components/playground/arrival";
 import { pageFor } from "@/components/playground/page-for";
 import { PageLoadError } from "@/components/playground/page-load-error";
 import { PageNotLoaded } from "@/components/playground/page-not-loaded";
@@ -82,6 +83,7 @@ async function renderLeague(
   return (
     <LatestParamsProvider>
       <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
+        <FocusOnArrival />
         <div className="flex items-start justify-between gap-4">
           <TypographyH1 id={HEADING_ID} className="min-w-0 text-left text-3xl wrap-anywhere">
             {league.name}

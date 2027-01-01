@@ -6,11 +6,15 @@ import { useEffect } from "react";
 
 let isMoving = false;
 
+export function expectArrival() {
+  isMoving = true;
+}
+
 export function useMoveOn() {
   const router = useRouter();
 
   return (href: string) => {
-    isMoving = true;
+    expectArrival();
     router.replace(href);
   };
 }

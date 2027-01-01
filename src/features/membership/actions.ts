@@ -8,9 +8,12 @@ import {
   AddMemberDocument,
   ChangeMemberRoleDocument,
   InviteMembersDocument,
+  JoinByLinkDocument,
   LeaveCommunityDocument,
   RemoveMemberDocument,
   RenameMemberDocument,
+  RevokeInviteLinkDocument,
+  ShareInviteLinkDocument,
   type AddMemberMutationVariables,
 } from "./actions.generated";
 
@@ -44,6 +47,18 @@ export async function inviteMembers(
   userIds: string[],
 ) {
   return change(owner, InviteMembersDocument, { in: community, userIds });
+}
+
+export async function shareInviteLink(owner: Owner, community: CommunityRefInput) {
+  return change(owner, ShareInviteLinkDocument, { in: community });
+}
+
+export async function revokeInviteLink(owner: Owner, linkId: string) {
+  return change(owner, RevokeInviteLinkDocument, { linkId });
+}
+
+export async function joinByLink(owner: Owner, token: string) {
+  return change(owner, JoinByLinkDocument, { token });
 }
 
 export async function leaveCommunity(owner: Owner, community: CommunityRefInput) {

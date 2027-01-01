@@ -22,6 +22,10 @@ const ALLOWED: { keys: string[]; reason: string }[] = [
     reason: "a button; the question asked before removing",
   },
   {
+    keys: ["membership.link.end", "membership.link.endTitle"],
+    reason: "a button; the question asked before ending the link",
+  },
+  {
     keys: [
       "follow.following",
       "follow.followingLabel",

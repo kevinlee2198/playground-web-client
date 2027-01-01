@@ -9,9 +9,10 @@ import { useLocale, useTranslations } from "next-intl";
 interface ShareTextProps {
   text: string;
   path: string;
+  variant?: "ghost" | "default";
 }
 
-export function ShareText({ text, path }: ShareTextProps) {
+export function ShareText({ text, path, variant = "ghost" }: ShareTextProps) {
   const t = useTranslations("common");
   const locale = useLocale();
 
@@ -31,7 +32,7 @@ export function ShareText({ text, path }: ShareTextProps) {
   }
 
   return (
-    <Button variant="ghost" onClick={share} className="min-h-11">
+    <Button variant={variant} onClick={share} className="min-h-11">
       <Share2 data-icon="inline-start" aria-hidden="true" />
       {t("actions.share")}
     </Button>
