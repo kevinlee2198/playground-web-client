@@ -21,8 +21,12 @@ function useCopy() {
   const t = useTranslations("common");
 
   return async (text: string) => {
-    await navigator.clipboard.writeText(text);
-    toast.add({ title: t("success.linkCopied"), type: "success" });
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.add({ title: t("success.linkCopied"), type: "success" });
+    } catch {
+      toast.add({ title: t("outcomes.failed"), type: "error" });
+    }
   };
 }
 
@@ -33,12 +37,9 @@ export function ShareText({ text, path, variant = "ghost" }: ShareTextProps) {
 
   async function share(): Promise<void> {
     const url = address();
+    if (!navigator.share) return copy(`${text} ${url}`);
     try {
-      if (navigator.share) {
-        await navigator.share({ text, url });
-        return;
-      }
-      await copy(`${text} ${url}`);
+      await navigator.share({ text, url });
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
       toast.add({ title: t("outcomes.failed"), type: "error" });
@@ -54,20 +55,14 @@ export function ShareText({ text, path, variant = "ghost" }: ShareTextProps) {
 }
 
 export function CopyLink({ path }: { path: string }) {
-  const t = useTranslations("common");
+  const t = useTranslations("common.actions");
   const address = useAddressOf(path);
   const copy = useCopy();
 
   return (
-    <Button
-      variant="outline"
-      className="min-h-11"
-      onClick={() =>
-        copy(address()).catch(() => toast.add({ title: t("outcomes.failed"), type: "error" }))
-      }
-    >
+    <Button variant="outline" className="min-h-11" onClick={() => copy(address())}>
       <Copy data-icon="inline-start" aria-hidden="true" />
-      {t("actions.copyLink")}
+      {t("copyLink")}
     </Button>
   );
 }
