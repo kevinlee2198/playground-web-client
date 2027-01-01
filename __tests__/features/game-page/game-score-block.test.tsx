@@ -30,7 +30,7 @@ const gamma = mockTeam({ id: "12", name: "Team Gamma" });
 function block(overrides: Partial<GameDetailFragment> = {}) {
   return (
     <GameScoreBlock
-      game={basketballGameDetail({ canUpdate: true, ...overrides })}
+      game={basketballGameDetail({ canEnterResult: true, ...overrides })}
       statusPill={
         <span id="game-status" tabIndex={-1}>
           The status
@@ -115,16 +115,28 @@ describe("GameScoreBlock", () => {
     [GameStatus.FORFEITED, true, false],
     [GameStatus.IN_PROGRESS, false, false],
     [GameStatus.COMPLETE, false, false],
-  ])("of a %s game, with canUpdate %s, offers to enter the score: %s", (gameStatus, canUpdate, offers) => {
-    const { rerender } = renderWithMessages(block({ gameStatus, canUpdate }));
+  ])("of a %s game, with canEnterResult %s, offers to enter the score: %s", (gameStatus, canEnterResult, offers) => {
+    const { rerender } = renderWithMessages(block({ gameStatus, canEnterResult }));
     expect(editButton() !== null).toBe(offers);
     expect(addButton()).toBeNull();
 
     for (const sides of [noScore, oneSideWithoutScore]) {
-      rerender(block({ gameStatus, canUpdate, sides }));
+      rerender(block({ gameStatus, canEnterResult, sides }));
       expect(addButton() !== null).toBe(offers);
       expect(editButton()).toBeNull();
     }
+  });
+
+  it("offers the score to somebody who may enter the result but not edit the game", () => {
+    renderWithMessages(block({ canEnterResult: true, canUpdate: false }));
+
+    expect(editButton()).toBeInTheDocument();
+  });
+
+  it("does not offer the score to somebody who may edit the game but not enter the result", () => {
+    renderWithMessages(block({ canEnterResult: false, canUpdate: true }));
+
+    expect(editButton()).toBeNull();
   });
 
   it("offers to edit the score when only managers enter the statistics", () => {
@@ -173,7 +185,7 @@ describe("GameScoreBlock", () => {
     const { rerender } = renderWithMessages(block());
     editButton()?.focus();
 
-    rerender(block({ canUpdate: false }));
+    rerender(block({ canEnterResult: false }));
 
     expect(screen.getByText("The status")).toHaveFocus();
   });
@@ -267,7 +279,7 @@ describe("GameScoreBlock", () => {
   });
 
   it.each<[string, Partial<GameDetailFragment>]>([
-    ["the person may no longer update the game", { canUpdate: false }],
+    ["the person may no longer enter the result", { canEnterResult: false }],
     ["the game is forfeited", { gameStatus: GameStatus.FORFEITED }],
     ["a side left", { sides: aWinner.slice(1) }],
     ["a third side joined", { sides: [...aWinner, gamma] }],

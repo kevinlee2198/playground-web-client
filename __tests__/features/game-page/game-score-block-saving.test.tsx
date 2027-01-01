@@ -39,7 +39,7 @@ beforeEach(() => {
 function block(overrides: Partial<GameDetailFragment> = {}) {
   return (
     <GameScoreBlock
-      game={basketballGameDetail({ canUpdate: true, ...overrides })}
+      game={basketballGameDetail({ canEnterResult: true, ...overrides })}
       statusPill={<span id="game-status" tabIndex={-1} />}
     />
   );
@@ -110,8 +110,8 @@ describe("saving a score", () => {
   );
 
   it.each<[string, Partial<GameDetailFragment>]>([
-    ["may no longer edit", { canUpdate: false }],
-    ["may still edit", {}],
+    ["may no longer enter the result", { canEnterResult: false }],
+    ["may still enter it", {}],
     ["finds the result confirmed", { gameStatus: GameStatus.FINALIZED }],
   ])("closes the form with one sentence when a save is refused and the person %s", async (_case, latest) => {
     const answer = holdAnswer();
