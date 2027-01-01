@@ -58,7 +58,7 @@ function NamesForm({
 }: NamesFormProps & { change: ReturnType<typeof useChange> }) {
   const t = useTranslations();
   const format = useFormatter();
-  const { requestIdFor, hasRequestId } = useRequestIds<string>();
+  const { requestIdFor, hasRequestId, forget } = useRequestIds<string>();
   const formRef = useRef<HTMLFormElement>(null);
   const focusNames = () => formRef.current?.querySelector("textarea")?.focus();
 
@@ -67,7 +67,7 @@ function NamesForm({
     if (names.length === 0) return t("common.errors.required");
     const double = firstDouble(
       names,
-      namesThere.filter((name) => !hasRequestId(name)),
+      namesThere.filter((name) => !hasRequestId(name.toLowerCase())),
     );
     return double && t("leagues.names.double", { name: double });
   }
@@ -81,10 +81,16 @@ function NamesForm({
     defaultValues: { names: "" },
     onSubmitInvalid: focusNames,
     onSubmit: ({ value }) => {
-      const names = namesIn(value.names).map((name) => ({ name, requestId: requestIdFor(name) }));
+      const names = namesIn(value.names).map((name) => ({
+        name,
+        requestId: requestIdFor(name.toLowerCase()),
+      }));
       send((owner) => add(owner, names), {
         worked: ({ notAdded }) => {
           if (notAdded.length === 0) return onClose();
+          for (const { name } of names) {
+            if (!notAdded.includes(name)) forget(name.toLowerCase());
+          }
           form.setFieldValue("names", notAdded.join("\n"));
           complain(t("leagues.names.notAdded", { names: format.list(notAdded) }));
         },

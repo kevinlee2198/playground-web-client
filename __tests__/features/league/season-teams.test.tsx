@@ -126,6 +126,35 @@ it("sends a team again that was made although its answer was lost", async () => 
   await waitFor(() => expect(addTeams).toHaveBeenCalledTimes(2));
 });
 
+it("asks for the same team again when its name is typed in another case", async () => {
+  vi.mocked(addTeams).mockResolvedValueOnce({ kind: "worked", data: { notAdded: ["Blues"] } });
+  show();
+  const dialog = await typeTeams("Reds\nBlues");
+  await waitFor(() => expect(names()).toHaveValue("Blues"));
+
+  fireEvent.change(names(), { target: { value: "blues" } });
+  await send(dialog);
+
+  await waitFor(() => expect(addTeams).toHaveBeenCalledTimes(2));
+  const [[, , first], [, , second]] = vi.mocked(addTeams).mock.calls;
+  expect(second).toEqual([{ name: "blues", requestId: first[1].requestId }]);
+});
+
+it("says that a team made a moment ago is there when its name is typed again", async () => {
+  vi.mocked(addTeams).mockResolvedValueOnce({ kind: "worked", data: { notAdded: ["Blues"] } });
+  const { rerender } = show();
+  const dialog = await typeTeams("Reds\nBlues");
+  await waitFor(() => expect(names()).toHaveValue("Blues"));
+  const teams = [mockSeasonTeam({ name: "Reds" })];
+  rerender(<SeasonTeams leagueId="7" seasonId="71" teams={teams} canEdit />);
+
+  fireEvent.change(names(), { target: { value: "Reds" } });
+  await send(dialog);
+
+  await waitFor(() => expect(names()).toHaveAccessibleDescription("Reds is there twice."));
+  expect(addTeams).toHaveBeenCalledOnce();
+});
+
 it("keeps every name when nothing was made", async () => {
   vi.mocked(addTeams).mockResolvedValue({ kind: "failed" });
   show();
