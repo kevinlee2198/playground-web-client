@@ -146,6 +146,20 @@ describe("SinglesList", () => {
     await waitFor(() => expect(removeSide).toHaveBeenCalledExactlyOnceWith("alice", { id: "15" }));
   });
 
+  it("offers the organizer of a logged game only Leave Game for their own side", () => {
+    renderList({
+      sides: [bobsSide, mine],
+      canLeave: true,
+      canManageParticipants: true,
+      isLogged: true,
+    });
+
+    expect(screen.getByRole("button", { name: "Leave Game" })).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("button", { name: /^Remove member/ }).map((b) => b.getAttribute("aria-label")),
+    ).toEqual(["Remove member Bob"]);
+  });
+
   describe("a side with numbers", () => {
     const score = setsScore(2, []);
     const mineWithScore = { ...mine, score };
@@ -164,7 +178,7 @@ describe("SinglesList", () => {
     it.each([
       ["with its score", mineWithScore, false, "The stats and the score recorded for you in this game will be deleted."],
       ["without a score", mine, false, "The stats recorded for you in this game will be deleted."],
-      ["whose score stays, in a logged game", mineWithScore, true, "The stats recorded for you in this game will be deleted."],
+      ["whose score stays, in a logged game", mineWithScore, true, "The stats recorded for you in this game will be deleted. Only you can add yourself to this game again."],
     ])("asks before somebody leaves: %s", async (_what, side, isLogged, text) => {
       const answer = Promise.withResolvers<never>();
       vi.mocked(removeAthletes).mockReturnValue(answer.promise);

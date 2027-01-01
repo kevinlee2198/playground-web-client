@@ -425,6 +425,43 @@ describe("GameParticipants question about numbers", () => {
     expect(text.includes("The stats of its members in this game will be deleted.")).toBe(isSaid);
   });
 
+  describe("in a game that was added after it was played", () => {
+    const recording = { recordedBy: null };
+    const FINAL = "This is final: neither you nor the organizer can add you again.";
+
+    it.each<[string, Partial<GameDetailFragment>, MockSide, string]>([
+      ["a team", {}, myTeam, "Leave Team"],
+      ["singles", { participationType: "INDIVIDUAL" }, mockSingles(me, { id: "7" }), "Leave Game"],
+    ])("is also asked without numbers, and says that leaving is final: %s", (_what, game, side, leave) => {
+      renderParticipants({ recording, canLeave: true, ...game }, [side]);
+
+      press(leave);
+
+      expect(question()).toHaveAccessibleDescription(FINAL);
+      expect(removeAthletes).not.toHaveBeenCalled();
+    });
+
+    it("names the numbers too when there are some", () => {
+      renderParticipants({ recording, canLeave: true }, [myTeam], numbersOf("athlete-1"));
+
+      press("Leave Team");
+
+      expect(question()).toHaveAccessibleDescription(
+        `The stats recorded for you in this game will be deleted. ${FINAL}`,
+      );
+    });
+
+    it("tells whoever runs the game that they can come back", () => {
+      renderParticipants({ recording, ...mayAll }, [myTeam]);
+
+      press("Leave Team");
+
+      expect(question()).toHaveAccessibleDescription(
+        "Only you can add yourself to this game again.",
+      );
+    });
+  });
+
   it("is asked in singles too", () => {
     renderParticipants(
       { participationType: "INDIVIDUAL", canLeave: true },

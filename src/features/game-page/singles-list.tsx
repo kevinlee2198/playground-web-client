@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { UserPlus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
+import { leaveQuestion } from "./leave-question";
 import { participantsTitle } from "./participants-title";
 
 const NOBODY = { name: null, user: null };
@@ -56,6 +57,7 @@ export function SinglesList({
   const viewerSide = sides.find(({ athletes }) => athletes.some(({ id }) => id === viewer?.id));
   const sideToRemove = sides.find(({ id }) => id === idToRemove);
   const showLeaveButton = viewer !== undefined && canLeave;
+  const losesNumbers = viewer !== undefined && hasNumbers([viewer]);
 
   const names = distinctNames(
     sides.map((side) => sideName(side, ParticipationType.INDIVIDUAL, t)),
@@ -68,7 +70,7 @@ export function SinglesList({
   const losesScoreOnLeaving = !isLogged && viewerSide?.score != null;
 
   function canRemove(side: GameSideFragment): boolean {
-    if (isComing && side === viewerSide) return false;
+    if ((isComing || isLogged) && side === viewerSide) return false;
     return canManageParticipants || side.athletes.some(({ broughtByViewer }) => broughtByViewer);
   }
 
@@ -114,7 +116,7 @@ export function SinglesList({
             variant="outline"
             size="sm"
             onClick={
-              viewer && hasNumbers([viewer])
+              isLogged || losesNumbers
                 ? () => setIsAskingToLeave(true)
                 : handleLeaveGame
             }
@@ -199,10 +201,18 @@ export function SinglesList({
         open={isAskingToLeave}
         onOpenChange={setIsAskingToLeave}
         title={t("game.participants.leaveGame")}
-        description={t(
-          losesScoreOnLeaving
-            ? "game.participants.leaveScoredSideWarning"
-            : "game.participants.leaveStatsWarning",
+        description={leaveQuestion(
+          {
+            isLogged,
+            canAddParticipants: canManageParticipants,
+            losesNumbers,
+            losses: t(
+              losesScoreOnLeaving
+                ? "game.participants.leaveScoredSideWarning"
+                : "game.participants.leaveStatsWarning",
+            ),
+          },
+          t,
         )}
         confirmLabel={t(isPending ? "common.pending.leaving" : "game.participants.leaveGame")}
         onConfirm={handleLeaveGame}

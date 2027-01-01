@@ -4,16 +4,23 @@ import { UserPlus } from "lucide-react";
 interface FoundPersonProps {
   name: string;
   username?: string;
+  group?: string;
   takenAs: string | null;
   onChoose: () => void;
 }
 
-export function FoundPerson({ name, username, takenAs, onChoose }: FoundPersonProps) {
+export function FoundPerson({ name, username, group, takenAs, onChoose }: FoundPersonProps) {
   const label = (
     <div className="min-w-0 wrap-anywhere">
       <span className="text-sm">{name}</span>
       {username ? (
         <span className="ml-2 text-xs text-muted-foreground">@{username}</span>
+      ) : null}
+      {group ? (
+        <>
+          {" "}
+          <span className="ml-1 text-xs text-muted-foreground">{group}</span>
+        </>
       ) : null}
     </div>
   );
