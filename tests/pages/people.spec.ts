@@ -1,9 +1,20 @@
 import type { Page } from "@playwright/test";
+import {
+  AddMemberDocument,
+  ChangeMemberRoleDocument,
+  InviteMembersDocument,
+  RemoveMemberDocument,
+  RenameMemberDocument,
+} from "@/features/membership/actions.generated";
+import { SearchUsersDocument } from "@/features/search/reads/search-users.generated";
+import type { MemberRole } from "@/graphql/enums.generated";
+import { answer } from "../fixtures/graphql-mock";
 import { answerGroup, answerGroupGames } from "../fixtures/group-answers";
 import { answerLeague, answerSeason } from "../fixtures/league-answers";
 import { waitUntilLive } from "../fixtures/live-control";
 import { answerLeagueMembers } from "../fixtures/member-answers";
 import { mockHiddenMember, mockMember, mockTypedName } from "../fixtures/mock-data/members";
+import { mockFoundUser, mockFoundUsers } from "../fixtures/mock-data/search";
 import { scrollsSideways } from "../fixtures/scrolls-sideways";
 import { expect, test } from "../fixtures/test-fixtures";
 
@@ -67,6 +78,104 @@ test("somebody who is not in a public league has no People there, also by its ad
   await expect(page.getByRole("tabpanel", { name: "Games" })).toBeVisible();
 });
 
+test("an organizer adds a name, changes it, and removes it again", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  const rights = { canUpdate: true, canRemove: true };
+  let members = [ada];
+  answerGroup(next, { canUpdate: true, canInvite: true, canAddMember: true });
+  answerGroupGames(next, { people: () => members });
+  next.onFetch(
+    answer(AddMemberDocument, ({ name }) => {
+      members = [ada, mockTypedName(name, { id: "member-sam", ...rights })];
+      return { data: { addMember: { __typename: "AddMemberResponse" as const } } };
+    }),
+  );
+  next.onFetch(
+    answer(RenameMemberDocument, ({ memberId, name }) => {
+      members = [ada, mockTypedName(name, { id: memberId, ...rights })];
+      return { data: { renameMember: { __typename: "RenameMemberResponse" as const } } };
+    }),
+  );
+  next.onFetch(
+    answer(RemoveMemberDocument, ({ memberId }) => {
+      members = members.filter(({ id }) => id !== memberId);
+      return { data: { removeMember: { __typename: "RemoveMemberResponse" as const } } };
+    }),
+  );
+  await openPeople(page, GROUP);
+  const dialog = page.getByRole("dialog");
+  const name = dialog.getByRole("textbox", { name: /^Name/ });
+
+  await page.getByRole("button", { name: "Add a name" }).click();
+  await name.fill("Sam");
+  await dialog.getByRole("button", { name: "Add a name" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(people(page)).toHaveText([/Ada/, /Sam\s*No account/]);
+
+  await page.getByRole("button", { name: "Options for Sam" }).click();
+  await page.getByRole("menuitem", { name: "Change the name" }).click();
+  await name.fill("Samuel");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(people(page)).toHaveText([/Ada/, /Samuel/]);
+  const options = page.getByRole("button", { name: "Options for Samuel" });
+  await expect(options).toBeFocused();
+
+  await options.click();
+  await page.getByRole("menuitem", { name: "Remove" }).click();
+  const question = page.getByRole("alertdialog", { name: "Remove Samuel?" });
+  await question.getByRole("button", { name: "Remove" }).click();
+  await expect(question).toHaveCount(0);
+  await expect(people(page)).toHaveText([/Ada/]);
+  await expect(page.getByRole("heading", { level: 1, name: "Tuesday Hoops" })).toBeFocused();
+});
+
+test("an organizer of a league invites somebody, and makes a member scorekeeper", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  let role: MemberRole = "MEMBER";
+  const bob = mockFoundUser({ id: "bob-id", username: "bob", firstName: "Bob", lastName: "Ray" });
+  const invited: unknown[] = [];
+  answerLeague(next, { viewerMember: { id: ada.id }, canInvite: true });
+  answerSeason(next);
+  answerLeagueMembers(next, () => [ada, { ...ben, role, canChangeRole: true }]);
+  next.onFetch(
+    answer(SearchUsersDocument, () => ({ data: { searchUsers: mockFoundUsers([bob]) } })),
+  );
+  next.onFetch(
+    answer(InviteMembersDocument, (variables) => {
+      invited.push(variables);
+      return {
+        data: { inviteMembers: { __typename: "InviteMembersResponse" as const, notInvited: [] } },
+      };
+    }),
+  );
+  next.onFetch(
+    answer(ChangeMemberRoleDocument, (variables) => {
+      role = variables.role;
+      return { data: { changeMemberRole: { __typename: "ChangeMemberRoleResponse" as const } } };
+    }),
+  );
+  await openPeople(page, LEAGUE);
+  await expect(page.getByRole("button", { name: "Add a name" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Options for Ben" }).click();
+  await page.getByRole("menuitem", { name: "Make scorekeeper" }).click();
+  await expect(people(page)).toHaveText([/Ada\s*Organizer/, /Ben\s*Scorekeeper/]);
+
+  await page.getByRole("button", { name: "Invite", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Invite Users" });
+  await dialog.getByRole("textbox", { name: "Search users to invite…" }).fill("bo");
+  await dialog.getByRole("button", { name: /^Bob/ }).click();
+  await dialog.getByRole("button", { name: "Send Invitations" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText("Invited", { exact: true })).toBeVisible();
+  expect(invited).toEqual([{ in: { leagueId: "7" }, userIds: ["bob-id"] }]);
+});
+
 test("People fits on a phone of 320 pixels, also with long names", async ({
   authenticatedPage: page,
   next,
@@ -77,7 +186,7 @@ test("People fits on a phone of 320 pixels, also with long names", async ({
   answerSeason(next);
   answerLeagueMembers(next, () => [
     mockMember({ name: long, role: "SCOREKEEPER", teams: [{ id: "1", name: long }] }),
-    mockTypedName(long),
+    mockTypedName(long, { canUpdate: true }),
   ]);
   await openPeople(page, LEAGUE);
   await expect(people(page)).toHaveCount(2);

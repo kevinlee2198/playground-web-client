@@ -1,15 +1,12 @@
 import type { Page } from "@playwright/test";
 import { AnswerGameDocument } from "@/features/game/answers/answer-game.generated";
-import {
-  CloseGroupDocument,
-  LeaveGroupDocument,
-  RenameGroupDocument,
-} from "@/features/group/actions.generated";
+import { CloseGroupDocument, RenameGroupDocument } from "@/features/group/actions.generated";
 import { GroupPageDocument } from "@/features/group/group-page.generated";
 import { GroupDatesDocument } from "@/features/group/reads/group-dates.generated";
 import { GroupGamesDocument } from "@/features/group/reads/group-games.generated";
 import { MyGroupsDocument } from "@/features/group/reads/my-groups.generated";
 import { MyLeaguesDocument } from "@/features/league/reads/my-leagues.generated";
+import { LeaveCommunityDocument } from "@/features/membership/actions.generated";
 import { answer } from "../fixtures/graphql-mock";
 import { answerGroup, answerGroupGames } from "../fixtures/group-answers";
 import { waitUntilLive } from "../fixtures/live-control";
@@ -133,24 +130,53 @@ test("an organizer renames the group, and closes it", async ({ authenticatedPage
   await expect(await openMenu(page)).toHaveText(["Leave the group"]);
 });
 
-test("somebody who leaves is back at the groups", async ({ authenticatedPage: page, next }) => {
+test("somebody who leaves is back at the groups, and Back does not show the group again", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  let groups: Parameters<typeof mockMyGroups>[0] = [{}];
   answerGroup(next);
   answerGroupGames(next);
   next.onFetch(
-    answer(LeaveGroupDocument, ({ input }) => {
-      expect(input).toEqual({ groupId: "group-1" });
+    answer(LeaveCommunityDocument, (variables) => {
+      expect(variables).toEqual({ in: { groupId: "group-1" } });
+      groups = [];
       return { data: { leaveCommunity: { __typename: "LeaveCommunityResponse" as const } } };
     }),
   );
-  next.onFetch(answer(MyGroupsDocument, () => ({ data: { myGroups: mockMyGroups([]) } })));
+  next.onFetch(answer(MyGroupsDocument, () => ({ data: { myGroups: mockMyGroups(groups) } })));
   next.onFetch(answer(MyLeaguesDocument, () => ({ data: { myLeagues: mockMyLeagues([]) } })));
-  await page.goto(GROUP);
+  await page.goto("/en/games?tab=groups");
+  const link = page.getByRole("link", { name: /Tuesday Hoops/ });
+  await waitUntilLive(link);
+  await link.click();
 
   await (await openMenu(page)).filter({ hasText: "Leave the group" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Leave the group" }).click();
 
   await expect(page).toHaveURL(/\/en\/games\?tab=groups$/);
   await expect(page.getByText("No groups or leagues yet")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Games" })).toBeFocused();
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/en\/games\?tab=groups$/);
+  await expect(page.getByText("No groups or leagues yet")).toBeVisible();
+});
+
+test("the only organizer is led to the people to make another one", async ({
+  authenticatedPage: page,
+  next,
+}) => {
+  answerGroup(next, { canUpdate: true, canLeave: false });
+  answerGroupGames(next);
+  await page.goto(GROUP);
+
+  await (await openMenu(page)).filter({ hasText: "Leave the group" }).click();
+  const question = page.getByRole("alertdialog", { name: "Make somebody else an organizer first" });
+  await question.getByRole("button", { name: "Show the people" }).click();
+
+  await expect(question).toHaveCount(0);
+  await expect(page.getByRole("tabpanel", { name: "People" })).toBeVisible();
 });
 
 test("a group that is not there and one the person is not in look the same", async ({

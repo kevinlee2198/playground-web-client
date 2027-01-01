@@ -2,6 +2,9 @@ fragment MemberRow on Member {
   id
   role
   gameCount
+  canUpdate: can(action: UPDATE)
+  canRemove: can(action: REMOVE)
+  canChangeRole: can(action: CHANGE_ROLE)
   person {
     ...Person
   }

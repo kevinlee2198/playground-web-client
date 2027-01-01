@@ -37,13 +37,15 @@ export function describeChange<TResult extends object, TVariables>(
     document,
     answer,
     input,
+    variables = { input },
     refreshes = true,
     checksInput = false,
   }: {
     call: (owner: Owner) => Promise<Outcome<unknown, unknown>>;
     document: TypedDocument<TResult, TVariables>;
     answer: NoInfer<TResult>;
-    input: unknown;
+    input?: unknown;
+    variables?: object;
     refreshes?: boolean;
     checksInput?: boolean;
   },
@@ -62,7 +64,7 @@ export function describeChange<TResult extends object, TVariables>(
       expect(sentRequests()).toEqual([
         expect.objectContaining({
           query: document,
-          variables: { input },
+          variables,
           headers: expect.objectContaining(signedIn),
         }),
       ]);

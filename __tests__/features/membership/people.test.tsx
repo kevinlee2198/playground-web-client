@@ -7,19 +7,46 @@ import {
   mockMembers,
   mockTypedName,
 } from "../../../tests/fixtures/mock-data/members";
+import { toast } from "@/components/ui/toast";
+import { found } from "../../helpers/found-users";
 import { stubIntersectionObserver } from "../../helpers/intersection-observer";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
-const { readMembers } = vi.hoisted(() => ({ readMembers: vi.fn<typeof ReadMembers>() }));
+const { readMembers, readSearchUsers } = vi.hoisted(() => ({
+  readMembers: vi.fn<typeof ReadMembers>(),
+  readSearchUsers: vi.fn(),
+}));
 
 vi.mock("@/features/membership/reads/read-members", () => ({ readMembers }));
+vi.mock("@/features/search/reads/read-search-users", () => ({ readSearchUsers }));
+vi.mock("@/features/membership/actions", () => ({
+  addMember: vi.fn(),
+  changeMemberRole: vi.fn(),
+  inviteMembers: vi.fn(),
+  removeMember: vi.fn(),
+  renameMember: vi.fn(),
+}));
+vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
+vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 vi.mock("@/i18n/navigation", () => ({
   Link: (props: React.ComponentProps<"a">) => <a {...props} />,
 }));
 
-import { People } from "@/features/membership/people";
+import {
+  addMember,
+  changeMemberRole,
+  inviteMembers,
+  removeMember,
+  renameMember,
+} from "@/features/membership/actions";
+import { People as RealPeople, type PeopleProps } from "@/features/membership/people";
+
+function People(props: Pick<PeopleProps, "of" | "firstPage"> & Partial<PeopleProps>) {
+  return <RealPeople headingId="group-name" canInvite={false} canAddMember={false} {...props} />;
+}
 
 const GROUP = { groupId: "group-1" };
+const LEAGUE = { leagueId: "7", seasonId: "71" };
 let triggers: ReturnType<typeof stubIntersectionObserver>;
 
 const rows = () => within(screen.getByRole("list", { name: "People" })).queryAllByRole("listitem");
@@ -40,7 +67,7 @@ afterEach(() => {
 it("says who runs it, who keeps the score, who has no account, and who plays where", () => {
   renderWithMessages(
     <People
-      of={{ leagueId: "7", seasonId: "71" }}
+      of={LEAGUE}
       firstPage={mockMembers([
         mockMember({ name: "Ada", role: "ADMIN" }),
         mockMember({
@@ -132,4 +159,168 @@ it("searches again when the page has been read again", async () => {
   rerender(<People of={GROUP} firstPage={mockMembers()} />);
 
   await waitFor(() => expect(rows()[0]).toHaveTextContent("Organizer"));
+});
+
+const ALL = { canUpdate: true, canRemove: true, canChangeRole: true };
+const press = async (name: string) => fireEvent.click(await screen.findByRole("button", { name }));
+
+async function openMenuOf(name: string) {
+  await press(`Options for ${name}`);
+  return (await screen.findAllByRole("menuitem")).map((item) => item.textContent);
+}
+
+async function choose(name: string, item: string) {
+  await openMenuOf(name);
+  fireEvent.click(screen.getByRole("menuitem", { name: item }));
+}
+
+it("offers nothing to somebody who may change nobody", () => {
+  renderWithMessages(<People of={GROUP} firstPage={mockMembers()} />);
+
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+});
+
+it.each([
+  ["in a group, without a scorekeeper", GROUP, "MEMBER" as const, ["Make organizer"]],
+  ["in a league", LEAGUE, "MEMBER" as const, ["Make organizer", "Make scorekeeper"]],
+  ["for a scorekeeper", LEAGUE, "SCOREKEEPER" as const, ["Make organizer", "Make member"]],
+])("offers the other roles %s", async (_where, of, role, items) => {
+  const member = mockMember({ role, canChangeRole: true });
+  renderWithMessages(<People of={of} firstPage={mockMembers([member])} />);
+
+  expect(await openMenuOf("Ada")).toEqual(items);
+});
+
+it("offers what the server allows for a typed name: another name, and removing", async () => {
+  const sam = mockTypedName("Sam", { canUpdate: true, canRemove: true });
+  renderWithMessages(<People of={LEAGUE} firstPage={mockMembers([sam])} />);
+
+  expect(await openMenuOf("Sam")).toEqual(["Change the name", "Remove"]);
+});
+
+it("makes somebody a scorekeeper with one press", async () => {
+  vi.mocked(changeMemberRole).mockResolvedValue({
+    kind: "worked",
+    data: { __typename: "ChangeMemberRoleResponse" },
+  });
+  renderWithMessages(<People of={LEAGUE} firstPage={mockMembers([mockMember(ALL)])} />);
+
+  await choose("Ada", "Make scorekeeper");
+
+  await waitFor(() =>
+    expect(changeMemberRole).toHaveBeenCalledExactlyOnceWith("alice", "member-ada", "SCOREKEEPER"),
+  );
+});
+
+it.each([
+  [GROUP, "They are taken out of its coming games, with the people they brought."],
+  [LEAGUE, "They are taken off their teams. Games they are in keep them."],
+])("removes somebody only after the question, from %o", async (of, description) => {
+  vi.mocked(removeMember).mockResolvedValue({
+    kind: "worked",
+    data: { __typename: "RemoveMemberResponse" },
+  });
+  renderWithMessages(<People of={of} firstPage={mockMembers([mockMember(ALL)])} />);
+
+  await choose("Ada", "Remove");
+  const question = await screen.findByRole("alertdialog", { name: "Remove Ada?" });
+  expect(question).toHaveTextContent(description);
+  expect(removeMember).not.toHaveBeenCalled();
+  fireEvent.click(within(question).getByRole("button", { name: "Remove" }));
+
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+  expect(removeMember).toHaveBeenCalledExactlyOnceWith("alice", "member-ada");
+});
+
+it("adds a name, keeps it after a failure, and sends the same request again", async () => {
+  vi.mocked(addMember).mockResolvedValueOnce({ kind: "failed" });
+  vi.mocked(addMember).mockResolvedValueOnce({
+    kind: "worked",
+    data: { __typename: "AddMemberResponse" },
+  });
+  renderWithMessages(<People of={LEAGUE} canAddMember firstPage={mockMembers()} />);
+
+  await press("Add a name");
+  const name = await screen.findByRole("textbox", { name: /^Name/ });
+  expect(name).toHaveAttribute("autocomplete", "off");
+  fireEvent.change(name, { target: { value: " Sam " } });
+  await press("Add a name");
+  await waitFor(() => expect(addMember).toHaveBeenCalledOnce());
+  await waitFor(() => expect(screen.getByRole("button", { name: "Add a name" })).toBeEnabled());
+  expect(name).toHaveValue(" Sam ");
+  await press("Add a name");
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  const [[, first], [, second]] = vi.mocked(addMember).mock.calls;
+  expect(first).toEqual({
+    in: { leagueId: "7" },
+    name: "Sam",
+    requestId: expect.stringMatching(/./),
+  });
+  expect(second).toEqual(first);
+});
+
+it("changes a typed name, and says at the field when the server does not take it", async () => {
+  vi.mocked(renameMember).mockResolvedValue({
+    kind: "refused",
+    error: { __typename: "InputError", reference: "r-1" },
+  });
+  const sam = mockTypedName("Sam", { canUpdate: true });
+  renderWithMessages(<People of={GROUP} firstPage={mockMembers([sam])} />);
+
+  await choose("Sam", "Change the name");
+  const name = await screen.findByRole("textbox", { name: /^Name/ });
+  expect(name).toHaveValue("Sam");
+  fireEvent.change(name, { target: { value: "Samuel" } });
+  await press("Save");
+
+  await waitFor(() => expect(name).toHaveAccessibleDescription("Check the name."));
+  expect(renameMember).toHaveBeenCalledExactlyOnceWith("alice", "member-sam", "Samuel");
+});
+
+async function chooseBob() {
+  readSearchUsers.mockResolvedValue(found("bob", "Bob"));
+  renderWithMessages(<People of={GROUP} canInvite firstPage={mockMembers()} />);
+  await press("Invite");
+  const box = await screen.findByRole("textbox", { name: "Search users to invite…" });
+  fireEvent.change(box, { target: { value: "bo" } });
+  fireEvent.click(await screen.findByRole("button", { name: /^Bob/ }));
+  await press("Send Invitations");
+}
+
+it("invites the chosen people, says so, and closes", async () => {
+  vi.mocked(inviteMembers).mockResolvedValue({
+    kind: "worked",
+    data: { __typename: "InviteMembersResponse", notInvited: [] },
+  });
+  await chooseBob();
+
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(inviteMembers).toHaveBeenCalledExactlyOnceWith("alice", GROUP, ["bob"]);
+  expect(toast.add).toHaveBeenCalledExactlyOnceWith({ title: "Invited", type: "success" });
+});
+
+it("names those who were not invited, without a reason, and stays open", async () => {
+  vi.mocked(inviteMembers).mockResolvedValue({
+    kind: "worked",
+    data: { __typename: "InviteMembersResponse", notInvited: ["bob"] },
+  });
+  await chooseBob();
+
+  expect(await screen.findByText("Not invited: Bob")).toBeInTheDocument();
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
+  expect(toast.add).not.toHaveBeenCalled();
+});
+
+it("says how many can be invited at once, and keeps the chosen people", async () => {
+  vi.mocked(inviteMembers).mockResolvedValue({
+    kind: "refused",
+    error: { __typename: "InputError", reference: "r-1" },
+  });
+  await chooseBob();
+
+  expect(
+    await screen.findByText("You can choose up to 60 people at once."),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Remove Bob" })).toBeInTheDocument();
 });

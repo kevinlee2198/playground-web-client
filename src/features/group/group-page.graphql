@@ -8,5 +8,7 @@ query GroupPage($id: ID!) {
     canUpdate: can(action: UPDATE)
     canAddGame: can(action: ADD_GAME)
     canLeave: can(action: LEAVE)
+    canInvite: can(action: INVITE)
+    canAddMember: can(action: ADD_MEMBER)
   }
 }

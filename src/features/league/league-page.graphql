@@ -7,6 +7,8 @@ query LeaguePage($id: ID!) {
     viewerMember {
       id
     }
+    canLeave: can(action: LEAVE)
+    canInvite: can(action: INVITE)
     canAddMember: can(action: ADD_MEMBER)
     currentSeason {
       id

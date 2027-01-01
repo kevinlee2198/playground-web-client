@@ -1,6 +1,7 @@
 "use client";
 
 import { ChangeQuestion } from "@/components/playground/change-question";
+import { NameForm } from "@/components/playground/name-form";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -9,14 +10,14 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { LeaveQuestion } from "@/features/membership/leave-question";
 import { useChange } from "@/hooks/use-change";
-import { Link, useRouter } from "@/i18n/navigation";
+import { Link } from "@/i18n/navigation";
 import { Archive, CalendarPlus, LogOut, MoreHorizontal, Pencil } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
-import { closeGroup, leaveGroup } from "./actions";
+import { closeGroup, renameGroup } from "./actions";
 import type { GroupPageQuery } from "./group-page.generated";
-import { RenameGroupForm } from "./rename-group-form";
 
 interface GroupActionsProps {
   group: NonNullable<GroupPageQuery["group"]>;
@@ -24,7 +25,6 @@ interface GroupActionsProps {
 
 export function GroupActions({ group }: GroupActionsProps) {
   const t = useTranslations();
-  const router = useRouter();
   const change = useChange();
   const [isSaving, send] = change;
   const [asked, setAsked] = useState<"rename" | "close" | "leave" | null>(null);
@@ -33,7 +33,7 @@ export function GroupActions({ group }: GroupActionsProps) {
   const menuOrPage = () => menuRef.current ?? document.getElementById("main-content");
 
   const { canUpdate, canLeave } = group;
-  const isAllowed = asked === "leave" ? canLeave : canUpdate;
+  const isAllowed = canUpdate || (asked === "leave" && canLeave);
   if (asked && !isAllowed) stopAsking();
 
   return (
@@ -66,12 +66,10 @@ export function GroupActions({ group }: GroupActionsProps) {
                 </DropdownMenuItem>
               </>
             ) : null}
-            {canLeave ? (
-              <DropdownMenuItem variant="destructive" onClick={() => setAsked("leave")}>
-                <LogOut aria-hidden="true" />
-                {t("groups.leave.action")}
-              </DropdownMenuItem>
-            ) : null}
+            <DropdownMenuItem variant="destructive" onClick={() => setAsked("leave")}>
+              <LogOut aria-hidden="true" />
+              {t("groups.leave.action")}
+            </DropdownMenuItem>
             {canUpdate ? (
               <DropdownMenuItem variant="destructive" onClick={() => setAsked("close")}>
                 <Archive aria-hidden="true" />
@@ -91,7 +89,13 @@ export function GroupActions({ group }: GroupActionsProps) {
           <DialogHeader>
             <DialogTitle>{t("groups.rename")}</DialogTitle>
           </DialogHeader>
-          <RenameGroupForm change={change} group={group} onClose={stopAsking} />
+          <NameForm
+            change={change}
+            name={group.name}
+            submitLabel={t("common.actions.save")}
+            save={(owner, name) => renameGroup(owner, group.id, name)}
+            onClose={stopAsking}
+          />
         </DialogContent>
       </Dialog>
 
@@ -107,19 +111,11 @@ export function GroupActions({ group }: GroupActionsProps) {
         finalFocus={menuOrPage}
       />
 
-      <ChangeQuestion
+      <LeaveQuestion
+        of={{ groupId: group.id }}
+        canLeave={canLeave}
         open={asked === "leave"}
-        onOpenChange={stopAsking}
-        title={t("groups.leave.title")}
-        description={t("groups.leave.description")}
-        confirmLabel={t("groups.leave.action")}
-        confirmVariant="destructive"
-        onConfirm={() =>
-          send((owner) => leaveGroup(owner, group.id), {
-            worked: () => router.push("/games?tab=groups"),
-          })
-        }
-        isSending={isSaving}
+        onClose={stopAsking}
         finalFocus={menuOrPage}
       />
     </>

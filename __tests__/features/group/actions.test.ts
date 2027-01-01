@@ -5,11 +5,10 @@ vi.mock("@/lib/graphql/access-token", () => import("../../helpers/accepted-token
 vi.mock("@/lib/env", () => ({ env: { API_SERVER_URL: "http://backend" } }));
 vi.mock("next/cache", () => ({ refresh: vi.fn() }));
 
-import { closeGroup, createGroup, leaveGroup, renameGroup } from "@/features/group/actions";
+import { closeGroup, createGroup, renameGroup } from "@/features/group/actions";
 import {
   CloseGroupDocument,
   CreateGroupDocument,
-  LeaveGroupDocument,
   RenameGroupDocument,
 } from "@/features/group/actions.generated";
 import { answerWith, describeChange, sentRequests, stubBackend } from "../../helpers/game-action";
@@ -31,14 +30,6 @@ describeChange("renameGroup", {
   answer: { updateGroup: { __typename: "UpdateGroupResponse" } },
   input: { groupId: "7", name: "Wednesday hoops" },
   checksInput: true,
-});
-
-describeChange("leaveGroup", {
-  call: (owner) => leaveGroup(owner, "7"),
-  document: LeaveGroupDocument,
-  answer: { leaveCommunity: { __typename: "LeaveCommunityResponse" } },
-  input: { groupId: "7" },
-  refreshes: false,
 });
 
 it("closes the group, and refreshes the page", async () => {

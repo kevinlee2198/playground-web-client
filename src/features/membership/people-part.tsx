@@ -1,14 +1,9 @@
 import { PageLoadError } from "@/components/playground/page-load-error";
-import { People } from "./people";
-import { loadMembers, type PeopleOf } from "./reads/load-members";
+import { People, type PeopleProps } from "./people";
+import { loadMembers } from "./reads/load-members";
 
-interface PeoplePartProps {
-  of: PeopleOf;
-  headingId: string;
-}
-
-export async function PeoplePart({ of, headingId }: PeoplePartProps) {
-  const members = await loadMembers(of);
-  if (members.kind !== "loaded") return <PageLoadError headingId={headingId} />;
-  return <People key={Object.values(of).join()} of={of} firstPage={members.data} />;
+export async function PeoplePart(props: Omit<PeopleProps, "firstPage">) {
+  const members = await loadMembers(props.of);
+  if (members.kind !== "loaded") return <PageLoadError headingId={props.headingId} />;
+  return <People key={Object.values(props.of).join()} {...props} firstPage={members.data} />;
 }

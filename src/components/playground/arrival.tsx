@@ -1,0 +1,26 @@
+"use client";
+
+import { useRouter } from "@/i18n/navigation";
+import { focusPageTitle } from "@/lib/focus-heading";
+import { useEffect } from "react";
+
+let isMoving = false;
+
+export function useMoveOn() {
+  const router = useRouter();
+
+  return (href: string) => {
+    isMoving = true;
+    router.replace(href);
+  };
+}
+
+export function FocusOnArrival() {
+  useEffect(() => {
+    if (!isMoving) return;
+    isMoving = false;
+    focusPageTitle();
+  }, []);
+
+  return null;
+}

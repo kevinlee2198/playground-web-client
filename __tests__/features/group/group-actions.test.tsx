@@ -1,24 +1,25 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-const { push } = vi.hoisted(() => ({ push: vi.fn() }));
+const { push, replace } = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 
 vi.mock("@/features/group/actions", () => ({
   renameGroup: vi.fn(),
   closeGroup: vi.fn(),
-  leaveGroup: vi.fn(),
 }));
+vi.mock("@/features/membership/actions", () => ({ leaveCommunity: vi.fn() }));
 vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
 vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
 vi.mock("@/i18n/navigation", () => ({
   Link: ({ onNavigate: _onNavigate, ...props }: React.ComponentProps<"a"> & { onNavigate?: () => void }) => (
     <a {...props} />
   ),
-  useRouter: () => ({ push }),
+  useRouter: () => ({ push, replace, refresh: vi.fn() }),
 }));
 
-import { closeGroup, leaveGroup, renameGroup } from "@/features/group/actions";
+import { closeGroup, renameGroup } from "@/features/group/actions";
 import { GroupActions } from "@/features/group/group-actions";
+import { leaveCommunity } from "@/features/membership/actions";
 import { mockGroup } from "../../../tests/fixtures/mock-data/group-page";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
@@ -45,9 +46,9 @@ beforeEach(() => {
 it.each([
   ["a member only leaving", {}, ["Leave the group"]],
   [
-    "the only organizer everything but leaving",
+    "the only organizer all of it",
     ORGANIZER,
-    ["Plan a game", "Rename", "Close the group"],
+    ["Plan a game", "Rename", "Leave the group", "Close the group"],
   ],
   [
     "one of two organizers all of it",
@@ -141,15 +142,25 @@ it("takes the question away when the group turns out to be closed already", asyn
 });
 
 it("leaves the group only after the question, and goes back to the groups", async () => {
-  vi.mocked(leaveGroup).mockResolvedValue({
+  vi.mocked(leaveCommunity).mockResolvedValue({
     kind: "worked",
     data: { __typename: "LeaveCommunityResponse" },
   });
   await choose("Leave the group");
   await screen.findByRole("alertdialog", { name: "Leave this group?" });
-  expect(leaveGroup).not.toHaveBeenCalled();
+  expect(leaveCommunity).not.toHaveBeenCalled();
   await press("Leave the group");
 
-  await waitFor(() => expect(push).toHaveBeenCalledExactlyOnceWith("/games?tab=groups"));
-  expect(leaveGroup).toHaveBeenCalledExactlyOnceWith("alice", "group-1");
+  await waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith("/games?tab=groups"));
+  expect(leaveCommunity).toHaveBeenCalledExactlyOnceWith("alice", { groupId: "group-1" });
+});
+
+it("leads the only organizer to the people instead of leaving", async () => {
+  await choose("Leave the group", ORGANIZER);
+  await screen.findByRole("alertdialog", { name: "Make somebody else an organizer first" });
+  await press("Show the people");
+
+  expect(push).toHaveBeenCalledExactlyOnceWith("/group/group-1?tab=people");
+  expect(leaveCommunity).not.toHaveBeenCalled();
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
 });

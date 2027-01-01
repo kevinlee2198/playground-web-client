@@ -17,6 +17,8 @@ export function mockGroup(overrides: Partial<Group> = {}): Group {
     canUpdate: false,
     canAddGame: true,
     canLeave: true,
+    canInvite: false,
+    canAddMember: false,
     ...overrides,
   };
 }

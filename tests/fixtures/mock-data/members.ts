@@ -9,6 +9,9 @@ export function mockMember({
     id: `member-${username}`,
     role: "MEMBER",
     gameCount: null,
+    canUpdate: false,
+    canRemove: false,
+    canChangeRole: false,
     person: {
       name,
       user: { id: `user-${username}`, username, displayName: name, profilePicture: null },

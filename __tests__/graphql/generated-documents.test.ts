@@ -143,8 +143,7 @@ describe("generated documents", () => {
       "GameAction.REPORT_RESULT",
       "GameAction.SETTLE_RESULT",
       "GameAction.WITHDRAW_RESULT",
-      "GroupAction.ADD_MEMBER",
-      "GroupAction.INVITE",
+      "LeagueAction.UPDATE",
     ];
     const asked = new Set(
       questions.map(({ about, action }) => `${actionsAbout(about).name}.${action}`),

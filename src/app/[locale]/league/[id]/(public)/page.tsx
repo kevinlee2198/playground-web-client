@@ -1,11 +1,13 @@
 import { SportIcon } from "@/features/game/sport-icon";
 import { GamesPart } from "@/features/league/games-part";
+import { LeagueActions } from "@/features/league/league-actions";
 import { NothingYet } from "@/features/league/nothing-yet";
 import { SeasonPartSkeleton } from "@/features/league/season-part-skeleton";
 import { SeasonSelect } from "@/features/league/season-select";
 import { SeasonTeams } from "@/features/league/season-teams";
 import { StandingsTable } from "@/features/league/standings-table";
 import { PeoplePart } from "@/features/membership/people-part";
+import { FocusOnArrival } from "@/components/playground/arrival";
 import { pageFor } from "@/components/playground/page-for";
 import { PageLoadError } from "@/components/playground/page-load-error";
 import { PageNotLoaded } from "@/components/playground/page-not-loaded";
@@ -80,9 +82,15 @@ async function renderLeague(
   const t = await getTranslations();
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
-      <TypographyH1 id={HEADING_ID} className="text-left text-3xl wrap-anywhere">
-        {league.name}
-      </TypographyH1>
+      <FocusOnArrival />
+      <div className="flex items-start justify-between gap-4">
+        <TypographyH1 id={HEADING_ID} className="min-w-0 text-left text-3xl wrap-anywhere">
+          {league.name}
+        </TypographyH1>
+        {league.viewerMember ? (
+          <LeagueActions leagueId={league.id} canLeave={league.canLeave} />
+        ) : null}
+      </div>
       <LatestParamsProvider>
         <div className="mt-2 mb-6 flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
           <TypographyMuted className="flex items-center gap-1.5">
@@ -131,6 +139,8 @@ async function renderLeague(
                         <PeoplePart
                           of={{ leagueId: league.id, seasonId: season.id }}
                           headingId={HEADING_ID}
+                          canInvite={league.canInvite}
+                          canAddMember={league.canAddMember}
                         />,
                       ),
                     },

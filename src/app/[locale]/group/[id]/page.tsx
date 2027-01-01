@@ -1,3 +1,4 @@
+import { FocusOnArrival } from "@/components/playground/arrival";
 import { pageFor } from "@/components/playground/page-for";
 import { PageNotLoaded } from "@/components/playground/page-not-loaded";
 import { PageTabs } from "@/components/playground/page-tabs";
@@ -60,6 +61,7 @@ async function renderGroup(params: PageProps["params"]) {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
+      <FocusOnArrival />
       <div className="mb-6 flex items-start justify-between gap-4">
         <div className="min-w-0 space-y-2">
           <TypographyH1 id={HEADING_ID} className="text-left text-3xl wrap-anywhere">
@@ -96,7 +98,12 @@ async function renderGroup(params: PageProps["params"]) {
               label: t("membership.title"),
               content: (
                 <Suspense fallback={<GroupPartSkeleton />}>
-                  <PeoplePart of={{ groupId: group.id }} headingId={HEADING_ID} />
+                  <PeoplePart
+                    of={{ groupId: group.id }}
+                    headingId={HEADING_ID}
+                    canInvite={group.canInvite}
+                    canAddMember={group.canAddMember}
+                  />
                 </Suspense>
               ),
             },

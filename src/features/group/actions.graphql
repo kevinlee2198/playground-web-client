@@ -35,12 +35,3 @@ mutation CloseGroup($groupId: ID!) {
     }
   }
 }
-
-mutation LeaveGroup($input: CommunityRefInput!) {
-  leaveCommunity(in: $input) {
-    __typename
-    ... on RefusedError {
-      reference
-    }
-  }
-}

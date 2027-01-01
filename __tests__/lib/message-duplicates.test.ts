@@ -18,6 +18,10 @@ const ALLOWED: { keys: string[]; reason: string }[] = [
     reason: "a button; the question asked before blocking",
   },
   {
+    keys: ["common.actions.removePerson", "membership.remove.title"],
+    reason: "a button; the question asked before removing",
+  },
+  {
     keys: [
       "follow.following",
       "follow.followingLabel",
