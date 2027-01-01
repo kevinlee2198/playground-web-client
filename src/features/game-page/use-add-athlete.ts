@@ -11,7 +11,11 @@ export function useAddAthlete(send: ReturnType<typeof useChange>[1]) {
   const router = useRouter();
   const { requestIdFor, forget } = useRequestIds();
 
-  return (place: Omit<AddAthleteInput, "requestId">, onAdded?: () => void): void => {
+  return (
+    place: Omit<AddAthleteInput, "requestId">,
+    onAdded?: () => void,
+    readAgain?: () => void,
+  ): void => {
     const requestId = requestIdFor(place.athlete);
     send((owner) => addAthlete(owner, { requestId, ...place }), {
       worked: () => {
@@ -21,7 +25,9 @@ export function useAddAthlete(send: ReturnType<typeof useChange>[1]) {
       input: () => {
         toast.add({ title: t("refused"), type: "error" });
         router.refresh();
+        readAgain?.();
       },
+      readAgain,
     });
   };
 }

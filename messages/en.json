@@ -317,6 +317,8 @@
       "noParticipants": "No participants yet",
       "signInToSeeWho": "Sign in to see who is in.",
       "addTeam": "Add Team",
+      "addSomebody": "Add somebody",
+      "addSomebodyTo": "Add somebody to {teamName}",
       "removeTeam": "Remove Team",
       "joinTeam": "Join Team",
       "leaveTeam": "Leave Team",

@@ -44,6 +44,7 @@ import { cn } from "@/lib/utils";
 import { MoreHorizontal, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
+import { AddSomebody } from "./add-somebody";
 import { AthleteRow } from "./athlete-row";
 import { AthleteRows } from "./athlete-rows";
 import { focusParticipantsTitle, participantsTitle } from "./participants-title";
@@ -257,6 +258,10 @@ export function TeamCard({
               {joinButton}
             </div>
           )}
+
+          {currentUserId !== null ? (
+            <AddSomebody game={game} team={team} viewerId={currentUserId} />
+          ) : null}
 
           {cannot.length > 0 ? (
             <div className="mt-2 border-t border-border pt-3">

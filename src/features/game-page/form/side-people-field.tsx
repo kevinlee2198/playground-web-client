@@ -12,9 +12,9 @@ import { useFocusAfterRow } from "@/hooks/use-focus-after-row";
 import { TYPED_NAME_MAX_LENGTH } from "@/lib/constants";
 import { UserPlus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useId, useMemo, useRef, useState } from "react";
+import { type RefObject, useId, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { GroupPeople } from "./group-people";
+import { type GroupOfPeople, GroupPeople } from "./group-people";
 import type { ChosenPerson } from "./played-game";
 import { playerSearch } from "./search-players";
 
@@ -48,18 +48,12 @@ export function SidePeopleField({
   complaint,
 }: SidePeopleFieldProps) {
   const t = useTranslations();
-  const id = useId();
-  const errorId = `${id}-error`;
+  const errorId = `${useId()}-error`;
   const boxRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
-  const searchPlayers = useMemo(() => playerSearch(viewer.id, group?.id), [viewer.id, group?.id]);
-  const search = useSearch(text, MOST_OF_EACH_KIND, searchPlayers);
   const [justAdded, setJustAdded] = useState<ChosenPerson | null>(null);
 
   const hasRoom = people.length < places;
-  const typedName = text.trim();
-  const isNameTooLong = typedName.length > TYPED_NAME_MAX_LENGTH;
-  const isSearchOver = search.debouncedValue === typedName && !search.isPending;
   const isInvalid = complaint !== null || undefined;
   const describedBy = isInvalid && errorId;
 
@@ -108,6 +102,62 @@ export function SidePeopleField({
         </ul>
       ) : null}
 
+      <PlayerPicker
+        boxRef={boxRef}
+        text={text}
+        onTextChange={(typed) => {
+          onTextChange(typed);
+          setJustAdded(null);
+        }}
+        chosenIds={chosenIds}
+        viewer={viewer}
+        group={group}
+        refusals={refusals}
+        onChoose={choose}
+        hasRoom={hasRoom}
+        errorId={describedBy}
+      />
+      <FieldError id={errorId}>{complaint}</FieldError>
+    </Field>
+  );
+}
+
+interface PlayerPickerProps {
+  boxRef?: RefObject<HTMLInputElement | null>;
+  text: string;
+  onTextChange: (text: string) => void;
+  chosenIds: ReadonlySet<string>;
+  viewer: ChosenPerson;
+  group: GroupOfPeople | null;
+  refusals: number;
+  onChoose: (person: ChosenPerson, nextToFocus?: HTMLElement) => void;
+  hasRoom?: boolean;
+  errorId?: string;
+}
+
+export function PlayerPicker({
+  boxRef,
+  text,
+  onTextChange,
+  chosenIds,
+  viewer,
+  group,
+  refusals,
+  onChoose: choose,
+  hasRoom = true,
+  errorId,
+}: PlayerPickerProps) {
+  const t = useTranslations();
+  const id = useId();
+  const searchPlayers = useMemo(() => playerSearch(viewer.id, group?.id), [viewer.id, group?.id]);
+  const search = useSearch(text, MOST_OF_EACH_KIND, searchPlayers);
+
+  const typedName = text.trim();
+  const isNameTooLong = typedName.length > TYPED_NAME_MAX_LENGTH;
+  const isSearchOver = search.debouncedValue === typedName && !search.isPending;
+
+  return (
+    <>
       {hasRoom ? (
         <>
           <FieldLabel htmlFor={id}>{t("game.played.addPlayers")}</FieldLabel>
@@ -131,12 +181,9 @@ export function SidePeopleField({
               spellCheck={false}
               placeholder={t("game.played.searchOrType")}
               value={text}
-              onChange={({ target }) => {
-                onTextChange(target.value);
-                setJustAdded(null);
-              }}
-              aria-invalid={isInvalid}
-              aria-describedby={describedBy}
+              onChange={({ target }) => onTextChange(target.value)}
+              aria-invalid={errorId !== undefined || undefined}
+              aria-describedby={errorId}
             />
           </PeopleSearch>
         </>
@@ -188,8 +235,7 @@ export function SidePeopleField({
           ) : null}
         </>
       ) : null}
-      <FieldError id={errorId}>{complaint}</FieldError>
-    </Field>
+    </>
   );
 }
 
