@@ -705,6 +705,19 @@ describe("the people of the group", () => {
     expect(side("Team 2").queryByRole("button", { name: "Load More" })).not.toBeInTheDocument();
   });
 
+  it("can be loaded further when the first page has nobody to choose", async () => {
+    readGroupPeople.mockImplementation(async ({ after }) => ({
+      kind: "loaded",
+      data: after
+        ? mockGroupPeople([memberPriya])
+        : mockGroupPeople([{ id: "member-5", name: null }], "cursor-20"),
+    }));
+    await openInGroup();
+    fireEvent.click(side("Team 2").getByRole("button", { name: "Load More" }));
+
+    expect(await ofTheGroup("Team 2").findByRole("button", { name: PRIYA })).toBeInTheDocument();
+  });
+
   it("are each read out, also two of the same name one after the other", async () => {
     readGroupPeople.mockResolvedValue({
       kind: "loaded",

@@ -30,7 +30,11 @@ export function GroupPeople({ isHidden, ...props }: GroupPeopleProps & { isHidde
     readGroupPeople({ groupId: group.id, first: PAGE_SIZE }, signal),
   );
 
-  if (firstPage && playersAmong(firstPage.edges, viewerId).length === 0) return null;
+  const hasNobody =
+    firstPage &&
+    !firstPage.pageInfo.hasNextPage &&
+    playersAmong(firstPage.edges, viewerId).length === 0;
+  if (hasNobody) return null;
 
   return (
     <div hidden={isHidden} className="space-y-2">
