@@ -74,7 +74,7 @@ async function renderSchedule(
         today={todayAt(league.timezone)}
       />
     );
-  } else if (!canPublishSchedule &&!division && season.divisions.length > 0) {
+  } else if (!canPublishSchedule && !division && season.divisions.length > 0) {
     content = (
       <section aria-labelledby="choose-division" className="space-y-4">
         <TypographyH2 id="choose-division" className="border-b-0 pb-0 text-xl">

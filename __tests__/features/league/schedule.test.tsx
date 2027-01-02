@@ -99,6 +99,7 @@ describe("the form", () => {
     await pickDay(/^No play on/, /January 28th/);
     await pickDay(/^No play on/, /January 21st/);
     press("Remove Tuesday, Jan 28, 2031");
+    expect(screen.getByRole("button", { name: /^No play on/ })).toHaveFocus();
     show();
 
     await waitFor(() => expect(readScheduleDraft).toHaveBeenCalledOnce());
@@ -235,6 +236,26 @@ describe("the answer", () => {
     );
     expect(screen.queryByRole("button", { name: "Show me the schedule" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Proposed schedule" })).toHaveFocus();
+  });
+
+  it("is asked for once, however often the button is pressed", async () => {
+    readScheduleDraft.mockReturnValue(new Promise(() => {}));
+    open();
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: /^Loading/ }));
+    await act(async () => {});
+
+    expect(readScheduleDraft).toHaveBeenCalledOnce();
+  });
+
+  it("no longer says that it failed once the form is changed", async () => {
+    readScheduleDraft.mockResolvedValueOnce({ kind: "failed" });
+    open();
+    show();
+    await screen.findByRole("button", { name: "Try again" });
+    type("Weeks", "3");
+
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
   it("gives way to the form, filled in as before", async () => {
