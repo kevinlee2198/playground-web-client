@@ -108,7 +108,7 @@ export function ResultNotificationBody({
   }
 }
 
-export function Note({ children }: { children: string }) {
+function Note({ children }: { children: string }) {
   return (
     <TypographyMuted as="span" className="mt-1 line-clamp-3 whitespace-pre-line">
       {children}

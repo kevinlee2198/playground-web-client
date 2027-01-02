@@ -494,13 +494,14 @@ describe("GamesChangedNotification of a season", () => {
     },
   );
 
-  it("shows the organizer's reason as written, apart from the sentence", () => {
+  it("shows the organizer's reason as written, apart from the sentence that says whose it is", () => {
     const reason = "The gym is closed.\n<link>Sorry</link>";
     renderItem(seasonGamesChanged(GamesChange.CANCELLED, { cancelReason: reason }));
 
     const shown = screen.getByText(/The gym is closed/);
     expect(shown.textContent).toBe(reason);
     expect(shown).not.toHaveTextContent(/were cancelled/);
+    expect(shown.parentElement).toHaveTextContent(/were cancelled\. The organizer wrote:/);
   });
 });
 

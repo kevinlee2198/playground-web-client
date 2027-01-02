@@ -22,7 +22,7 @@ import { ChangedGames } from "./changed-games";
 import { InvitationAnswer } from "./invitation-answer";
 import { membershipHref, MembershipSentence } from "./membership-sentence";
 import type { NotificationEntryFragment } from "./notification-item.generated";
-import { Note, ResultNotificationBody } from "./result-notification";
+import { ResultNotificationBody } from "./result-notification";
 
 type FollowRequestAction = "approved" | "declined";
 
@@ -150,9 +150,14 @@ function getNotificationContent(
                 seasonName: season ? `${season.league.name} · ${season.name}` : "",
                 day: toDate ? formatDay(format, toDate, "line") : "",
                 asks: asks ? "yes" : "no",
+                hasReason: cancelReason ? "yes" : "no",
                 link: linkTo(`/league/${season?.league.id}?season=${season?.id}`),
               })}
-              {cancelReason ? <Note>{cancelReason}</Note> : null}
+              {cancelReason ? (
+                <TypographyMuted as="span" className="mt-1 block whitespace-pre-line">
+                  {cancelReason}
+                </TypographyMuted>
+              ) : null}
             </>
           ),
           href: null,
