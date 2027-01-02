@@ -1104,6 +1104,7 @@
       "label": "Names",
       "onePerLine": "One name per line.",
       "double": "{name} is there twice.",
+      "tooLong": "{name} is longer than {max, number} characters.",
       "notAdded": "Not added: {names}",
       "check": "Check the names."
     },
@@ -1241,8 +1242,7 @@
       "otherDays": {
         "action": "Change the days",
         "oldLastDay": "Last day of the old weekly game",
-        "description": "When you save, this weekly game ends on {day} and the new one begins. Nobody is always in the new one yet.",
-        "skipDates": "The dates under “No game on” don't come along. Add them to the new one."
+        "description": "When you save, this weekly game ends on {day} and the new one begins. Nobody is always in the new one yet."
       },
       "then": "{weeks, plural, =1 {Then every {days}} other {Then every second week on {days}}}. Answers open two weeks before.",
       "every": "{weeks, plural, =1 {Every {days}} other {Every second week on {days}}}. Answers open two weeks before.",
@@ -1677,6 +1677,7 @@
         "GameCancelledNotification": "{hasGame, select, yes {A <link>{sportType}</link> game on {date} was cancelled} other {A game was cancelled}}",
         "GameResumedNotification": "{hasGame, select, yes {<link>{sportType}</link>, {date}: It's on after all{asks, select, yes {. Still coming?} other {}}} other {A game is on after all}}",
         "GamesChangedNotification": "{count, plural, one {A game} other {Games}} of {hasGroup, select, yes {<link>{groupName}</link>} other {a group}} {count, plural, one {has} other {have}} changed",
+        "weeklyGameHasOtherDays": "The weekly game of {hasGroup, select, yes {<link>{groupName}</link>} other {a group}} has other days now",
         "GameQuestionNotification": "{asks, select, yes {<link>{sportType}</link>: Are you in on {date}?} other {You were asked about {hasGame, select, yes {a <link>{sportType}</link> game on {date}} other {a game}}}}",
         "GameReminderNotification": "{asks, select, yes {<link>{sportType}</link>: {isTomorrow, select, yes {Tomorrow {time}} other {{date}}}. {peopleIn}. Still coming?} other {You were reminded of {hasGame, select, yes {a <link>{sportType}</link> game on {date}} other {a game}}}}",
         "YourAnswerChangedNotification": "{count, plural, =0 {Your answer to a game has changed} =1 {{act, select, putIn {<link>{displayName}</link> put you in} takenOff {<link>{displayName}</link> took you off} now {{answer}} other {Your answer has changed}}: <link>{sportType}</link>, {date}} other {{act, select, putIn {<link>{displayName}</link> put you in {count, number} games} takenOff {<link>{displayName}</link> took you off {count, number} games} other {Your answer to {count, number} games has changed}}}}",

@@ -175,6 +175,18 @@ it("starts a new season once, also after a failure, and opens its teams", async 
   expect(second).toEqual(first);
 });
 
+it("says at the field that a league's new name is too long, and sends nothing", async () => {
+  await askTo("Rename the league", { canUpdate: true });
+  await enterName("a".repeat(61), "Save");
+
+  await waitFor(() =>
+    expect(screen.getByRole("textbox", { name: /^Name/ })).toHaveAccessibleDescription(
+      "Must be 60 characters or less",
+    ),
+  );
+  expect(updateLeague).not.toHaveBeenCalled();
+});
+
 it("renames the league and the season", async () => {
   vi.mocked(updateLeague).mockResolvedValue({
     kind: "worked",

@@ -115,15 +115,27 @@ function getNotificationContent(
       };
     }
     case "GamesChangedNotification": {
-      const { group, games } = notification;
+      const { group, newSeries, games } = notification;
+      const ofGroup = { hasGroup: group ? "yes" : "no", groupName: group?.name ?? "" };
       return {
         title: tNotif("title.GamesChangedNotification"),
-        body: tNotif.rich("body.GamesChangedNotification", {
-          count: games.length,
-          hasGroup: group ? "yes" : "no",
-          groupName: group?.name ?? "",
-          link: renderLink,
-        }),
+        body: newSeries
+          ? tNotif.rich("body.weeklyGameHasOtherDays", {
+              ...ofGroup,
+              link: (chunks) => (
+                <Link
+                  href={`/group/${group?.id}`}
+                  className="rounded-sm font-semibold underline underline-offset-2 touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  {chunks}
+                </Link>
+              ),
+            })
+          : tNotif.rich("body.GamesChangedNotification", {
+              ...ofGroup,
+              count: games.length,
+              link: renderLink,
+            }),
         href: null,
       };
     }

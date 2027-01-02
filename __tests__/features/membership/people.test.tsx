@@ -302,6 +302,37 @@ it("changes a typed name, and says at the field when the server does not take it
   expect(renameMember).toHaveBeenCalledExactlyOnceWith("alice", "member-sam", "Samuel");
 });
 
+it("has no limit of its own for a person's name", async () => {
+  vi.mocked(addMember).mockResolvedValue({
+    kind: "worked",
+    data: { __typename: "AddMemberResponse" },
+  });
+  vi.mocked(renameMember).mockResolvedValue({
+    kind: "worked",
+    data: { __typename: "RenameMemberResponse" },
+  });
+  const long = "a".repeat(61);
+  const sam = mockTypedName("Sam", { canUpdate: true });
+  renderWithMessages(<People of={LEAGUE} canAddMember firstPage={mockMembers([sam])} />);
+
+  await press("Add a name");
+  fireEvent.change(await screen.findByRole("textbox", { name: /^Name/ }), {
+    target: { value: long },
+  });
+  await press("Add a name");
+  await waitFor(() => expect(addMember).toHaveBeenCalledOnce());
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+  await choose("Sam", "Change the name");
+  fireEvent.change(await screen.findByRole("textbox", { name: /^Name/ }), {
+    target: { value: long },
+  });
+  await press("Save");
+  await waitFor(() =>
+    expect(renameMember).toHaveBeenCalledExactlyOnceWith("alice", "member-sam", long),
+  );
+});
+
 async function inviteNamed(...names: string[]) {
   renderWithMessages(<People of={GROUP} canInvite firstPage={mockMembers()} />);
   await press("Invite");

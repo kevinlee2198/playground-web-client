@@ -61,6 +61,24 @@ it.each(["", "   "])("asks for the name %j at its field, and sends nothing", asy
   expect(createGroup).not.toHaveBeenCalled();
 });
 
+it("takes a name of 60 characters, not counting the spaces around it", async () => {
+  openWith(`  ${"a".repeat(60)}  `);
+  start();
+
+  await waitFor(() => expect(createGroup).toHaveBeenCalledOnce());
+  expect(vi.mocked(createGroup).mock.lastCall![1].name).toBe("a".repeat(60));
+});
+
+it("says at the field that a name of 61 characters is too long, and sends nothing", async () => {
+  openWith("a".repeat(61));
+  start();
+
+  await waitFor(() =>
+    expect(name()).toHaveAccessibleDescription("Must be 60 characters or less"),
+  );
+  expect(createGroup).not.toHaveBeenCalled();
+});
+
 it("says at the field that the server could not use the name", async () => {
   vi.mocked(createGroup).mockResolvedValue({
     kind: "refused",

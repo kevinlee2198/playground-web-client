@@ -12,9 +12,9 @@ query WeeklyGamePage($groupId: ID!, $seriesId: ID!) {
   group(id: $groupId) {
     id
     name
-    timezone
     series(id: $seriesId) {
       ...OpenedWeeklyGame
+      timeZone
       canUpdate: can(action: UPDATE)
     }
   }
