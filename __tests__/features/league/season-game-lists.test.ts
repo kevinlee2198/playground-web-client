@@ -68,10 +68,10 @@ it("asks for the coming games soonest first, and for the earlier ones latest fir
   });
 });
 
-it("asks for one team's games in every list", () => {
-  const lists = seasonGameLists({ ...SEASON, timezone: "America/New_York", leagueTeamId: "9" });
+it.each(["leagueTeamId", "divisionId"])("asks the server for one %s in every list", (of) => {
+  const lists = seasonGameLists({ ...SEASON, timezone: "America/New_York", [of]: "9" });
 
-  for (const { filter } of Object.values(lists)) expect(filter).toHaveProperty("leagueTeamId", "9");
+  for (const { filter } of Object.values(lists)) expect(filter).toHaveProperty(of, "9");
 });
 
 it("begins today where the league is", () => {

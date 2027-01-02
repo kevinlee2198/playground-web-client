@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 interface PageTab {
   value: string;
   label: string;
+  above?: ReactNode;
   content: ReactNode;
 }
 
@@ -18,7 +19,7 @@ export function pagePanelId(tab: string) {
 export function PageTabs({ tabs }: { tabs: [PageTab, ...PageTab[]] }) {
   const { latestParams, changeParams } = useLatestParams();
   const asked = latestParams.get("tab");
-  const { value: chosen } = tabs.find(({ value }) => value === asked) ?? tabs[0];
+  const { value: chosen, above } = tabs.find(({ value }) => value === asked) ?? tabs[0];
 
   return (
     <Tabs
@@ -32,6 +33,7 @@ export function PageTabs({ tabs }: { tabs: [PageTab, ...PageTab[]] }) {
           </TabsTrigger>
         ))}
       </TabsList>
+      {above}
       <ChosenContent>
         {tabs.map(({ value, content }) => (
           <TabsContent

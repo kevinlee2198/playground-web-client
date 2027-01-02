@@ -8,6 +8,7 @@ import {
   mockSeasonGames,
   mockSide,
   mockTeam,
+  mockTeamRecord,
 } from "../fixtures/mock-data/league";
 import { scrollsSideways } from "../fixtures/scrolls-sideways";
 import { expectSignInState } from "../fixtures/sign-in-state";
@@ -106,14 +107,12 @@ test.describe("Team Page", () => {
     answerTeam(next);
     answerSeasonGames(next);
     let isBroken = true;
-    const standings = [
-      { team: { id: "9" }, rank: 1, wins: 1, ties: 0, losses: 0, gamesPlayed: 1 },
-    ];
+    const tables = [{ division: null, rows: [mockTeamRecord("9", { wins: 1, gamesPlayed: 1 })] }];
     next.onFetch(
       answer(TeamRecordsDocument, () =>
         isBroken
           ? new Response(null, { status: 500 })
-          : { data: { league: { season: { standings } } } },
+          : { data: { league: { season: { tables } } } },
       ),
     );
     await page.goto(TEAM);

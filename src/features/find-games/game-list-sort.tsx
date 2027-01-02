@@ -60,7 +60,7 @@ export function GameListSort({
                 aria-pressed={isChosen}
                 onClick={() => changeParams({ myGamesFilter: filter === "all" ? null : filter })}
               >
-                {t(`game.myGamesFilter.${filter}`)}
+                {filter === "all" ? t("common.labels.all") : t(`game.myGamesFilter.${filter}`)}
               </Button>
             );
           })}

@@ -20,11 +20,12 @@ import {
   renameDivision,
   updateTeam,
 } from "./actions";
-import { DivisionTeams } from "./division-teams";
+import { DivisionSection } from "./division-section";
 import { EditMenu } from "./edit-menu";
-import type { LeaguePageQuery } from "./league-page.generated";
+import type { LeaguePageQuery, OwnTeamFragment } from "./league-page.generated";
 import { NamesDialog } from "./names-dialog";
 import { NothingYet } from "./nothing-yet";
+import { ownDivisionsFirst } from "./own-divisions-first";
 import type { SeasonTeamFragment } from "./season-teams.generated";
 import { TeamRow } from "./team-row";
 
@@ -34,6 +35,8 @@ export interface SeasonTeamsProps {
   leagueId: string;
   season: Season;
   copyFrom?: { id: string; name: string };
+  divisionId?: string;
+  ownTeams: OwnTeamFragment[];
   teams: SeasonTeamFragment[];
 }
 
@@ -47,7 +50,18 @@ function menuIdOf({ kind, id }: Chosen) {
   return `${kind}-menu-${id}`;
 }
 
-export function SeasonTeams({ leagueId, season, copyFrom, teams }: SeasonTeamsProps) {
+function menuOrTeams(menuId: string) {
+  return document.getElementById(menuId) ?? document.getElementById(pagePanelId("teams"));
+}
+
+export function SeasonTeams({
+  leagueId,
+  season,
+  copyFrom,
+  divisionId,
+  ownTeams,
+  teams,
+}: SeasonTeamsProps) {
   const t = useTranslations();
   const change = useChange();
   const [isSaving, send] = change;
@@ -60,28 +74,31 @@ export function SeasonTeams({ leagueId, season, copyFrom, teams }: SeasonTeamsPr
   const [chosen, setChosen] = useState(wholeSeason);
   const stopAsking = () => setAsked(null);
   const chosenMenuId = menuIdOf(chosen);
-  const menuOrTeams = () =>
-    document.getElementById(chosenMenuId) ??document.getElementById(pagePanelId("teams"));
 
   const { divisions } = season;
+  const isWholeSeason = !divisionId;
+  const shownDivisions = isWholeSeason
+    ? ownDivisionsFirst(divisions, ({ id }) => id, ownTeams)
+    : divisions.filter(({ id }) => id === divisionId);
   const teamsIn = (divisionId: string) => teams.filter(({ division }) => division?.id === divisionId);
   const otherTeams = teams.filter(
     ({ division }) => !divisions.some(({ id }) => id === division?.id),
   );
 
   const chosenNow = (chosen.kind === "team" ? teams : divisions).find(({ id }) => id === chosen.id);
-  const isChosenGone = chosen.kind !== "season" && !chosenNow;
+  const isAboutSeason = chosen.kind === "season";
+  const isChosenGone = !isAboutSeason && !chosenNow;
   const mayNoLonger =
     ((asked === "add" || asked === "copy") && !season.canAddTeams) ||
-    (asked === "divide" && !season.canUpdate) ||
+    (asked === "divide" && !season.canAddDivisions) ||
     (asked === "remove" && !chosenNow?.canDelete);
   if (asked && asked !== "lost" && (isChosenGone || mayNoLonger)) {
     setAsked(asked === "add" && !mayNoLonger ? "lost" : null);
   }
 
   useEffect(() => {
-    if (!isSaving && isFocusLost()) document.getElementById(chosenMenuId)?.focus();
-  }, [isSaving, chosenMenuId]);
+    if (!isSaving && !isAboutSeason && isFocusLost()) menuOrTeams(chosenMenuId)?.focus();
+  }, [isSaving, isAboutSeason, chosenMenuId]);
 
   useEffect(() => {
     if (asked !== "lost") return;
@@ -149,11 +166,11 @@ export function SeasonTeams({ leagueId, season, copyFrom, teams }: SeasonTeamsPr
 
   return (
     <div className="space-y-4">
-      {divisions.map(({ id, name, canDelete }) => {
+      {shownDivisions.map(({ id, name, canDelete }) => {
         const division: Chosen = { kind: "division", id, name };
         const shown = teamsIn(id);
         return (
-          <DivisionTeams
+          <DivisionSection
             key={id}
             name={name}
             menu={
@@ -183,17 +200,19 @@ export function SeasonTeams({ leagueId, season, copyFrom, teams }: SeasonTeamsPr
                 {t("leagues.teams.add")}
               </Button>
             ) : null}
-          </DivisionTeams>
+          </DivisionSection>
         );
       })}
 
-      {isSplit && otherTeams.length > 0 ? (
-        <DivisionTeams name={t("leagues.divisions.otherTeams")}>{listOf(otherTeams)}</DivisionTeams>
+      {isSplit && isWholeSeason && otherTeams.length > 0 ? (
+        <DivisionSection name={t("leagues.divisions.otherTeams")}>
+          {listOf(otherTeams)}
+        </DivisionSection>
       ) : null}
       {!isSplit && teams.length > 0 ? listOf(teams) : null}
       {!isSplit && teams.length === 0 ? <NothingYet missing="teams.none" /> : null}
 
-      {season.canAddTeams && (!isSplit || copyFrom) ? (
+      {season.canAddTeams && isWholeSeason && (!isSplit || copyFrom) ? (
         <div className="flex flex-wrap gap-2">
           {isSplit ? null : (
             <Button className="min-h-11" onClick={() => ask("add")}>
@@ -213,7 +232,7 @@ export function SeasonTeams({ leagueId, season, copyFrom, teams }: SeasonTeamsPr
         </div>
       ) : null}
 
-      {season.canUpdate ? (
+      {season.canAddDivisions && isWholeSeason ? (
         <Button
           variant="ghost"
           className="min-h-11 text-muted-foreground"
@@ -275,7 +294,7 @@ export function SeasonTeams({ leagueId, season, copyFrom, teams }: SeasonTeamsPr
             : renameDivision(owner, chosen.id, name)
         }
         onClose={stopAsking}
-        finalFocus={menuOrTeams}
+        finalFocus={() => menuOrTeams(chosenMenuId)}
       />
 
       <ChangeQuestion
@@ -291,7 +310,7 @@ export function SeasonTeams({ leagueId, season, copyFrom, teams }: SeasonTeamsPr
         confirmVariant="destructive"
         onConfirm={remove}
         isSending={isSaving}
-        finalFocus={menuOrTeams}
+        finalFocus={() => menuOrTeams(chosenMenuId)}
       />
     </div>
   );

@@ -34,10 +34,10 @@ import { mockSeason, mockSeasonTeam } from "../../../tests/fixtures/mock-data/le
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 const ORGANIZED = { canUpdate: true, canDelete: true, canInvite: true };
-const OPEN_SEASON = mockSeason({ canUpdate: true, canAddTeams: true });
+const OPEN_SEASON = mockSeason({ canUpdate: true, canAddTeams: true, canAddDivisions: true });
 
 function seasonTeams(props: Partial<React.ComponentProps<typeof SeasonTeams>> = {}) {
-  return <SeasonTeams leagueId="7" season={OPEN_SEASON} teams={[]} {...props} />;
+  return <SeasonTeams leagueId="7" season={OPEN_SEASON} teams={[]} ownTeams={[]} {...props} />;
 }
 
 const show = (...props: Parameters<typeof seasonTeams>) => renderWithMessages(seasonTeams(...props));
@@ -241,6 +241,26 @@ it("meets a league without divisions with the word in one place only", async () 
   expect(screen.queryByRole("heading")).not.toBeInTheDocument();
 });
 
+it("offers no new division in a season that is over, where one can still be renamed", async () => {
+  const over = { ...OPEN_SEASON, canAddTeams: false, canAddDivisions: false };
+  const { rerender } = show({ season: over, teams: [reds] });
+  expect(screen.queryByRole("button", { name: "Split into divisions" })).not.toBeInTheDocument();
+
+  rerender(seasonTeams({ season: { ...over, divisions: [NORTH] } }));
+  expect(screen.queryByRole("button", { name: "Add divisions" })).not.toBeInTheDocument();
+  await press("Options for North");
+  expect(await screen.findByRole("menuitem", { name: "Change the name" })).toBeInTheDocument();
+});
+
+it("stops asking for the divisions' names when the season is over meanwhile", async () => {
+  const { rerender } = show({ teams: [reds] });
+  await press("Split into divisions");
+  await screen.findByRole("dialog");
+
+  rerender(seasonTeams({ season: { ...OPEN_SEASON, canAddDivisions: false }, teams: [reds] }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+});
+
 it("makes a division of every line, and says at the field that a name is there", async () => {
   vi.mocked(addDivisions).mockResolvedValue({ kind: "worked", data: { notAdded: [] } });
   show({ season: { ...SPLIT, divisions: [NORTH] } });
@@ -282,6 +302,46 @@ it("shows the teams under their divisions, and those in none last", () => {
     ["Other teams", "Golds", "Greens"],
   ]);
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
+});
+
+const regionNames = () =>
+  screen.getAllByRole("heading", { level: 2 }).map(({ textContent }) => textContent);
+const blues = mockSeasonTeam({ id: "2", name: "Blues", division: SOUTH });
+const golds = mockSeasonTeam({ id: "1", name: "Golds" });
+
+it("begins with the division of the viewer's own team", () => {
+  show({ season: SPLIT, teams: [golds, blues], ownTeams: [{ id: "2", division: SOUTH }] });
+
+  expect(regionNames()).toEqual(["South", "North", "Other teams"]);
+});
+
+it("shows only the chosen division, and nothing to change about the others", () => {
+  show({ season: SPLIT, teams: [golds, blues], divisionId: "s", copyFrom: SPRING });
+
+  expect(regionNames()).toEqual(["South"]);
+  const buttons = screen.getAllByRole("button").map(({ textContent }) => textContent);
+  expect(buttons).toEqual(["", "Add teams"]);
+});
+
+it("keeps the keyboard at the teams when a team leaves the chosen division", async () => {
+  const redsInSouth = { ...reds, division: SOUTH };
+  const inPanel = (teams: (typeof reds)[]) => (
+    <div id="page-panel-teams" tabIndex={-1}>
+      {seasonTeams({ season: SPLIT, teams, divisionId: "s" })}
+    </div>
+  );
+  const moved = Promise.withResolvers<Awaited<ReturnType<typeof updateTeam>>>();
+  vi.mocked(updateTeam).mockReturnValue(moved.promise);
+  const { rerender } = renderWithMessages(inPanel([redsInSouth]));
+  await press("Options for Reds");
+  const north = await screen.findByRole("menuitemradio", { name: "North" });
+  fireEvent.click(north);
+  await waitFor(() => expect(updateTeam).toHaveBeenCalled());
+
+  rerender(inPanel([{ ...reds, division: NORTH }]));
+  moved.resolve({ kind: "worked", data: null } as never);
+
+  await waitFor(() => expect(document.getElementById("page-panel-teams")).toHaveFocus());
 });
 
 it("keeps the menus of a team and a division with the same id apart, and leaves the keyboard alone", () => {

@@ -1,3 +1,13 @@
+fragment SeasonTable on SeasonTable {
+  division {
+    id
+    name
+  }
+  rows {
+    ...StandingsRow
+  }
+}
+
 fragment StandingsRow on StandingRow {
   rank
   team {
@@ -8,5 +18,9 @@ fragment StandingsRow on StandingRow {
   wins
   ties
   losses
+  points
   winPct
+  scoreFor
+  scoreAgainst
+  aheadBy
 }

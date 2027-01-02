@@ -105,14 +105,14 @@ interface RecordPartProps {
 }
 
 async function RecordPart({ leagueId, seasonId, teamId }: RecordPartProps) {
-  const standings = await readFor(
+  const tables = await readFor(
     "anyone",
     TeamRecordsDocument,
     { leagueId, seasonId },
-    ({ league }) => league?.season?.standings,
+    ({ league }) => league?.season?.tables,
   );
-  if (standings.kind !== "loaded") {
+  if (tables.kind !== "loaded") {
     return <PageLoadError headingId={HEADING_ID} changesWith={teamId} />;
   }
-  return <TeamRecord record={standings.data.find(({ team }) => team.id === teamId)} />;
+  return <TeamRecord tables={tables.data} teamId={teamId} />;
 }

@@ -38,6 +38,7 @@
       "owner": "Owner",
       "you": "You",
       "athlete": "Athlete",
+      "all": "All",
       "yes": "Yes",
       "notSet": "Not set",
       "none": "None",
@@ -560,7 +561,6 @@
       }
     },
     "myGamesFilter": {
-      "all": "All",
       "managing": "Managing",
       "notAnswered": "Not answered",
       "scoreWaits": "Score waits for you"
@@ -1029,7 +1029,10 @@
     },
     "team": {
       "unnamed": "Unnamed Team",
-      "record": "{rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} · {wins, plural, one {# win} other {# wins}}, {ties, plural, =0 {} one {# tie, } other {# ties, }}{losses, plural, one {# loss} other {# losses}}",
+      "place": "{rank, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}",
+      "placeInDivision": "{place} in {division}",
+      "placeAmongOtherTeams": "{place} among the other teams",
+      "record": "{place} · {wins, plural, one {# win} other {# wins}}, {ties, plural, =0 {} one {# tie, } other {# ties, }}{losses, plural, one {# loss} other {# losses}}",
       "noRecord": "No confirmed results yet"
     },
     "season": "Season",
@@ -1107,17 +1110,53 @@
         "wins": "W",
         "ties": "T",
         "losses": "L",
-        "winPct": "Win %"
+        "points": "Pts",
+        "winPct": "Win %",
+        "for": "For",
+        "against": "Against",
+        "difference": "+/−"
       },
       "full": {
         "gamesPlayed": "Games played",
         "wins": "Won",
         "ties": "Tied",
         "losses": "Lost",
+        "points": "Points",
         "winPct": "Win percentage"
       },
+      "totals": {
+        "goals": {
+          "for": "Goals for",
+          "against": "Goals against",
+          "difference": "Goal difference",
+          "legend": "For and Against: goals, +/−: goal difference"
+        },
+        "points": {
+          "for": "Points for",
+          "against": "Points against",
+          "difference": "Point difference",
+          "legend": "For and Against: points, +/−: point difference"
+        },
+        "runs": {
+          "for": "Runs for",
+          "against": "Runs against",
+          "difference": "Run difference",
+          "legend": "For and Against: runs, +/−: run difference"
+        },
+        "sets": {
+          "for": "Sets won",
+          "against": "Sets lost",
+          "difference": "Set difference",
+          "legend": "For and Against: sets, +/−: set difference"
+        }
+      },
+      "ownTeam": "Your team",
+      "aboveNext": "Above the next team:",
+      "gamesBetween": "Games between them",
       "legend": "P: played, W: won, T: tied, L: lost",
-      "confirmedOnly": "Only confirmed results count."
+      "legendWithPoints": "P: played, W: won, T: tied, L: lost, Pts: points",
+      "legendAhead": "“Games between them” or “{difference}” says why a team stands above the next one when both are level.",
+      "whatCounts": "Only confirmed results count. Play-offs and friendlies do not."
     },
     "leave": {
       "action": "Leave the league",
