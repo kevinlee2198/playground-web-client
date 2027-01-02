@@ -15,6 +15,7 @@ import type { GameRules } from "@/features/game/game-rules";
 import { type DayOfWeek, GameVisibility, type SportType } from "@/graphql/enums.generated";
 import type { Translator } from "@/i18n/translator";
 import { getFormats, getPlacesAtFirst, type SportFormat } from "@/lib/constants";
+import { daysFrom } from "@/lib/days-from";
 import { formatCalendarDay } from "@/lib/game-date";
 import type { PickedPlace } from "@/lib/place";
 import { useForm, useSelector } from "@tanstack/react-form";
@@ -22,7 +23,6 @@ import { useFormatter, useTranslations } from "next-intl";
 import { type ReactNode, useRef } from "react";
 import { z } from "zod";
 import { DaysField } from "./days-field";
-import { daysFrom } from "./days-from";
 import { firstDayAfter } from "./first-day-after";
 import type { OpenedWeeklyGameFragment } from "./weekly-game-pages.generated";
 

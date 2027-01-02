@@ -16,11 +16,11 @@ import { Button } from "@/components/ui/button";
 import { FormDayField } from "@/components/ui/form-field";
 import { InputRefused } from "@/features/game-page/form/game-form-fields";
 import { useChange } from "@/hooks/use-change";
+import { daysFrom } from "@/lib/days-from";
 import { useForm } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { endWeeklyGame } from "./actions";
-import { daysFrom } from "./days-from";
 import type { OpenedWeeklyGameFragment } from "./weekly-game-pages.generated";
 
 interface EndWeeklyGameProps {
