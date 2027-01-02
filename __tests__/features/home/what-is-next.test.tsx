@@ -209,6 +209,7 @@ describe("the scores that wait", () => {
     shareToken: null,
     gameStatus: GameStatus.SCHEDULED,
     sportType: SportType.BASKETBALL,
+    kind: GameKind.REGULAR,
     viewerScoreStep: ScoreStep.SEND,
     startDate: "2031-03-05T00:00:00Z",
     localStart: "2031-03-04T19:00",
@@ -218,7 +219,7 @@ describe("the scores that wait", () => {
     group: null,
     sides: teams,
   };
-  const live = { viewerScoreStep: ScoreStep.ENTER, gameStatus: GameStatus.IN_PROGRESS };
+  const live = { kind: null, viewerScoreStep: ScoreStep.ENTER, gameStatus: GameStatus.IN_PROGRESS };
   const scored = teams.map((team) => ({ ...team, score: pointsScore(21) }));
 
   it.each([
@@ -228,6 +229,11 @@ describe("the scores that wait", () => {
     ["Enter the score", "nobody has to confirm it", { viewerScoreStep: ScoreStep.ENTER }],
     ["Enter the score", "a live game has none yet", live],
     ["End Game", "a live game has its score", { ...live, sides: scored }],
+    [
+      "Enter the score",
+      "a league's live game has a score that does not count yet",
+      { ...live, kind: GameKind.REGULAR, sides: scored },
+    ],
   ])("say %s when %s", (step, _when, overrides) => {
     show(lists([], [{ ...game, ...overrides }]));
 

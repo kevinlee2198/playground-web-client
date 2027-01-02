@@ -3,6 +3,7 @@ fragment WaitingScoreGame on Game {
   shareToken
   gameStatus
   sportType
+  kind
   viewerScoreStep
   ...GameTime
   group {

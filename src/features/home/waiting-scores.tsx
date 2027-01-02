@@ -1,5 +1,6 @@
 import { buttonVariants } from "@/components/ui/button-variants";
 import { TypographyH2, TypographyMuted, TypographySmall } from "@/components/ui/typography";
+import { isLeagueGame } from "@/features/game/answers/answerable-game";
 import { gamePath } from "@/features/game/game-link";
 import { gameName } from "@/features/game/game-name";
 import { GameTime } from "@/features/game/game-time";
@@ -20,7 +21,10 @@ function nextStep(game: WaitingScoreGameFragment, t: Translator): string | null 
   if (!viewerScoreStep) return null;
 
   const onlyHasToEnd =
-    viewerScoreStep === ScoreStep.ENTER && gameStatus === GameStatus.IN_PROGRESS && isScored(game);
+    !isLeagueGame(game) &&
+    viewerScoreStep === ScoreStep.ENTER &&
+    gameStatus === GameStatus.IN_PROGRESS &&
+    isScored(game);
   return onlyHasToEnd ? t("game.actions.end") : t(`home.score.${viewerScoreStep}`);
 }
 
