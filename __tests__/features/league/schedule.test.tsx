@@ -131,6 +131,14 @@ describe("the form", () => {
     expect(days.getByText("Wednesday, Jan 8, 2031")).toBeVisible();
   });
 
+  it("draws no time while a start time is empty", () => {
+    open();
+    addTimes("");
+
+    expect(screen.getByLabelText("Start time 1")).not.toHaveClass("not-focus-within:text-transparent");
+    expect(screen.getByLabelText("Start time 2")).toHaveClass("not-focus-within:text-transparent");
+  });
+
   it("has fields only at a place", async () => {
     open();
     expect(fields()).toBeNull();

@@ -20,6 +20,7 @@ import { MAX_COURT_LENGTH, PlaceField } from "@/features/game-page/form/place-fi
 import { daysFrom } from "@/lib/days-from";
 import { formatStartAtPlace } from "@/lib/game-date";
 import type { PickedPlace } from "@/lib/place";
+import { cn } from "@/lib/utils";
 import { useForm, useSelector, type AnyFieldApi } from "@tanstack/react-form";
 import { Plus } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
@@ -290,7 +291,8 @@ function StartTimeField({ field, label, readOnly, onRemove }: StartTimeFieldProp
           name={field.name}
           type="time"
           aria-label={label}
-          className="h-11"
+          // WebKit draws an empty time as "12:30 PM".
+          className={cn("h-11", field.state.value === "" && "not-focus-within:text-transparent")}
           value={field.state.value}
           onBlur={field.handleBlur}
           onChange={({ target }) => field.handleChange(target.value)}
