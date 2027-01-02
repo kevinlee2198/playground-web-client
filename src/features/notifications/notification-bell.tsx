@@ -89,6 +89,7 @@ export function NotificationBell() {
               hasNextPage={list.hasNextPage}
               onLoadMore={list.loadMore}
               readAgain={list.readAgain}
+              closeBell={list.close}
             />
           </PageSubjectProvider>
         </ScrollArea>

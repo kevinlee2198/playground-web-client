@@ -71,13 +71,17 @@ export function lastDayStart(startDate: string): Date {
   return new Date(Date.parse(startDate) - ONE_DAY_MS);
 }
 
+export function formatDay(format: GameDateFormatter, day: string, style: GameDateStyle): string {
+  return formatAsWritten(format, `${day}T00:00`, DAY_OPTIONS[style]);
+}
+
 export function formatGameDate(
   format: GameDateFormatter,
   game: GameDateSource,
   style: GameDateStyle,
 ): string {
   if (isDateOnly(game)) {
-    return formatAsWritten(format, `${game.startDay}T00:00`, DAY_OPTIONS[style]);
+    return formatDay(format, game.startDay, style);
   }
   const { moment, local } = startOf(game);
   const print = (options: DateTimeFormatOptions) => formatAsWritten(format, local, options);
