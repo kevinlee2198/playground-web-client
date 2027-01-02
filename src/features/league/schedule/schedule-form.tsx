@@ -19,7 +19,7 @@ import {
 import { MAX_COURT_LENGTH, PlaceField } from "@/features/game-page/form/place-fields";
 import { daysFrom } from "@/lib/days-from";
 import { formatStartAtPlace } from "@/lib/game-date";
-import type { PickedPlace } from "@/lib/place";
+import { isOwnPlace, type PickedPlace } from "@/lib/place";
 import { cn } from "@/lib/utils";
 import { useForm, useSelector, type AnyFieldApi } from "@tanstack/react-form";
 import { Plus } from "lucide-react";
@@ -180,6 +180,7 @@ export function ScheduleForm({
         {(field) => (
           <PlaceField
             place={field.state.value}
+            hint={place && isOwnPlace(place) && place.address ? t("game.form.addressIsPublic") : null}
             onChange={field.handleChange}
             readOnly={isLoading}
           />

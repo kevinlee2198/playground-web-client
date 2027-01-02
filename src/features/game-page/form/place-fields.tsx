@@ -4,7 +4,7 @@ import { LocationAutocomplete } from "@/components/location/location-autocomplet
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { GameVisibility } from "@/graphql/enums.generated";
-import type { PickedPlace } from "@/lib/place";
+import { isOwnPlace, type PickedPlace } from "@/lib/place";
 import { useTranslations } from "next-intl";
 import { usePositionNearby } from "./use-position-nearby";
 
@@ -61,8 +61,7 @@ export function PlaceFields({
   const t = useTranslations("game.form");
 
   let hint: string | null = null;
-  const isOwn = place && !place.venue && !place.mapPlaceId;
-  if (isOwn && !isRecorded && visibility !== GameVisibility.PRIVATE) {
+  if (place && isOwnPlace(place) && !isRecorded && visibility !== GameVisibility.PRIVATE) {
     if (place.address) hint = t("addressIsPublic");
     else if (visibility !== GameVisibility.LINK) hint = t("pickForPeopleNearby");
   }

@@ -4,7 +4,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { publishSchedule as PublishSchedule } from "@/features/league/actions";
 import type { readScheduleDraft as ReadScheduleDraft } from "@/features/league/reads/read-schedule-draft";
 import { mockDraftGame, mockSeasonTeam } from "../../../tests/fixtures/mock-data/league";
-import { bostonCommon, BOSTON_COMMON_LINE } from "../../helpers/location-search";
+import {
+  bostonCommon,
+  BOSTON_COMMON_LINE,
+  found,
+  searchAnswers,
+} from "../../helpers/location-search";
 import { pickDay } from "../../helpers/pick-day";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
@@ -157,6 +162,20 @@ describe("the form", () => {
 
     expect(screen.getByLabelText("Start time 1")).not.toHaveClass("not-focus-within:text-transparent");
     expect(screen.getByLabelText("Start time 2")).toHaveClass("not-focus-within:text-transparent");
+  });
+
+  it.each([
+    ["an own place", {}, true],
+    ["a place from the map", { mapPlaceId: "map-1" }, false],
+  ])("warns about a public address or not, for %s", (_what, changes, isSaid) => {
+    searchAnswers({ answer: found([{ ...bostonCommon, ...changes }]) });
+    open();
+    pickPlace();
+
+    expect(
+      screen.queryByText("Everyone who can see this game can see this address until the game is over.") !== null,
+    ).toBe(isSaid);
+    searchAnswers();
   });
 
   it("has fields only at a place", async () => {
@@ -374,7 +393,7 @@ describe("Publish", () => {
       ]),
     );
     await openDraft("n");
-    expect(screen.getByText("Everybody on a team gets one message.")).toBeVisible();
+    expect(screen.getByText("Everybody else on a team gets one message.")).toBeVisible();
     publish();
 
     await waitFor(() =>

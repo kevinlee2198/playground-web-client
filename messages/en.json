@@ -1128,7 +1128,7 @@
         "back": "Back to the form",
         "free": "Free: {team}",
         "publish": "Publish the schedule",
-        "tellsEverybody": "Everybody on a team gets one message.",
+        "tellsEverybody": "Everybody else on a team gets one message.",
         "hasStarted": "The first evening has already started. Go back to the form and choose a later day or time."
       }
     },
