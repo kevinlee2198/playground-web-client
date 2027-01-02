@@ -452,6 +452,7 @@ describe("GamesChangedNotification of a season", () => {
 
   it.each([
     { when: "a game ahead has no answer", viewerAthlete: { answer: null }, asks: true },
+    { when: "they have no place in the game", viewerAthlete: null, asks: false },
     { when: "every game has an answer", viewerAthlete: { answer: GameAnswer.OUT }, asks: false },
     {
       when: "the game has started",

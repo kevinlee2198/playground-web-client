@@ -137,7 +137,9 @@ function getNotificationContent(
       const { group, newSeries, games, season, change, toDate, cancelReason } = notification;
       const title = tNotif("title.GamesChangedNotification", { change: change ?? "none" });
       if (change) {
-        const asks = games.some((game) => isComing(game, now) && !game.viewerAthlete?.answer);
+        const asks = games.some(
+          (game) => isComing(game, now) && game.viewerAthlete?.answer === null,
+        );
         return {
           title,
           body: (
