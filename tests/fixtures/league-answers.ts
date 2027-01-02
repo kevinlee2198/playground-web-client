@@ -1,8 +1,10 @@
 import type { NextFixture } from "next/experimental/testmode/playwright";
 import {
   LeaguePageDocument,
-  SeasonStandingsDocument,
+  OwnTeamsDocument,
+  SeasonTablesDocument,
   type LeaguePageQuery,
+  type OwnTeamFragment,
 } from "@/features/league/league-page.generated";
 import { SeasonTeamsDocument } from "@/features/league/reads/season-teams.generated";
 import {
@@ -12,16 +14,18 @@ import {
 import type { SeasonGameFragment } from "@/features/league/season-games.generated";
 import type { SeasonTeamFragment } from "@/features/league/season-teams.generated";
 import { TeamPageDocument, TeamRecordsDocument } from "@/features/league/team-page.generated";
-import type { StandingsRowFragment } from "@/features/league/standings-table.generated";
+import type { SeasonTableFragment } from "@/features/league/standings-table.generated";
 import { answer } from "./graphql-mock";
 import {
   mockLeague,
   mockSeasonGame,
   mockSeasonGames,
+  mockSeasonTable,
   mockSeasonTeam,
   mockSeasonTeams,
   mockStandingsRow,
   mockTeam,
+  mockTeamRecord,
 } from "./mock-data/league";
 
 export function answerLeague(
@@ -29,6 +33,15 @@ export function answerLeague(
   overrides?: Partial<NonNullable<LeaguePageQuery["league"]>>,
 ) {
   next.onFetch(answer(LeaguePageDocument, () => ({ data: { league: mockLeague(overrides) } })));
+  answerOwnTeams(next, []);
+}
+
+export function answerOwnTeams(next: NextFixture, teams: OwnTeamFragment[]) {
+  next.onFetch(
+    answer(OwnTeamsDocument, () => ({ data: { league: { viewerMember: { teams } } } }), {
+      optional: true,
+    }),
+  );
 }
 
 export function answerTeam(next: NextFixture, overrides?: Parameters<typeof mockTeam>[0]) {
@@ -36,13 +49,12 @@ export function answerTeam(next: NextFixture, overrides?: Parameters<typeof mock
 }
 
 export function answerRecord(next: NextFixture) {
-  const standings = [
-    { team: { id: "8" }, rank: 1, wins: 4, ties: 0, losses: 0, gamesPlayed: 4 },
-    { team: { id: "9" }, rank: 2, wins: 3, ties: 0, losses: 1, gamesPlayed: 4 },
+  const rows = [
+    mockTeamRecord("8", { wins: 4, gamesPlayed: 4 }),
+    mockTeamRecord("9", { rank: 2, wins: 3, losses: 1, gamesPlayed: 4 }),
   ];
-  next.onFetch(
-    answer(TeamRecordsDocument, () => ({ data: { league: { season: { standings } } } })),
-  );
+  const tables = [{ division: null, rows }];
+  next.onFetch(answer(TeamRecordsDocument, () => ({ data: { league: { season: { tables } } } })));
 }
 
 type GameListName = "coming" | "underWay" | "earlier";
@@ -80,9 +92,9 @@ export function answerSeasonTeams(
 
 const ANSWERS = {
   games: answerSeasonGames,
-  standings: (next: NextFixture, standings: StandingsRowFragment[]) =>
+  tables: (next: NextFixture, tables: SeasonTableFragment[]) =>
     next.onFetch(
-      answer(SeasonStandingsDocument, () => ({ data: { league: { season: { standings } } } })),
+      answer(SeasonTablesDocument, () => ({ data: { league: { season: { tables } } } })),
     ),
   teams: (next: NextFixture, teams: SeasonTeamFragment[]) =>
     answerSeasonTeams(next, () => teams),
@@ -90,7 +102,7 @@ const ANSWERS = {
 
 interface Season {
   games?: SeasonGameFragment[];
-  standings?: StandingsRowFragment[];
+  tables?: SeasonTableFragment[];
   teams?: SeasonTeamFragment[];
 }
 
@@ -98,7 +110,7 @@ export function answerSeason(
   next: NextFixture,
   {
     games = [mockSeasonGame()],
-    standings = [mockStandingsRow("Reds"), mockStandingsRow("Blues")],
+    tables = [mockSeasonTable([mockStandingsRow("Reds"), mockStandingsRow("Blues")])],
     teams = [
       mockSeasonTeam({ id: "1", name: "Reds", color: "#d02020" }),
       mockSeasonTeam({ id: "2", name: "Blues" }),
@@ -107,6 +119,6 @@ export function answerSeason(
   except?: keyof typeof ANSWERS,
 ) {
   if (except !== "games") ANSWERS.games(next, { coming: games });
-  if (except !== "standings") ANSWERS.standings(next, standings);
+  if (except !== "tables") ANSWERS.tables(next, tables);
   if (except !== "teams") ANSWERS.teams(next, teams);
 }

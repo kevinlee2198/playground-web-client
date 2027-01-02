@@ -18,11 +18,16 @@ query TeamPage($leagueId: ID!, $teamId: ID!) {
 query TeamRecords($leagueId: ID!, $seasonId: ID!) {
   league(idOrSlug: $leagueId) {
     season(id: $seasonId) {
-      standings {
-        team {
-          id
+      tables {
+        division {
+          name
         }
-        ...TeamRecord
+        rows {
+          team {
+            id
+          }
+          ...TeamRecord
+        }
       }
     }
   }

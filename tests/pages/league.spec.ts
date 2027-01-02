@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { LeaguePageDocument, SeasonStandingsDocument } from "@/features/league/league-page.generated";
+import { LeaguePageDocument, SeasonTablesDocument } from "@/features/league/league-page.generated";
 import {
   SeasonGamesDocument,
   type SeasonGamesQueryVariables,
@@ -7,7 +7,13 @@ import {
 import { SeasonTeamsDocument } from "@/features/league/reads/season-teams.generated";
 import { answer } from "../fixtures/graphql-mock";
 import { scrollsSideways } from "../fixtures/scrolls-sideways";
-import { answerLeague, answerSeason, askedList } from "../fixtures/league-answers";
+import {
+  answerLeague,
+  answerOwnTeams,
+  answerSeason,
+  askedList,
+} from "../fixtures/league-answers";
+import { answerLeagueMembers } from "../fixtures/member-answers";
 import { waitUntilLive } from "../fixtures/live-control";
 import { mockResult } from "../fixtures/mock-data/games";
 import {
@@ -15,6 +21,7 @@ import {
   mockSeason,
   mockSeasonGame,
   mockSeasonGames,
+  mockSeasonTable,
   mockSeasonTeam,
   mockSeasonTeams,
   mockSide,
@@ -66,7 +73,7 @@ test.describe("League Page", () => {
     ).toHaveAccessibleName("11:30 PM Reds Blues");
 
     const table = await openTab(page, "Table");
-    await expect(table.getByRole("row").nth(1)).toHaveText(/^1Reds0000–$/);
+    await expect(table.getByRole("row").nth(1)).toHaveText(/^1Reds00000000$/);
     await expect(page.getByRole("tabpanel")).toHaveCount(1);
 
     const teams = await openTab(page, "Teams");
@@ -119,7 +126,7 @@ test.describe("League Page", () => {
 
   const parts = [
     { tab: "Games", part: "games", document: SeasonGamesDocument },
-    { tab: "Table", part: "standings", document: SeasonStandingsDocument },
+    { tab: "Table", part: "tables", document: SeasonTablesDocument },
     { tab: "Teams", part: "teams", document: SeasonTeamsDocument },
   ] as const;
   for (const { tab, part, document } of parts) {
@@ -134,7 +141,7 @@ test.describe("League Page", () => {
         games: mockSeasonGames(
           variables.filter && askedList(variables) !== "coming" ? [] : undefined,
         ),
-        standings: [mockStandingsRow("Reds")],
+        tables: [mockSeasonTable([mockStandingsRow("Reds")])],
         ...mockSeasonTeams([mockSeasonTeam({ name: "Reds" })]),
       });
       next.onFetch(
@@ -214,11 +221,11 @@ test.describe("League Page", () => {
         return { data: { league } };
       }),
     );
-    answerSeason(next, {}, "standings");
+    answerSeason(next, {}, "tables");
     next.onFetch(
-      answer(SeasonStandingsDocument, ({ seasonId }) => {
-        const standings = [mockStandingsRow(`Team of ${seasonId}`)];
-        return { data: { league: { season: { standings } } } };
+      answer(SeasonTablesDocument, ({ seasonId }) => {
+        const tables = [mockSeasonTable([mockStandingsRow(`Team of ${seasonId}`)])];
+        return { data: { league: { season: { tables } } } };
       }),
     );
     await page.goto(LEAGUE);
@@ -256,17 +263,17 @@ test.describe("League Page", () => {
         ],
       },
     });
-    answerSeason(next, {}, "standings");
+    answerSeason(next, {}, "tables");
     const isAsked = Promise.withResolvers<void>();
     const mayAnswer = Promise.withResolvers<void>();
     next.onFetch(
-      answer(SeasonStandingsDocument, async ({ seasonId }) => {
+      answer(SeasonTablesDocument, async ({ seasonId }) => {
         if (seasonId === "71") {
           isAsked.resolve();
           await mayAnswer.promise;
         }
-        const standings = [mockStandingsRow(`Team of ${seasonId}`)];
-        return { data: { league: { season: { standings } } } };
+        const tables = [mockSeasonTable([mockStandingsRow(`Team of ${seasonId}`)])];
+        return { data: { league: { season: { tables } } } };
       }),
     );
     await page.goto(`${LEAGUE}?tab=table`);
@@ -299,8 +306,8 @@ test.describe("League Page", () => {
         ],
       },
     });
-    answerSeason(next, {}, "standings");
-    next.onFetch(answer(SeasonStandingsDocument, () => new Response(null, { status: 500 })));
+    answerSeason(next, {}, "tables");
+    next.onFetch(answer(SeasonTablesDocument, () => new Response(null, { status: 500 })));
     await page.goto(`${LEAGUE}?tab=table`);
     const season = page.getByRole("combobox", { name: "Season" });
     await waitUntilLive(season);
@@ -375,7 +382,7 @@ test.describe("League Page", () => {
 
   test("a season without games and teams says so", async ({ unauthenticatedPage: page, next }) => {
     answerLeague(next);
-    answerSeason(next, { games: [], standings: [], teams: [] });
+    answerSeason(next, { games: [], tables: [mockSeasonTable([])], teams: [] });
     await page.goto(LEAGUE);
 
     await expect(page.getByText("The schedule is not out yet")).toBeVisible();
@@ -429,6 +436,89 @@ test.describe("League Page", () => {
     expect(asked).toEqual([undefined, "cursor-20"]);
   });
 
+  const first = { id: "1", name: "Division 1", canDelete: false };
+  const second = { id: "2", name: "Division 2", canDelete: false };
+  const divided = {
+    seasons: { edges: [{ node: mockSeason({ divisions: [first, second] }) }] },
+  };
+  const ofDivisions = {
+    tables: [
+      mockSeasonTable([mockStandingsRow("Reds")], first),
+      mockSeasonTable([mockStandingsRow("Foxes")], second),
+      mockSeasonTable([mockStandingsRow("Golds")]),
+    ],
+    teams: [
+      mockSeasonTeam({ id: "1", name: "Reds", division: first }),
+      mockSeasonTeam({ id: "2", name: "Foxes", division: second }),
+      mockSeasonTeam({ id: "3", name: "Golds" }),
+    ],
+  };
+
+  test("[CRITICAL] unauthenticated: the chosen division holds for the games, the table and the teams, and its link can be sent", async ({
+    unauthenticatedPage: page,
+    next,
+  }) => {
+    answerLeague(next, divided);
+    answerSeason(next, ofDivisions, "games");
+    next.onFetch(
+      answer(SeasonGamesDocument, (variables) => {
+        const { divisionId } = variables.filter;
+        const inFirst = mockSeasonGame({ id: "game-1" });
+        const inSecond = mockSeasonGame({
+          id: "game-2",
+          sides: [mockSide("Foxes"), mockSide("Owls")],
+        });
+        const games = divisionId === "2" ? [inSecond] : [inFirst, inSecond];
+        const shown = askedList(variables) === "coming" ? games : [];
+        return { data: { league: { season: { games: mockSeasonGames(shown) } } } };
+      }),
+    );
+    await page.goto(LEAGUE);
+    const division = page.getByRole("combobox", { name: "Division" });
+    await expect(division).toContainText("All");
+    await expect(page.getByRole("link", { name: /^7:00 PM/ })).toHaveCount(2);
+    await waitUntilLive(division);
+
+    await division.click();
+    await expect(page.getByRole("option")).toHaveText(["All", "Division 1", "Division 2"]);
+    await page.getByRole("option", { name: "Division 2" }).click();
+    const games = page.getByRole("link", { name: /^7:00 PM/ });
+    await expect(games).toHaveCount(1);
+    await expect(games).toHaveAccessibleName("7:00 PM Foxes Owls");
+
+    await expect((await openTab(page, "Table")).getByRole("table")).toHaveCount(1);
+    const teams = await openTab(page, "Teams");
+    await expect(teams.getByRole("listitem")).toHaveText(["Foxes"]);
+    await expect(page).toHaveURL(/\?division=2&tab=teams$/);
+
+    await page.reload();
+    await expect(division).toContainText("Division 2");
+    await expect(teams.getByRole("listitem")).toHaveText(["Foxes"]);
+  });
+
+  test("an unknown division shows all of them, the viewer's own first and marked", async ({
+    authenticatedPage: page,
+    next,
+  }) => {
+    answerLeague(next, { ...divided, viewerMember: { id: "member-me" } });
+    answerOwnTeams(next, [
+      { id: "team-Foxes", division: second },
+      { id: "team-Golds", division: null },
+    ]);
+    answerSeason(next, ofDivisions);
+    answerLeagueMembers(next, () => []);
+    await page.goto(`${LEAGUE}?division=99`);
+    await expect(page.getByRole("combobox", { name: "Division" })).toContainText("All");
+
+    const table = await openTab(page, "Table");
+    await expect(table.getByRole("heading", { level: 2 })).toHaveText([
+      "Division 2",
+      "Division 1",
+      "Other teams",
+    ]);
+    await expect(table.getByText("Your team")).toHaveCount(2);
+  });
+
   test("on a phone of 320 pixels, a long name of the chosen season ends in an ellipsis, and the list shows it whole", async ({
     unauthenticatedPage: page,
     next,
@@ -466,12 +556,18 @@ test.describe("League Page", () => {
     await page.setViewportSize({ width: 320, height: 640 });
     const long = "Northside Wanderers and Friends";
     const unbroken = "Donaudampfschifffahrtsgesellschaft";
-    const played = { gamesPlayed: 12, wins: 10, ties: 1, losses: 1, winPct: 0.875 };
+    const played = { gamesPlayed: 12, wins: 10, ties: 1, losses: 1, points: null, winPct: 1 };
+    const division = { id: "5", name: `${unbroken} of the North`, canDelete: false };
     answerLeague(next, {
       name: `${unbroken} League`,
       seasons: {
         edges: [
-          { node: mockSeason({ name: `The season of the ${long} in 2027` }) },
+          {
+            node: mockSeason({
+              name: `The season of the ${long} in 2027`,
+              divisions: [division],
+            }),
+          },
           { node: mockSeason({ id: "70", name: "Spring 2026" }) },
         ],
       },
@@ -484,15 +580,25 @@ test.describe("League Page", () => {
           sides: [mockSide(long, 103), mockSide(unbroken, 98)],
         }),
       ],
-      standings: [mockStandingsRow(long, played), mockStandingsRow(unbroken, { ...played, rank: 12 })],
-      teams: [mockSeasonTeam({ name: unbroken, color: "red" })],
+      tables: [
+        mockSeasonTable(
+          [
+            mockStandingsRow(long, { ...played, aheadBy: "HEAD_TO_HEAD" }),
+            mockStandingsRow(unbroken, { ...played, rank: 12 }),
+          ],
+          division,
+        ),
+      ],
+      teams: [mockSeasonTeam({ name: unbroken, color: "red", division })],
     });
-    await page.goto(LEAGUE);
+    await page.goto(`${LEAGUE}?division=5`);
     await expect(page.getByText("Not confirmed yet")).toBeVisible();
     expect(await scrollsSideways(page)).toBe(false);
 
     const table = await openTab(page, "Table");
-    await expect(table.getByRole("columnheader", { name: "Lost" })).toBeInViewport({ ratio: 1 });
+    await expect(table.getByRole("columnheader", { name: "Win percentage" })).toBeInViewport({
+      ratio: 1,
+    });
     expect(await scrollsSideways(page)).toBe(false);
 
     const teams = await openTab(page, "Teams");

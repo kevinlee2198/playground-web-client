@@ -1,4 +1,4 @@
-# From the backend at d6a2ad9f23a0b798546fbabae9f87021ff3f01b6
+# From the backend at 7360c76e397ac5f247e4960ddbe00704892abca7
 interface ChatMessage implements Node {
     id: ID!
     """
@@ -842,13 +842,9 @@ Clients can use `... on Error { message }` as a catch-all.
 
 Conventions:
 - Unauthenticated callers always fail with a top-level UNAUTHORIZED error.
-- League, group, invite and organization mutations return a typed `AuthorizationError` when the caller lacks permission.
-- Authorize before revealing: a caller who may not see a resource is told it does not exist or is
-  denied, never which of the two.
-- `InvalidInputError` reports server-only input and target-state rules (for example an expiry in the past).
-  Shape-only validation stays a top-level BAD_REQUEST.
-- A converted mutation answers a refusal only with `RefusedError`, `InputError` or `RateLimitedError`; permission,
-  not found and archived are all `RefusedError`. The other conventions here are for mutations not yet converted.
+- A mutation answers a refusal only with `RefusedError`, `InputError` or `RateLimitedError`; permission, not found and
+  archived are all `RefusedError`, so a caller who may not see a resource never learns that it exists.
+- Shape-only validation stays a top-level BAD_REQUEST.
 """
 interface Error {
   message: String!
@@ -866,11 +862,6 @@ type InputError implements Error {
   message: String!
   """Finds the server's log line."""
   reference: String!
-}
-
-"""The caller is authenticated but not permitted to perform this action."""
-interface AuthorizationError implements Error {
-  message: String!
 }
 
 """A rule only the server can check was broken, on an input field or on the mutation's target."""
@@ -1135,10 +1126,43 @@ extend type Game {
   """
   winnerSide: GameSide
   """
+  What the score of this game waits for from the viewer, however long ago it was played. Null when it waits for nothing
+  from them, and for a visitor. GameFilterInput.resultWaitsForMe lists the games of the last 14 days that have one.
+  It is narrower than Game.can: an admin may also enter a score while the players still can, and confirm one while the
+  other captain still can, and so may a scorekeeper; whoever plays in a Group's game may enter its score. It does not
+  wait for them.
+  """
+  viewerScoreStep: ScoreStep
+  """
   What was done to the result, newest first. Null when it is not for the viewer: it is for the people of the game and
   the members of its League or Group. Ask it on the page of one game, not in a list.
   """
   changes(first: Int, after: String): GameChangeConnection
+}
+
+"""The one thing a person is asked to do next about the score of a game."""
+enum ScoreStep {
+  """
+  Send the score of a League's game, with reportGameResult. It then waits for the other team. For whoever is on the
+  roster of one of its teams, while no score waits.
+  """
+  SEND
+  """
+  Look at the score that waits, and confirm it with confirmGameResult, or object to it where the viewer may. For the
+  captain of the team that did not send it, and for the League's admins when no captain may confirm it.
+  """
+  CONFIRM
+  """
+  Settle a score the two teams did not agree on: confirm the one that waits, or enter the right one with
+  reportGameResult, which counts at once. For the League's admins, once a team objected or sent a different score.
+  """
+  DECIDE
+  """
+  Enter a score that counts without anybody confirming it. In a League with reportGameResult, for its admins who are on
+  the roster of one of the teams, and for all of them when nobody on the two rosters has an account. Elsewhere for
+  whoever runs the game, which has begun and was not ended.
+  """
+  ENTER
 }
 
 type GameResult {
@@ -1230,6 +1254,8 @@ extend type Mutation {
   SETTLE_RESULT it counts at once, also in place of a confirmed one. From anybody else it waits for the other team, in
   place of the score that waited: the same score again changes nothing, and the same score from the captain of the other
   team confirms it.
+  Once a score is confirmed, the same one again changes nothing, for everybody who could have sent it. A different one is
+  then refused, except from an admin.
   Sets already entered stay when the totals are the same, and are removed otherwise.
   Refused when the game is gone, has not begun, is cancelled or was forfeited, the caller may not report it, the totals
   are not of its two teams, or its League is archived. Not accepted when a total cannot be used.
@@ -2056,9 +2082,9 @@ enum GameAction {
   """Add and remove other people, and remove teams. Stays true when the game is full."""
   ADD_PARTICIPANTS
   """
-  Put the people who play already, guests included, on the teams of a team game, with moveAthlete. For who runs the game,
-  and in a Group also for a member who plays in it, until the game is closed for its players. Always false in a singles
-  game.
+  Put the people who play already, the viewer and guests included, on the teams of a team game, with moveAthlete, also on
+  a full one. For who runs the game, and in a Group also for a member who plays in it, until the game is closed for its
+  players. Always false in a singles game.
   """
   MANAGE_SIDES
   """
@@ -2173,8 +2199,10 @@ input GameFilterInput {
   """
   notAnsweredByMe: Boolean
   """
-  When true, returns games the current viewer runs or has a place in: who plays, waits or was invited. Not a game they
-  said they can't come to.
+  When true, returns games the current viewer runs or has a place in: who plays, waits or was invited. Also a game of
+  their Groups that they have not answered, for as long as expectsMe has it: until it is COMPLETE, at most until a day
+  after its start, and until the end of its day when it is CANCELLED. Not a game they said they can't come to, unless
+  they run it.
   """
   myGames: Boolean
   """
@@ -2187,14 +2215,9 @@ input GameFilterInput {
   """
   expectsMe: Boolean
   """
-  When true, only games that started in the last 14 days and whose next step is the current viewer's. Sort by START_DATE,
-  DESC, for the newest first. Not a cancelled game, and not one of an archived League or Group.
-  - In a League, no score was sent, and the viewer is on the roster of one of the teams.
-  - In a League, a team sent a score, and the viewer may confirm it as the other team's captain.
-  - In a League the viewer runs, a score was disputed, a team sent one that no captain may confirm, or none was sent and
-    nobody on the rosters of the two teams has an account.
-  - Elsewhere, the viewer runs the game, and it has begun and was not ended.
-  Somebody who could act too, while another person's turn is next, does not get the game here. A visitor gets no games.
+  When true, only games that started in the last 14 days and have a Game.viewerScoreStep: the next step for the score is
+  the current viewer's. Sort by START_DATE, DESC, for the newest first. Not a cancelled game, and not one of an archived
+  League or Group. A visitor gets no games.
   """
   resultWaitsForMe: Boolean
   """
@@ -2849,9 +2872,11 @@ type GameSeries implements Node {
   """No game is after this day, a date in the series' time zone. Null while no end is set."""
   lastDay: Date
   """
-  Clock time in the series' time zone: the one at its place, or the group's when the place has no coordinates. It stays
-  the same when the clocks change and when the series' time zone does.
+  IANA time zone in which the series counts its days, e.g. "America/New_York": the one at its place, or the group's when
+  there is no place or it has no coordinates.
   """
+  timeZone: String!
+  """Clock time in timeZone. It stays the same when the clocks change and when timeZone does."""
   startTime: LocalTime!
   durationMinutes: PositiveInt!
   """How many people can be in each game. Null for no limit."""
@@ -2955,7 +2980,11 @@ input CreateGameSeriesInput {
   court: String
   """The series' sport, and the settings of its games. The sport cannot be changed later."""
   gameDefaults: GameSportInput!
-  """The series of the same Group that this one takes over from. Omit for a series beside the others."""
+  """
+  The series of the same Group that this one takes over from. Omit for a series beside the others. Its skipDates after
+  its last day, and those from this one's firstDay on, are skipped in this one too, also where this one has no game
+  anyway.
+  """
   replaces: ReplacedGameSeriesInput
 }
 
@@ -3050,8 +3079,8 @@ extend type Mutation {
   the first must be fixed.
   With `replaces`, for other days, the old series ends in the same act, with everything that endGameSeries does and
   tells, and is refused or must be fixed where endGameSeries would be: either the new series is there and the old one has
-  its last day, or nothing changed. A series of another Group is refused like one that is gone. Who is always in the old
-  series is not always in the new one.
+  its last day, or nothing changed. Its GamesChangedNotification also has the new series, see newSeries. A series of
+  another Group is refused like one that is gone. Who is always in the old series is not always in the new one.
   """
   createGameSeries(input: CreateGameSeriesInput!): CreateGameSeriesResult!
   """
@@ -3185,6 +3214,7 @@ type GroupConnection implements Connection {
 input CreateGroupInput {
   """Made by the app when the form opens. Sending it again returns the Group that was created the first time."""
   requestId: ID!
+  """1 to 60 characters. Spaces around it are left out."""
   name: String!
   sportType: SportType
   sportSubtype: String
@@ -3195,6 +3225,7 @@ input CreateGroupInput {
 
 input UpdateGroupInput {
   groupId: ID!
+  """1 to 60 characters. Spaces around it are left out."""
   name: String
   description: String
   timezone: String
@@ -3244,7 +3275,7 @@ extend type Mutation {
   Create a Group. Atomic: Group row + its chat room + creator's
   `Member(ADMIN)` + creator's `ChatRoomMember(ADMIN)` all committed
   together, or rolled back together. Emits `MembershipChanged`.
-  An empty name and an unknown timezone must be fixed.
+  An empty or too long name and an unknown timezone must be fixed.
   """
   createGroup(input: CreateGroupInput!): CreateGroupResult!
   """
@@ -3252,7 +3283,8 @@ extend type Mutation {
   edit different fields at once, both changes are kept; of the same field the last one is.
   With a new timezone, the games that have not started of its series without a place on the map keep their clock time in
   that zone, except those that somebody moved to another place or time.
-  Refused once the Group is archived, an empty input included. An empty name and an unknown timezone must be fixed.
+  Refused once the Group is archived, an empty input included. An empty or too long name and an unknown timezone must be
+  fixed.
   """
   updateGroup(input: UpdateGroupInput!): UpdateGroupResult!
   """
@@ -3536,21 +3568,6 @@ extend type Group {
   calendarFeed: CalendarFeed
 }
 
-"""
-The target `LeagueTeam` does not exist (or is not readable under the
-caller's visibility).
-"""
-type LeagueTeamNotFoundError implements Error {
-  message: String!
-  teamId: ID!
-}
-
-"""The team is archived, so no new Game can be scheduled for it."""
-type ArchivedLeagueTeamError implements Error {
-  message: String!
-  teamId: ID!
-}
-
 """Which games of a Season or a Group. A game is listed when it matches every field that is given."""
 input GamesOfInput {
   """
@@ -3677,8 +3694,8 @@ union DeleteDivisionResult = DeleteDivisionResponse | RefusedError
 extend type Mutation {
   """
   Adds a Division to a Season. League admins only.
-  Refused once the League is archived. An empty or too long name, a name that another Division of the Season has, in
-  whatever case, and a 21st Division must be fixed.
+  Refused once the Season is over or the League is archived. An empty or too long name, a name that another Division of
+  the Season has, in whatever case, and a 21st Division must be fixed.
   """
   createDivision(input: CreateDivisionInput!): CreateDivisionResult!
   """
@@ -3935,7 +3952,9 @@ type LeagueTeam implements Node {
 enum LeagueTeamAction {
   """Change its name and color, for the admins of its League and of that League's Organization."""
   UPDATE
-  """Delete it, for the same admins."""
+  """
+  Delete it, for the same admins. False while a score of one of its Games waits: confirm it, or enter another one, first.
+  """
   DELETE
   """
   Put it into another Division or into none, for the same admins. False while it has a coming Game that is not
@@ -4041,7 +4060,7 @@ extend type Mutation {
   updateLeagueTeam(input: UpdateLeagueTeamInput!): UpdateLeagueTeamResult!
   """
   Deletes a team for good when it has no Game; otherwise archives it. League admins only.
-  Refused once the team or the League is archived or the Season is over.
+  Refused once the team or the League is archived or the Season is over, and while a score of one of its Games waits.
   """
   deleteLeagueTeam(teamId: ID!): DeleteLeagueTeamResult!
   """
@@ -4228,18 +4247,23 @@ input CreateLeagueInput {
   requestId: ID!
   """Left out for a League of its own, which anyone signed in may create."""
   organizationId: ID
+  """1 to 60 characters. Spaces around it are left out."""
   name: String!
   sportSubtype: String
   description: String
   visibility: LeagueVisibility = PUBLIC
   """IANA timezone id. Required — drives season end-of-day transitions."""
   timezone: String!
-  """The name of the Season the League starts with. The Season is ACTIVE and has no dates; `updateSeason` sets them."""
+  """
+  The name of the Season the League starts with: 1 to 60 characters, spaces around it are left out. The Season is ACTIVE
+  and has no dates; `updateSeason` sets them.
+  """
   firstSeasonName: String!
 }
 
 input UpdateLeagueInput {
   leagueId: ID!
+  """1 to 60 characters. Spaces around it are left out."""
   name: String
   description: String
   """
@@ -4272,17 +4296,6 @@ type ArchiveLeagueResponse {
 type LeagueNotFoundError implements Error {
   message: String!
   leagueId: ID
-}
-
-"""The League is archived and cannot accept the requested mutation."""
-type LeagueArchivedError implements Error {
-  message: String!
-  leagueId: ID!
-}
-
-type InsufficientLeagueRoleError implements Error & AuthorizationError {
-  message: String!
-  leagueId: ID!
 }
 
 union CreateLeagueResult = CreateLeagueResponse | InputError | RefusedError
@@ -4328,13 +4341,14 @@ extend type Mutation {
   `Member(ADMIN)` + creator's `ChatRoomMember(ADMIN)` all
   committed together, or rolled back together. Emits `MembershipChanged`.
   In an Organization its admins only, and refused once it is archived. Without one anyone signed in.
-  An empty name, of the League or of the Season, and an unknown timezone must be fixed.
+  An empty or too long name, of the League or of the Season, and an unknown timezone must be fixed.
   """
   createLeague(input: CreateLeagueInput!): CreateLeagueResult!
   """
   Edit the League's settings. League admins only. A field that is left out or null stays as it is. When two people
   edit different fields at once, both changes are kept; of the same field the last one is.
-  Refused once the League is archived, an empty input included. An empty name and an unknown timezone must be fixed.
+  Refused once the League is archived, an empty input included. An empty or too long name and an unknown timezone must be
+  fixed.
   """
   updateLeague(input: UpdateLeagueInput!): UpdateLeagueResult!
   """
@@ -4532,20 +4546,53 @@ type GameResumedNotification implements Notification & Node {
 }
 
 """
-Several games of a group changed at once, and you hear of it once: its weekly game moved to another time or place or got
-a last day, or the group was archived. What is planned now is in the games themselves.
+Several games of a group or a Season changed at once, and you hear of it once. In a group its weekly game moved to
+another time or place or got a last day, or the group was archived. In a Season an organizer did what `change` says.
+What is planned now is in the games themselves.
 """
 type GamesChangedNotification implements Notification & Node {
   id: ID!
   isRead: Boolean!
   createdDate: DateTime!
-  """The group. Null if no longer visible to you."""
+  """The group. Null for games of a Season, and if no longer visible to you."""
   group: Group
   """
-  The games that changed and that you are in, wait for or are asked about, the first made first. Without those that were
-  deleted or are no longer visible to you.
+  The games that changed and that you are in, wait for or are asked about, the first made first; of a Season at most 20.
+  Without those that were deleted or are no longer visible to you.
   """
   games: [Game!]!
+  """
+  The weekly game that took over, when the group's weekly game ended because it got other days. Null for everything else
+  that happens to games of a group, for games of a Season, and when it is not visible to you, as for somebody who was
+  only invited to one of the games.
+  """
+  newSeries: GameSeries
+  """The Season. Null for games of a group, if it was deleted, and if you can no longer read its League."""
+  season: Season
+  """What was done to the games of a Season. Null for games of a group."""
+  change: GamesChange
+  """The day the games of a Season are on now, when they were MOVED or RESUMED."""
+  toDate: Date
+  """
+  Why the games of a Season were cancelled, if the organizer said so. Shown to you also when you and the organizer have
+  blocked each other in either direction.
+  """
+  reason: String
+  """Who changed the games of a Season. Null for games of a group. In a block, name and user are null."""
+  by: Person
+}
+
+"""What an organizer did to several games of a Season."""
+enum GamesChange {
+  """The games were scheduled."""
+  PUBLISHED
+  """The games are gone, so there are none to show."""
+  TAKEN_BACK
+  CANCELLED
+  """The games are on another day. Those that were cancelled are on again."""
+  MOVED
+  """The games were cancelled and are on after all, on the day they had."""
+  RESUMED
 }
 
 """#11 — A league game you play in, or captain for, was forfeited."""
@@ -4889,14 +4936,17 @@ extend type Mutation {
   Season, and both teams must belong to that Season. Each side
   gets the players who are on its team now, and somebody on both teams plays at
   home. Until the Game starts, whoever joins or leaves a team does so in the
-  Game too. The caller must be a league admin.
-  Returns LeagueArchivedError once the League is archived.
+  Game too.
+  Refused for who may not manage the League, when a team is archived, is gone or is not of the Season, in a League whose
+  games are not played by teams, and once the League is archived.
+  To be fixed: the same team twice, and a visibility that a league's Game cannot have.
   """
   createScheduledGame(input: CreateScheduledGameInput!): CreateScheduledGameResult!
 
   """
   Makes all Games of a schedule, or none of them. They are public, and each has the players who are on its two teams now;
   somebody on both plays at home. Until a Game starts, whoever joins or leaves a team does so in the Game too.
+  Every player, except who published it, is told once with a GamesChangedNotification.
   Refused for who may not manage the League, while `can(action: PUBLISH_SCHEDULE)` of the Division, or of the Season when
   no Division is sent, is false, and when a team is archived or does not stand where the schedule is for: so a second
   press makes no second schedule. Games that were played, and coming Games between two Divisions, are in nobody's way.
@@ -4908,6 +4958,8 @@ extend type Mutation {
   Deletes the coming Games of a Division, or of the whole Season when no Division is sent: also the cancelled ones that
   are still ahead, those added one by one, and play-offs. What was started, or has a result, a score or a statistic,
   stays, and for a Division also every Game with a team from elsewhere. Possible at any time of the Season.
+  Who was in one of the planned Games, or had not answered, is told once with a GamesChangedNotification, except who did
+  it. The cancelled ones are no news.
   Refused for who may not manage the League, and while `can(action: TAKE_BACK_SCHEDULE)` of the Division or the Season is
   false.
   """
@@ -4915,9 +4967,12 @@ extend type Mutation {
 
   """
   Cancels several Games of a Season, or none of them: an evening, or what is ahead for a team that leaves. The players
-  and their answers stay in the Games. For whoever may UPDATE the League (see LeagueAction).
-  Refused for who may not manage the League, when a Game was started, is over, is cancelled already or is gone, when the
-  Games are not all of one Season, and once the League is archived.
+  and their answers stay in the Games. A Game that is cancelled already stays as it is, with its own reason. For whoever
+  may UPDATE the League (see LeagueAction).
+  Who is in one of the Games cancelled now, or has not answered, is told once with a GamesChangedNotification, except who
+  cancelled them.
+  Refused for who may not manage the League, when a Game was started, is over or is gone, when the Games are not all of
+  one Season, and once the League is archived.
   To be fixed: no Game or too many.
   """
   cancelGames(input: CancelGamesInput!): CancelGamesResult!
@@ -4927,6 +4982,8 @@ extend type Mutation {
   takes. Cancelled Games are on again, also when their old start has passed. On another day everybody is asked again
   whether they come; who moves the Games stays in where they were in. For whoever may UPDATE the League (see
   LeagueAction).
+  Everybody in a Game that is on another day, or on again, is told once with a GamesChangedNotification, except who moved
+  them. Who said that they cannot come is told only of another day.
   Refused for who may not manage the League, when a Game was started, is over, has a score or a statistic or is gone,
   when the Games are not all of one Season and on one day, and once the League is archived.
   To be fixed: no Game or too many, and a day on which one of them would start in the past.
@@ -5005,7 +5062,7 @@ input CreateScheduledGameInput {
   place: PlaceInput
   """Where at the place, such as "Court 3". At most 50 characters, and only together with a place."""
   court: String
-  """PUBLIC or PRIVATE, and PUBLIC when left out. PROTECTED returns an InvalidScheduleInputError."""
+  """PUBLIC or PRIVATE, and PUBLIC when left out. PROTECTED has to be fixed."""
   visibility: GameVisibility
   """REGULAR when left out."""
   kind: GameKind
@@ -5015,26 +5072,7 @@ type CreateScheduledGameResponse {
   game: Game!
 }
 
-"""
-Input to a league schedule mutation is structurally well-formed but
-semantically inconsistent (e.g. home and away team are the same, a team is
-not part of the season, or the visibility is one a league's game cannot have).
-Carries a human-readable
-`message` only; clients should surface it directly rather than parse it.
-"""
-type InvalidScheduleInputError implements Error {
-  message: String!
-}
-
-union CreateScheduledGameResult =
-    CreateScheduledGameResponse
-  | LeagueArchivedError
-  | SeasonNotFoundError
-  | LeagueTeamNotFoundError
-  | ArchivedLeagueTeamError
-  | InsufficientLeagueRoleError
-  | InvalidScheduleInputError
-  | RefusedError
+union CreateScheduledGameResult = CreateScheduledGameResponse | RefusedError | InputError
 
 """
 Lifecycle status for a `Season`.
@@ -5088,13 +5126,15 @@ type Season implements Node {
     sort: GameSort = SCHEDULED_AT_ASC
   ): GameConnection!
   """
-  Only REGULAR games count; a play-off or a friendly has its result but no place in the table.
-  Every non-archived team (0-0 included) plus archived teams with ≥1 counting game.
-  Order: winPct DESC (nulls last), wins DESC, losses ASC, then team.name ASC (case-insensitive), team.id ASC (display only; not a rank key).
-  Only confirmed results count. Wins and ties are read from the score, so an admin's correction shows up immediately (N1); a forfeit is a win and a loss, or two losses when both teams forfeited. No head-to-head or point differential in v1.
-  Bounded by the number of LeagueTeams in the season, so not paginated.
+  One for each Division, in the order of `divisions`; then one without a Division when teams stand in none. Exactly
+  one, without a Division, in a Season without Divisions.
+
+  Only confirmed results of REGULAR games count, PRIVATE games included for every viewer; a play-off or a friendly has
+  its result but no place in a table. A game counts for each of its two teams in that team's own table, also when they
+  stand in two Divisions, so a team that changes its Division takes its record along. Wins and ties are read from the
+  score, so a correction shows at once. A forfeit is a win and a loss, or two losses when both teams forfeited.
   """
-  standings: [StandingRow!]!
+  tables: [SeasonTable!]!
   """Whether the viewer may do this right now."""
   can(action: SeasonAction!): Boolean!
 }
@@ -5118,8 +5158,8 @@ enum SeasonAction {
   """
   TAKE_BACK_SCHEDULE
   """
-  Change this Season's name and dates, and add and rename its Divisions, for the same admins. Still true once the Season
-  is over. False once the League is archived.
+  Change this Season's name and dates, and rename its Divisions, for the same admins. Still true once the Season is over.
+  False once the League is archived.
   """
   UPDATE
   """
@@ -5127,10 +5167,43 @@ enum SeasonAction {
   League is archived.
   """
   ADD_TEAMS
+  """
+  Split this Season into Divisions, or add another one, for the same admins. False once the Season is over or the League
+  is archived.
+  """
+  ADD_DIVISIONS
 }
 
+"""The teams of one Division, or those that stand in none, in their order."""
+type SeasonTable {
+  """Null for the teams that stand in no Division."""
+  division: Division
+  """
+  Every team that is not archived, also before its first game, and an archived team once a game of it counts. Empty for
+  a Division without teams.
+
+  Ordered by these steps, each worked out among the teams of this table:
+  1. `points` where the sport uses them, otherwise `winPct`, where a team without a game stands last.
+  2. Teams equal in 1: the games between them, by the same rule, only when each of them has met each other one equally
+     often.
+  3. Still equal: the difference of `scoreFor` and `scoreAgainst`.
+  4. Still equal: they share a rank and stand by name.
+  When a step separates some of the equal teams, those still equal start again at 2.
+  """
+  rows: [StandingRow!]!
+}
+
+"""What put a team above one that is equal to it in points or win percentage."""
+enum AheadBy {
+  """The games between the teams that were equal."""
+  HEAD_TO_HEAD
+  """The difference of `scoreFor` and `scoreAgainst`: a set difference in a sport with sets."""
+  SCORE_DIFFERENCE
+}
+
+"""A team's record in its table."""
 type StandingRow {
-  """Standard competition rank (1,2,2,4). Teams share a rank iff (winPct, wins, losses) are equal."""
+  """Its place in this table. Teams that no step separates share one, and the next place is left out (1, 2, 2, 4)."""
   rank: Int!
   team: LeagueTeam!
   wins: Int!
@@ -5140,6 +5213,20 @@ type StandingRow {
   gamesPlayed: Int!
   """(wins + half of the ties) / gamesPlayed. Null when gamesPlayed = 0 (render a dash)."""
   winPct: Float
+  """3 for a win and 1 for a tie in soccer. Null in a sport whose table goes by `winPct`."""
+  points: Int
+  """
+  The team's totals in all games that count: sets won in a sport with sets, otherwise points, runs or goals. A forfeit
+  adds nothing.
+  """
+  scoreFor: Int!
+  """The totals of its opponents in the same games."""
+  scoreAgainst: Int!
+  """
+  Why this team stands above the next row although both are equal in `points` or `winPct`. Null when they are not equal,
+  when they share a rank, and in the last row.
+  """
+  aheadBy: AheadBy
 }
 
 type SeasonEdge implements Edge {
@@ -5164,6 +5251,7 @@ input CreateSeasonInput {
   """
   requestId: ID!
   leagueId: ID!
+  """1 to 60 characters. Spaces around it are left out."""
   name: String!
   startDate: Date
   endDate: Date
@@ -5171,6 +5259,7 @@ input CreateSeasonInput {
 
 input UpdateSeasonInput {
   seasonId: ID!
+  """1 to 60 characters. Spaces around it are left out."""
   name: String
   startDate: Date
   endDate: Date
@@ -5197,11 +5286,6 @@ type DeleteSeasonResponse implements DeleteResponse {
   id: ID!
 }
 
-type SeasonNotFoundError implements Error {
-  message: String!
-  seasonId: ID
-}
-
 union CreateSeasonResult = CreateSeasonResponse | InputError | RefusedError
 
 union UpdateSeasonResult = UpdateSeasonResponse | InputError | RefusedError
@@ -5213,13 +5297,13 @@ union DeleteSeasonResult = DeleteSeasonResponse | RefusedError
 extend type Mutation {
   """
   Creates an ACTIVE Season in a League. League admins only.
-  Refused once the League is archived. An empty name and an endDate before the startDate must be fixed.
+  Refused once the League is archived. An empty or too long name and an endDate before the startDate must be fixed.
   """
   createSeason(input: CreateSeasonInput!): CreateSeasonResult!
   """
   Changes a Season's name and dates. League admins only. A field that is left out or null stays as it is. When two
   people edit different fields at once, both changes are kept; of the same field the last one is.
-  Refused once the League is archived. An empty name and an endDate before the startDate must be fixed.
+  Refused once the League is archived. An empty or too long name and an endDate before the startDate must be fixed.
   """
   updateSeason(input: UpdateSeasonInput!): UpdateSeasonResult!
   """
@@ -6277,8 +6361,9 @@ type Mutation {
   """
   Put an athlete of a team game, who is on another team of that game or on none yet, on a team. They keep their place,
   so GameAthlete.id and their stats stay, and nobody counts as having left or been added.
-  Moving anybody, guests included, takes GameAction.MANAGE_SIDES. A caller without it may move only themselves, where the
-  team lets them join (GameSideAction.JOIN). Before the start they change teams with answerGame instead.
+  Moving anybody, the caller and guests included, takes GameAction.MANAGE_SIDES. A caller without it may move only
+  themselves, where the team lets them join (GameSideAction.JOIN). Before the start they change teams with answerGame
+  instead.
   Only a caller who may move just themselves needs room on the team: with the other right a full team takes one more, so
   that two partners can be exchanged.
   Refused when the athlete or the team is gone, they are not of one Game, the athlete waits for a place or can't come,
@@ -6351,7 +6436,8 @@ type Mutation {
   answer they gave.
   Everybody who is in, waits or is asked and has not answered, except who cancelled it, is told with a
   GameCancelledNotification.
-  Refused when the game is not SCHEDULED, the caller does not run it, or its League or Group is archived.
+  A game that is cancelled already stays as it is, with its own note, and nobody is told again.
+  Refused when the game was started or is over, the caller does not run it, or its League or Group is archived.
   """
   cancelGame(input: CancelGameInput!): CancelGameResult!
   """

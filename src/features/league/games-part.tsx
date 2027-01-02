@@ -4,6 +4,7 @@ import { ComingAndEarlier } from "./coming-and-earlier";
 import { NothingYet } from "./nothing-yet";
 import { loadSeasonGames } from "./reads/load-season-games";
 import { seasonGameLists, type SeasonGameList, type SeasonGamesOf } from "./season-game-lists";
+import { shownPart } from "./shown-part";
 import { SeasonGames } from "./season-games";
 
 type SeasonGamesRead = Awaited<ReturnType<typeof loadSeasonGames>>;
@@ -43,7 +44,7 @@ export async function GamesPart({ headingId, ...season }: GamesPartProps) {
     missing: ComponentProps<typeof NothingYet>["missing"],
   ) {
     if (read.kind !== "loaded") {
-      return <PageLoadError headingId={headingId} changesWith={season.seasonId} />;
+      return <PageLoadError headingId={headingId} changesWith={shownPart(season)} />;
     }
     if (hasNone(read)) return <NothingYet missing={missing} />;
     return <SeasonGames list={list} firstPage={read.data} />;

@@ -35,6 +35,8 @@ test("one captain sends the score of a league game, the other confirms it, and t
   ).toBeVisible();
 
   await catsPage.goto(`/en/league/${leagueId}?tab=table`);
-  await expect(table.getByRole("row", { name: /Reds/ })).toHaveText(/Reds1100/);
-  await expect(table.getByRole("row", { name: /Blues/ })).toHaveText(/Blues1001/);
+  await expect(table.getByRole("row", { name: /Reds/ })).toHaveText(/Reds11002118\+3100%/);
+  await expect(table.getByRole("row", { name: /Blues/ })).toHaveText(
+    /BluesYour team10011821-30%/,
+  );
 });
