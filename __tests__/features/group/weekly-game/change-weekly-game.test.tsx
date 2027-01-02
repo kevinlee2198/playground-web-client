@@ -281,17 +281,6 @@ it("keeps a first day that was chosen when the old one's last day moves", async 
   expect(dayField(/^First day/)).toHaveTextContent("January 21, 2031");
 });
 
-it("says that dates without a game don't come along, when the new one could have a game then", async () => {
-  const LEFT_BEHIND = /^The dates under “No game on” don't come along\./;
-  open({ skipDates: ["2031-01-16"] });
-  expect(screen.queryByText(LEFT_BEHIND)).not.toBeInTheDocument();
-  pressOtherDays();
-  expect(screen.getByText(LEFT_BEHIND)).toBeInTheDocument();
-
-  await pickDay(OLD_LAST_DAY, /January 16th/);
-  expect(screen.queryByText(LEFT_BEHIND)).not.toBeInTheDocument();
-});
-
 it("changes the weekly game itself after all when other days are taken back", async () => {
   open();
   type(/^Time/, "20:30");

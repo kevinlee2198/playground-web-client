@@ -1241,8 +1241,7 @@
       "otherDays": {
         "action": "Change the days",
         "oldLastDay": "Last day of the old weekly game",
-        "description": "When you save, this weekly game ends on {day} and the new one begins. Nobody is always in the new one yet.",
-        "skipDates": "The dates under “No game on” don't come along. Add them to the new one."
+        "description": "When you save, this weekly game ends on {day} and the new one begins. Nobody is always in the new one yet."
       },
       "then": "{weeks, plural, =1 {Then every {days}} other {Then every second week on {days}}}. Answers open two weeks before.",
       "every": "{weeks, plural, =1 {Every {days}} other {Every second week on {days}}}. Answers open two weeks before.",
