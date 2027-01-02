@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { readSeasonGames as ReadSeasonGames } from "@/features/league/reads/read-season-games";
-import { GameResultState, GameSort, GameStatus } from "@/graphql/enums.generated";
+import { GameKind, GameResultState, GameSort, GameStatus } from "@/graphql/enums.generated";
 import { mockResult } from "../../../tests/fixtures/mock-data/games";
 import {
   mockSeasonGame,
@@ -22,6 +22,9 @@ import { SeasonGames } from "@/features/league/season-games";
 
 const notConfirmed = mockResult({ state: GameResultState.NOT_CONFIRMED });
 const forfeit = mockResult({ state: GameResultState.FORFEIT, isStated: true });
+
+const NORTH = { id: "n", name: "North" };
+const SOUTH = { id: "s", name: "South" };
 
 const COMING = {
   leagueId: "7",
@@ -87,6 +90,26 @@ describe("a game of the season", () => {
         sides: [mockSide("Reds", 3), mockSide("Blues", 1), mockSide("Golds", 0)],
       },
       "Final Reds 3 Blues 1 Golds 0",
+    ],
+    ["of a play-off", { kind: GameKind.PLAYOFF }, "Reds Blues Play-off"],
+    ["that is a friendly", { kind: GameKind.FRIENDLY }, "Reds Blues Friendly"],
+    [
+      "between two teams of a division",
+      { sides: [mockSide("Reds", null, NORTH), mockSide("Blues", null, NORTH)] },
+      "Reds Blues North",
+    ],
+    [
+      "of a play-off between two divisions",
+      {
+        kind: GameKind.PLAYOFF,
+        sides: [mockSide("Reds", null, NORTH), mockSide("Blues", null, SOUTH)],
+      },
+      "Reds Blues North · South · Play-off",
+    ],
+    [
+      "whose teams the viewer may not see",
+      { sides: [{ ...mockSide("Reds"), leagueTeam: null }, mockSide("Blues")] },
+      "Reds Blues",
     ],
   ])("%s says so", (_what, game, text) => {
     stubIntersectionObserver();

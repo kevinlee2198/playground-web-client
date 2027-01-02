@@ -22,6 +22,22 @@ it("leads from a league's game to its season", () => {
   );
 });
 
+const north = { leagueTeam: { division: { id: "n", name: "North" } } };
+const south = { leagueTeam: { division: { id: "s", name: "South" } } };
+const inNone = { leagueTeam: { division: null } };
+
+it.each([
+  ["names the division that both teams stand in", [north, north], "City League · Fall 2026 · North"],
+  ["names none when the teams stand in two", [north, south], "City League · Fall 2026"],
+  ["names none when one team stands in none", [north, inNone], "City League · Fall 2026"],
+  ["names none when no team stands in one", [inNone, { leagueTeam: null }], "City League · Fall 2026"],
+  ["names none for a game without teams", [], "City League · Fall 2026"],
+])("%s", (_what, sides, name) => {
+  renderWithMessages(<GameBelongsTo game={belongsToSeason} sides={sides} />);
+
+  expect(screen.getByRole("link", { name })).toBeInTheDocument();
+});
+
 it("names the group, without a link because groups have no page yet", () => {
   renderWithMessages(<GameBelongsTo game={belongsToGroup} />);
 

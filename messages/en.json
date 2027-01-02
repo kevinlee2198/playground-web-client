@@ -145,6 +145,10 @@
     "myGames": "My Games",
     "allGames": "All Games",
     "detailTitle": "Game Details",
+    "kind": {
+      "PLAYOFF": "Play-off",
+      "FRIENDLY": "Friendly"
+    },
     "noGames": "No games match your filters.",
     "noGamesDescription": "Try adjusting your filters or create a new game.",
     "form": {
@@ -1041,6 +1045,7 @@
       "teams": "Teams"
     },
     "games": {
+      "yourNext": "Your next game",
       "none": "The schedule is not out yet",
       "coming": "Coming",
       "earlier": "Earlier games",

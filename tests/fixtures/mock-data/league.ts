@@ -117,10 +117,15 @@ export function mockMyLeagues(
   };
 }
 
-export function mockSide(name: string | null, points: number | null = null): SeasonGameSide {
+export function mockSide(
+  name: string | null,
+  points: number | null = null,
+  division: { id: string; name: string } | null = null,
+): SeasonGameSide {
   return {
     id: `side-${name}`,
     name,
+    leagueTeam: { division },
     score: points === null ? null : { __typename: "PointsScore", points },
   };
 }
@@ -136,6 +141,7 @@ export function mockSeasonGame({
     startDay: null,
     gameStatus,
     ...mockEnd({ gameStatus, sides }),
+    kind: "REGULAR",
     participationType: "TEAM",
     sides,
     ...overrides,

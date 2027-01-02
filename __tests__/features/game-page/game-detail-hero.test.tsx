@@ -48,7 +48,7 @@ import { GameDetailHero } from "@/features/game-page/game-detail-hero";
 import { GameStatus, SportType } from "@/graphql/enums.generated";
 import { SportFormat } from "@/lib/constants";
 import type { GameDetailFragment } from "@/features/game/game-detail.generated";
-import { mockSingles, mockTeam } from "../../../tests/fixtures/mock-data/games";
+import { belongsToSeason, mockSingles, mockTeam } from "../../../tests/fixtures/mock-data/games";
 import { basketballGameDetail } from "../../helpers/basketball-game-detail";
 import { teamSides } from "../../helpers/team-sides";
 
@@ -234,6 +234,18 @@ describe("GameDetailHero", () => {
 
       expect(container.querySelector(".lucide-map-pin")).not.toBeInTheDocument();
     });
+  });
+
+  it("names the division of a league's two teams after the league and the season", () => {
+    const leagueTeam = { division: { id: "1", name: "Division 1" } };
+    renderHero({
+      ...belongsToSeason,
+      sides: teamSides(null, null).map((side) => ({ ...side, leagueTeam })),
+    });
+
+    expect(
+      screen.getByRole("link", { name: "City League · Fall 2026 · Division 1" }),
+    ).toBeInTheDocument();
   });
 
   it("applies sport wash background for basketball", () => {

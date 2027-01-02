@@ -12,6 +12,7 @@ import { SeasonPartSkeleton } from "@/features/league/season-part-skeleton";
 import { SeasonSelect } from "@/features/league/season-select";
 import { SeasonTables } from "@/features/league/season-tables";
 import { SeasonTeams, type SeasonTeamsProps } from "@/features/league/season-teams";
+import { YourNextGames } from "@/features/league/your-next-games";
 import { PeoplePart } from "@/features/membership/people-part";
 import { FocusOnArrival } from "@/components/playground/arrival";
 import { pageFor } from "@/components/playground/page-for";
@@ -169,13 +170,22 @@ async function renderLeague(
                 label: t("nav.games"),
                 above: divisionChoice,
                 content: seasonPart(
-                  <GamesPart
-                    leagueId={league.id}
-                    seasonId={season.id}
-                    divisionId={divisionId}
-                    timezone={league.timezone}
-                    headingId={HEADING_ID}
-                  />,
+                  <>
+                    <YourNextGames
+                      leagueId={league.id}
+                      seasonId={season.id}
+                      divisionId={divisionId}
+                      headingId={HEADING_ID}
+                      ownTeams={ownTeams}
+                    />
+                    <GamesPart
+                      leagueId={league.id}
+                      seasonId={season.id}
+                      divisionId={divisionId}
+                      timezone={league.timezone}
+                      headingId={HEADING_ID}
+                    />
+                  </>,
                 ),
               },
               {
