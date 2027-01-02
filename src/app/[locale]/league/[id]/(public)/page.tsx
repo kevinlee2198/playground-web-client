@@ -6,6 +6,7 @@ import { NothingYet } from "@/features/league/nothing-yet";
 import { loadSeasonTeams } from "@/features/league/reads/load-season-teams";
 import { DivisionSelect } from "@/features/league/division-select";
 import { ownDivisionsFirst } from "@/features/league/own-divisions-first";
+import { ScheduleLink } from "@/features/league/schedule/schedule-link";
 import { shownPart } from "@/features/league/shown-part";
 import { shownSeason } from "@/features/league/shown-season";
 import { ChoiceLoading } from "@/components/playground/choice-loading";
@@ -171,6 +172,13 @@ async function renderLeague(
                 above: divisionChoice,
                 content: seasonPart(
                   <>
+                    {season.canUpdate ? (
+                      <ScheduleLink
+                        leagueId={league.id}
+                        seasonId={season.id}
+                        divisionId={divisionId}
+                      />
+                    ) : null}
                     <YourNextGames
                       leagueId={league.id}
                       seasonId={season.id}

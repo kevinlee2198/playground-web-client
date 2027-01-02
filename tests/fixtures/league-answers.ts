@@ -13,6 +13,7 @@ import {
 } from "@/features/league/reads/season-games.generated";
 import type { SeasonGameFragment } from "@/features/league/season-games.generated";
 import type { SeasonTeamFragment } from "@/features/league/season-teams.generated";
+import { ScheduleLinkDocument } from "@/features/league/schedule/schedule-link.generated";
 import { SchedulePageDocument } from "@/features/league/schedule/schedule-page.generated";
 import { TeamPageDocument, TeamRecordsDocument } from "@/features/league/team-page.generated";
 import type { SeasonTableFragment } from "@/features/league/standings-table.generated";
@@ -20,6 +21,7 @@ import { answer } from "./graphql-mock";
 import {
   mockLeague,
   mockScheduleLeague,
+  mockScheduleSeason,
   mockSeasonGame,
   mockSeasonGames,
   mockSeasonTable,
@@ -36,6 +38,19 @@ export function answerLeague(
 ) {
   next.onFetch(answer(LeaguePageDocument, () => ({ data: { league: mockLeague(overrides) } })));
   answerOwnTeams(next, []);
+  answerScheduleLink(next, () => false);
+}
+
+export function answerScheduleLink(next: NextFixture, canPublish: () => boolean) {
+  next.onFetch(
+    answer(
+      ScheduleLinkDocument,
+      () => ({
+        data: { league: { season: { canPublishSchedule: canPublish(), divisions: [] } } },
+      }),
+      { optional: true },
+    ),
+  );
 }
 
 export function answerOwnTeams(next: NextFixture, teams: OwnTeamFragment[]) {
@@ -46,8 +61,13 @@ export function answerOwnTeams(next: NextFixture, teams: OwnTeamFragment[]) {
   );
 }
 
-export function answerSchedulePage(next: NextFixture, teams: SeasonTeamFragment[]) {
-  next.onFetch(answer(SchedulePageDocument, () => ({ data: { league: mockScheduleLeague() } })));
+export function answerSchedulePage(
+  next: NextFixture,
+  teams: SeasonTeamFragment[],
+  season?: Parameters<typeof mockScheduleSeason>[0],
+) {
+  const league = mockScheduleLeague([mockScheduleSeason(season)]);
+  next.onFetch(answer(SchedulePageDocument, () => ({ data: { league } })));
   answerSeasonTeams(next, () => teams);
 }
 
