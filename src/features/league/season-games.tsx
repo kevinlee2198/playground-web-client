@@ -41,13 +41,13 @@ export function GameRow({ game, withDay = false }: GameRowProps) {
   }));
 
   const status = game.gameStatus === GameStatus.SCHEDULED ? null : statusWords(game, t).word;
-  const isPartOf = divisionsOf(game);
-  if (game.kind && game.kind !== GameKind.REGULAR) isPartOf.push(t(`game.kind.${game.kind}`));
+  const labels = divisionsOf(game);
+  if (game.kind && game.kind !== GameKind.REGULAR) labels.push(t(`game.kind.${game.kind}`));
 
   return (
     <CardLink href={`/game/${game.id}`}>
       <div className="w-24 shrink-0">
-        {isDateOnly(game) && !withDay ? null : (
+        {isDateOnly(game) ? null : (
           <TypographyMuted className="tabular-nums">
             <GameTime game={game} style={withDay ? "line" : "clock"} />
           </TypographyMuted>
@@ -57,8 +57,8 @@ export function GameRow({ game, withDay = false }: GameRowProps) {
       <div className="min-w-0 flex-1 space-y-1">
         <SideList sides={sides} />
         <ResultSentence game={{ ...game, sides }} nameOf={({ name }) => name} />
-        {isPartOf.length > 0 ? (
-          <TypographyMuted className="text-xs wrap-anywhere">{isPartOf.join(" · ")}</TypographyMuted>
+        {labels.length > 0 ? (
+          <TypographyMuted className="text-xs wrap-anywhere">{labels.join(" · ")}</TypographyMuted>
         ) : null}
       </div>
     </CardLink>
