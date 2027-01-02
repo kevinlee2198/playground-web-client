@@ -8,7 +8,13 @@ import { GameAnswer, type GameKind, type SportType } from "@/graphql/enums.gener
 import { useChange } from "@/hooks/use-change";
 import { Link } from "@/i18n/navigation";
 import type { Translator } from "@/i18n/translator";
-import { formatGameDate, isTomorrow, type GameDateFormatter, type GamePlan } from "@/lib/game-date";
+import {
+  formatDay,
+  formatGameDate,
+  isTomorrow,
+  type GameDateFormatter,
+  type GamePlan,
+} from "@/lib/game-date";
 import { cn } from "@/lib/utils";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import { useState } from "react";
@@ -16,7 +22,7 @@ import { ChangedGames } from "./changed-games";
 import { InvitationAnswer } from "./invitation-answer";
 import { membershipHref, MembershipSentence } from "./membership-sentence";
 import type { NotificationEntryFragment } from "./notification-item.generated";
-import { ResultNotificationBody } from "./result-notification";
+import { Note, ResultNotificationBody } from "./result-notification";
 
 type FollowRequestAction = "approved" | "declined";
 
@@ -29,6 +35,19 @@ interface NotificationContent {
 
 function renderLink(chunks: React.ReactNode): React.ReactNode {
   return <strong className="font-semibold">{chunks}</strong>;
+}
+
+function linkTo(href: string) {
+  return function renderLinkTo(chunks: React.ReactNode): React.ReactNode {
+    return (
+      <Link
+        href={href}
+        className="rounded-sm font-semibold underline underline-offset-2 touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {chunks}
+      </Link>
+    );
+  };
 }
 
 function focusEntryAfter(buttons: HTMLSpanElement) {
@@ -115,21 +134,35 @@ function getNotificationContent(
       };
     }
     case "GamesChangedNotification": {
-      const { group, newSeries, games } = notification;
+      const { group, newSeries, games, season, change, toDate, cancelReason } = notification;
+      const title = tNotif("title.GamesChangedNotification", { change: change ?? "none" });
+      if (change) {
+        const asks = games.some((game) => isComing(game, now) && !game.viewerAthlete?.answer);
+        return {
+          title,
+          body: (
+            <>
+              {tNotif.rich("body.seasonGamesChanged", {
+                change,
+                hasSeason: season ? "yes" : "no",
+                seasonName: season ? `${season.league.name} · ${season.name}` : "",
+                day: toDate ? formatDay(format, toDate, "line") : "",
+                asks: asks ? "yes" : "no",
+                link: linkTo(`/league/${season?.league.id}?season=${season?.id}`),
+              })}
+              {cancelReason ? <Note>{cancelReason}</Note> : null}
+            </>
+          ),
+          href: null,
+        };
+      }
       const ofGroup = { hasGroup: group ? "yes" : "no", groupName: group?.name ?? "" };
       return {
-        title: tNotif("title.GamesChangedNotification"),
+        title,
         body: newSeries
           ? tNotif.rich("body.weeklyGameHasOtherDays", {
               ...ofGroup,
-              link: (chunks) => (
-                <Link
-                  href={`/group/${group?.id}`}
-                  className="rounded-sm font-semibold underline underline-offset-2 touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {chunks}
-                </Link>
-              ),
+              link: linkTo(`/group/${group?.id}`),
             })
           : tNotif.rich("body.GamesChangedNotification", {
               ...ofGroup,

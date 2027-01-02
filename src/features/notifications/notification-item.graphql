@@ -51,8 +51,22 @@ fragment NotificationEntry on Notification {
     newSeries {
       id
     }
+    season {
+      id
+      name
+      league {
+        id
+        name
+      }
+    }
+    change
+    toDate
+    cancelReason: reason
     games {
       ...ChangedGame
+      viewerAthlete {
+        answer
+      }
     }
   }
   ... on GameQuestionNotification {
