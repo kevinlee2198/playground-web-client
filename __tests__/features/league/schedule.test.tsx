@@ -124,9 +124,12 @@ describe("the form", () => {
     fireEvent.keyDown(passed, { key: "ArrowRight" });
     await waitFor(() => expect(passed).not.toHaveFocus());
     expect(screen.queryByRole("list", { name: "No play on" })).toBeNull();
+    const announced = document.querySelector("form [aria-live=polite]");
     fireEvent.click(document.activeElement!);
 
-    const days = within(await screen.findByRole("list", { name: "No play on" }));
+    const list = await screen.findByRole("list", { name: "No play on" });
+    expect(announced).toContainElement(list);
+    const days = within(list);
     expect(days.getAllByRole("listitem")).toHaveLength(1);
     expect(days.getByText("Wednesday, Jan 8, 2031")).toBeVisible();
   });

@@ -223,26 +223,28 @@ export function ScheduleForm({
               readOnly={isLoading}
               range={daysFrom(firstDate)}
             />
-            {field.state.value.length > 0 ? (
-              <ul aria-label={t("leagues.schedule.noPlayOn")} className="space-y-1">
-                {field.state.value.map((date) => {
-                  const day = formatStartAtPlace(format, `${date}T00:00`, "day");
-                  return (
-                    <li key={date} className="flex min-h-11 items-center justify-between gap-3">
-                      <TypographyP>{day}</TypographyP>
-                      <RemoveButton
-                        name={day}
-                        disabled={isLoading}
-                        onClick={() => {
-                          field.handleChange((dates) => dates.filter((other) => other !== date));
-                          document.getElementById(field.name)?.focus();
-                        }}
-                      />
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : null}
+            <div aria-live="polite">
+              {field.state.value.length > 0 ? (
+                <ul aria-label={t("leagues.schedule.noPlayOn")} className="space-y-1">
+                  {field.state.value.map((date) => {
+                    const day = formatStartAtPlace(format, `${date}T00:00`, "day");
+                    return (
+                      <li key={date} className="flex min-h-11 items-center justify-between gap-3">
+                        <TypographyP>{day}</TypographyP>
+                        <RemoveButton
+                          name={day}
+                          disabled={isLoading}
+                          onClick={() => {
+                            field.handleChange((dates) => dates.filter((other) => other !== date));
+                            document.getElementById(field.name)?.focus();
+                          }}
+                        />
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : null}
+            </div>
           </div>
         )}
       </form.Field>
