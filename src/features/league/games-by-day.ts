@@ -1,6 +1,8 @@
 import { isDateOnly, type GamePlan } from "@/lib/game-date";
 
-export function gamesByDay<TGame extends GamePlan>(
+type DayOfGame = Pick<GamePlan, "localStart"> & Partial<Pick<GamePlan, "startDay">>;
+
+export function gamesByDay<TGame extends DayOfGame>(
   games: TGame[],
   { latestFirst = false } = {},
 ): [string, TGame[]][] {

@@ -1,0 +1,12 @@
+fragment ScheduleDraftRow on ScheduleDraftGame {
+  homeTeam {
+    id
+    name
+  }
+  awayTeam {
+    id
+    name
+  }
+  localStart
+  court
+}

@@ -1,0 +1,11 @@
+query SchedulePage($leagueId: ID!, $seasonId: ID!) {
+  league(idOrSlug: $leagueId) {
+    season(id: $seasonId) {
+      canPublishSchedule: can(action: PUBLISH_SCHEDULE)
+      divisions {
+        id
+        canPublishSchedule: can(action: PUBLISH_SCHEDULE)
+      }
+    }
+  }
+}

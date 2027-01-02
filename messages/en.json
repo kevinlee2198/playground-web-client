@@ -1097,6 +1097,38 @@
         "OPEN": "Also each player, for everybody"
       }
     },
+    "schedule": {
+      "title": "Make the schedule",
+      "notNow": "You can't make a schedule here right now. It takes two teams or more, and no games coming up yet.",
+      "tooManyTeams": "There are {teams, number} teams. {max, number} is the most for one schedule.",
+      "backToLeague": "Back to the league",
+      "chooseDivision": "For which division?",
+      "firstEvening": "First evening",
+      "startTimes": "Start times",
+      "startTime": "Start time {number, number}",
+      "addTime": "Add a time",
+      "place": "Place",
+      "fields": "Courts or fields",
+      "fieldsHint": "One per line. Without any, one game is played at a time.",
+      "tooManyFields": "{max, number} is the most.",
+      "weeks": "Weeks",
+      "noPlayOn": "No play on",
+      "size": "{games, plural, one {# game} other {# games}} an evening, {slots, plural, one {# slot} other {# slots}}.",
+      "meets": {
+        "everybody": "Everybody plays everybody.",
+        "even": "Each team plays {weeks, number} of the {others, number} others.",
+        "odd": "Each team plays {fewer, number} or {weeks, number} of the {others, number} others."
+      },
+      "tooFewSlots": "{teams, number} teams need {games, number} games an evening. You have {slots, plural, one {# slot} other {# slots}}.",
+      "teamsChanged": "That doesn't fit: the teams have changed. This page now shows the latest.",
+      "show": "Show me the schedule",
+      "draft": {
+        "title": "Proposed schedule",
+        "description": "Nothing is saved yet. The home team comes first.",
+        "back": "Back to the form",
+        "free": "Free: {team}"
+      }
+    },
     "newSeason": "New season",
     "rename": "Rename the league",
     "renameSeason": "Rename the season",

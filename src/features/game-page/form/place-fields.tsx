@@ -8,7 +8,7 @@ import type { PickedPlace } from "@/lib/place";
 import { useTranslations } from "next-intl";
 import { usePositionNearby } from "./use-position-nearby";
 
-const MAX_COURT_LENGTH = 50;
+export const MAX_COURT_LENGTH = 50;
 
 interface PlaceFieldsProps {
   place: PickedPlace | null;
