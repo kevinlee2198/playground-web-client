@@ -92,6 +92,12 @@ fragment GameDetail on Game {
 fragment GameSide on GameSide {
   id
   ...SideName
+  leagueTeam {
+    division {
+      id
+      name
+    }
+  }
   athletes {
     ...GameAthlete
   }

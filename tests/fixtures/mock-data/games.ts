@@ -332,6 +332,7 @@ export function mockTeam(overrides?: Partial<MockSide>): MockSide {
     cannot: null,
     id: "side-1",
     name: "Team A",
+    leagueTeam: null,
     score: null,
     athletes: [],
     canJoin: false,

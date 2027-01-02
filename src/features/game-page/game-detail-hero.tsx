@@ -61,7 +61,7 @@ export function GameDetailHero({
         )}
       />
       <div className="relative flex flex-col items-center gap-4">
-        <GameBelongsTo game={game} className="text-center" />
+        <GameBelongsTo game={game} sides={game.sides} className="text-center" />
 
         <div className="flex items-center justify-center gap-2">
           <SportBadge sportType={game.sportType} />

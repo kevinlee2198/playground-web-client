@@ -3,9 +3,16 @@ fragment SeasonGame on Game {
   ...GamePlan
   gameStatus
   ...GameResult
+  kind
   sides {
     id
     name
+    leagueTeam {
+      division {
+        id
+        name
+      }
+    }
     score {
       __typename
       ... on PointsScore {

@@ -8,7 +8,7 @@ import { SideList } from "@/features/game/score/side-list";
 import { totalOf } from "@/features/game/score/side-scores";
 import { EndOfList } from "@/components/playground/end-of-list";
 import { TypographyH2, TypographyMuted } from "@/components/ui/typography";
-import { GameSort, GameStatus } from "@/graphql/enums.generated";
+import { GameKind, GameSort, GameStatus } from "@/graphql/enums.generated";
 import { useNextPages, type Page } from "@/hooks/use-next-pages";
 import { isBeforePlay } from "@/lib/constants";
 import { formatGameDate, isDateOnly } from "@/lib/game-date";
@@ -19,7 +19,17 @@ import { gamesByDay } from "./games-by-day";
 import type { SeasonGameList } from "./season-game-lists";
 import type { SeasonGameFragment } from "./season-games.generated";
 
-function GameRow({ game }: { game: SeasonGameFragment }) {
+function divisionsOf({ sides }: SeasonGameFragment) {
+  const divisions = sides.flatMap(({ leagueTeam }) => leagueTeam?.division ?? []);
+  return [...new Map(divisions.map(({ id, name }) => [id, name])).values()];
+}
+
+interface GameRowProps {
+  game: SeasonGameFragment;
+  withDay?: boolean;
+}
+
+export function GameRow({ game, withDay = false }: GameRowProps) {
   const t = useTranslations();
   const showsScore =
     !isBeforePlay(game.gameStatus) &&
@@ -31,13 +41,15 @@ function GameRow({ game }: { game: SeasonGameFragment }) {
   }));
 
   const status = game.gameStatus === GameStatus.SCHEDULED ? null : statusWords(game, t).word;
+  const isPartOf = divisionsOf(game);
+  if (game.kind && game.kind !== GameKind.REGULAR) isPartOf.push(t(`game.kind.${game.kind}`));
 
   return (
     <CardLink href={`/game/${game.id}`}>
       <div className="w-24 shrink-0">
-        {isDateOnly(game) ? null : (
+        {isDateOnly(game) && !withDay ? null : (
           <TypographyMuted className="tabular-nums">
-            <GameTime game={game} style="clock" />
+            <GameTime game={game} style={withDay ? "line" : "clock"} />
           </TypographyMuted>
         )}
         {status ? <TypographyMuted className="text-xs">{status}</TypographyMuted> : null}
@@ -45,6 +57,9 @@ function GameRow({ game }: { game: SeasonGameFragment }) {
       <div className="min-w-0 flex-1 space-y-1">
         <SideList sides={sides} />
         <ResultSentence game={{ ...game, sides }} nameOf={({ name }) => name} />
+        {isPartOf.length > 0 ? (
+          <TypographyMuted className="text-xs wrap-anywhere">{isPartOf.join(" · ")}</TypographyMuted>
+        ) : null}
       </div>
     </CardLink>
   );

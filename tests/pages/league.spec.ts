@@ -463,10 +463,13 @@ test.describe("League Page", () => {
     next.onFetch(
       answer(SeasonGamesDocument, (variables) => {
         const { divisionId } = variables.filter;
-        const inFirst = mockSeasonGame({ id: "game-1" });
+        const inFirst = mockSeasonGame({
+          id: "game-1",
+          sides: [mockSide("Reds", null, first), mockSide("Blues", null, first)],
+        });
         const inSecond = mockSeasonGame({
           id: "game-2",
-          sides: [mockSide("Foxes"), mockSide("Owls")],
+          sides: [mockSide("Foxes", null, second), mockSide("Owls", null, second)],
         });
         const games = divisionId === "2" ? [inSecond] : [inFirst, inSecond];
         const shown = askedList(variables) === "coming" ? games : [];
@@ -484,7 +487,7 @@ test.describe("League Page", () => {
     await page.getByRole("option", { name: "Division 2" }).click();
     const games = page.getByRole("link", { name: /^7:00 PM/ });
     await expect(games).toHaveCount(1);
-    await expect(games).toHaveAccessibleName("7:00 PM Foxes Owls");
+    await expect(games).toHaveAccessibleName("7:00 PM Foxes Owls Division 2");
 
     await expect((await openTab(page, "Table")).getByRole("table")).toHaveCount(1);
     const teams = await openTab(page, "Teams");
@@ -496,7 +499,7 @@ test.describe("League Page", () => {
     await expect(teams.getByRole("listitem")).toHaveText(["Foxes"]);
   });
 
-  test("an unknown division shows all of them, the viewer's own first and marked", async ({
+  test("somebody on two teams sees the next game of both, and the own divisions first", async ({
     authenticatedPage: page,
     next,
   }) => {
@@ -505,9 +508,21 @@ test.describe("League Page", () => {
       { id: "team-Foxes", division: second },
       { id: "team-Golds", division: null },
     ]);
-    answerSeason(next, ofDivisions);
+    answerSeason(next, ofDivisions, "games");
     answerLeagueMembers(next, () => []);
+    next.onFetch(
+      answer(SeasonGamesDocument, (variables) => {
+        const { leagueTeamId } = variables.filter;
+        const game = leagueTeamId
+          ? [mockSeasonGame({ id: leagueTeamId, sides: [mockSide(leagueTeamId)] })]
+          : [];
+        return { data: { league: { season: { games: mockSeasonGames(game) } } } };
+      }),
+    );
     await page.goto(`${LEAGUE}?division=99`);
+
+    const own = page.getByRole("region", { name: "Your next game" });
+    await expect(own.getByRole("link")).toHaveCount(2);
     await expect(page.getByRole("combobox", { name: "Division" })).toContainText("All");
 
     const table = await openTab(page, "Table");
