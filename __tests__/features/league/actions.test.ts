@@ -11,6 +11,7 @@ import {
   copyTeams,
   createLeague,
   createSeason,
+  publishSchedule,
   removeDivision,
   removeTeam,
   renameDivision,
@@ -24,6 +25,7 @@ import {
   CreateLeagueDocument,
   CreateSeasonDocument,
   CreateTeamDocument,
+  PublishScheduleDocument,
   RemoveDivisionDocument,
   RemoveTeamDocument,
   RenameDivisionDocument,
@@ -81,6 +83,18 @@ describeChange("updateTeam", {
   document: UpdateTeamDocument,
   answer: { updateLeagueTeam: { __typename: "UpdateLeagueTeamResponse" } },
   input: { teamId: "1", name: "Golds" },
+  checksInput: true,
+});
+
+const schedule = {
+  seasonId: "71",
+  games: [{ homeTeamId: "1", awayTeamId: "2", localStart: "2031-01-07T19:00" }],
+};
+describeChange("publishSchedule", {
+  call: (owner) => publishSchedule(owner, schedule),
+  document: PublishScheduleDocument,
+  answer: { publishSchedule: { __typename: "PublishScheduleResponse" } },
+  input: schedule,
   checksInput: true,
 });
 

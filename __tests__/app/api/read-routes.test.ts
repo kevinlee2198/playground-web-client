@@ -18,6 +18,8 @@ import {
   mockDraftGame,
   mockMyLeagues,
   mockSeasonGames,
+  mockSeasonTeam,
+  mockSeasonTeams,
 } from "../../../tests/fixtures/mock-data/league";
 
 let keycloak: KeycloakStub;
@@ -136,7 +138,6 @@ const members = {
 const myLeagues = mockMyLeagues();
 const myGroups = mockMyGroups();
 const noGames = buildConnection([]);
-const scheduleDraft = [mockDraftGame("Reds", "Blues")];
 const reportDecisions = buildConnection([mockDecision()]);
 const mutualFollows = {
   edges: [{ node: { id: "11", username: "ada", displayName: "Ada", profilePicture: null } }],
@@ -222,14 +223,6 @@ it.each([
     list: notAnswered,
     asksFor:
       "($gameId:ID!$after:String){game(id:$gameId){answers{notAnswered(first:20 after:$after){",
-  },
-  {
-    path: "schedule-draft",
-    load: () => import("@/app/api/read/schedule-draft/route"),
-    variables: { leagueId: "7", seasonId: "71", input: { weeks: 10 } },
-    data: { league: { season: { scheduleDraft } } },
-    list: scheduleDraft,
-    asksFor: "{league(idOrSlug:$leagueId){season(id:$seasonId){scheduleDraft(input:$input){",
   },
   {
     path: "chat-messages",
@@ -336,6 +329,31 @@ it("group-games-of-day gives the games of a day to a person who is signed in, an
 
   const visit = await readAs(createCookieJar(), call);
   expect(visit).toEqual({ result: { kind: "signIn" }, sent: [] });
+});
+
+it("schedule-draft gives a person the games with the teams they are for, as they are now", async () => {
+  const games = [mockDraftGame("Reds", "Blues")];
+  const north = mockSeasonTeam({ id: "1", division: { id: "n" } });
+  const south = mockSeasonTeam({ id: "2", division: { id: "s" } });
+  const season = { scheduleDraft: games, ...mockSeasonTeams([north, south]) };
+
+  for (const [input, teams] of [
+    [{ weeks: 10 }, [north, south]],
+    [{ weeks: 10, divisionId: "n" }, [north]],
+  ] as const) {
+    const call = {
+      path: "schedule-draft",
+      load: () => import("@/app/api/read/schedule-draft/route"),
+      variables: { leagueId: "7", seasonId: "71", input },
+    };
+    const { result, sent } = await readAs(signedIn, call, { league: { season } });
+
+    expect(result).toEqual({ kind: "loaded", data: { games, teams } });
+    expect(sent[0]).toMatchObject({ hasToken: true, variables: call.variables });
+    expect(sent[0].query).toContain(
+      "{league(idOrSlug:$leagueId){season(id:$seasonId){scheduleDraft(input:$input){",
+    );
+  }
 });
 
 const moreGames = basketballGameList();

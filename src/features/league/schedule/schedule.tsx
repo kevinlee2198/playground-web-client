@@ -6,8 +6,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { readScheduleDraft } from "../reads/read-schedule-draft";
-import { ScheduleDraft } from "./schedule-draft";
-import type { ScheduleDraftRowFragment } from "./schedule-draft.generated";
+import { ScheduleDraft, type ScheduleDraftProps } from "./schedule-draft";
 import { ScheduleForm, type ScheduleValues } from "./schedule-form";
 import { distinctCourts, distinctTimes, scheduleSize } from "./schedule-size";
 
@@ -33,7 +32,7 @@ export function Schedule({ leagueId, seasonId, divisionId, teams, today }: Sched
     weeks: 10,
     skipDates: [],
   });
-  const [games, setGames] = useState<ScheduleDraftRowFragment[] | null>(null);
+  const [draft, setDraft] = useState<Pick<ScheduleDraftProps, "games" | "teams"> | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [failure, setFailure] = useState<"signIn" | "failed" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -67,10 +66,10 @@ export function Schedule({ leagueId, seasonId, divisionId, teams, today }: Sched
     }
 
     setFailure(null);
-    if (read.kind === "loaded" && read.data.length > 0) {
+    if (read.kind === "loaded" && read.data.games.length > 0) {
       flushSync(() => {
         setOpened(values);
-        setGames(read.data);
+        setDraft(read.data);
       });
       focusHeading(DRAFT_ID);
       return;
@@ -81,14 +80,17 @@ export function Schedule({ leagueId, seasonId, divisionId, teams, today }: Sched
     router.refresh();
   }
 
-  if (games) {
+  if (draft) {
     return (
       <ScheduleDraft
         headingId={DRAFT_ID}
-        games={games}
-        teams={teams}
+        leagueId={leagueId}
+        seasonId={seasonId}
+        divisionId={divisionId}
+        place={opened.place}
+        {...draft}
         onBack={() => {
-          flushSync(() => setGames(null));
+          flushSync(() => setDraft(null));
           focusHeading(FORM_ID);
         }}
       />

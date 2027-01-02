@@ -4,6 +4,7 @@ import type {
   CreateLeagueInput,
   CreateLeagueTeamInput,
   CreateSeasonInput,
+  PublishScheduleInput,
   UpdateLeagueInput,
   UpdateLeagueTeamInput,
   UpdateSeasonInput,
@@ -16,6 +17,7 @@ import {
   CreateLeagueDocument,
   CreateSeasonDocument,
   CreateTeamDocument,
+  PublishScheduleDocument,
   RemoveDivisionDocument,
   RemoveTeamDocument,
   RenameDivisionDocument,
@@ -104,6 +106,10 @@ export async function renameDivision(owner: Owner, divisionId: string, name: str
 
 export async function removeDivision(owner: Owner, divisionId: string) {
   return refreshAfter(change(owner, RemoveDivisionDocument, { divisionId }));
+}
+
+export async function publishSchedule(owner: Owner, input: PublishScheduleInput) {
+  return refreshAfter(change(owner, PublishScheduleDocument, { input }));
 }
 
 export async function updateTeam(owner: Owner, input: UpdateLeagueTeamInput) {

@@ -32,7 +32,8 @@
       "leaving": "Leaving…",
       "uploading": "Uploading…",
       "searching": "Searching…",
-      "sending": "Sending…"
+      "sending": "Sending…",
+      "publishing": "Publishing…"
     },
     "labels": {
       "owner": "Owner",
@@ -1125,7 +1126,10 @@
         "title": "Proposed schedule",
         "description": "Nothing is saved yet. The home team comes first.",
         "back": "Back to the form",
-        "free": "Free: {team}"
+        "free": "Free: {team}",
+        "publish": "Publish the schedule",
+        "tellsEverybody": "Everybody on a team gets one message.",
+        "hasStarted": "The first evening has already started. Go back to the form and choose a later day or time."
       }
     },
     "newSeason": "New season",
