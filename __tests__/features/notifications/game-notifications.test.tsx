@@ -29,7 +29,7 @@ vi.mock("@/components/ui/toast", () => ({
 }));
 
 import { NotificationItem } from "@/features/notifications/notification-item";
-import { GameAnswer, GameStatus, SportType } from "@/graphql/enums.generated";
+import { GameAnswer, GamesChange, GameStatus, SportType } from "@/graphql/enums.generated";
 import type {
   NotificationEntry_GameResumedNotification_Fragment as GameResumedNotification,
   NotificationEntry_GamesChangedNotification_Fragment as GamesChangedNotification,
@@ -120,18 +120,37 @@ function gamesChanged(
     createdDate: new Date().toISOString(),
     group: { id: "group-1", name: "Tuesday Hoops" },
     newSeries: null,
+    season: null,
+    change: null,
+    toDate: null,
+    cancelReason: null,
     games: [
-      { ...sunday, gameStatus: GameStatus.SCHEDULED },
+      { ...sunday, gameStatus: GameStatus.SCHEDULED, viewerAthlete: { answer: GameAnswer.IN } },
       {
         ...sunday,
         id: "43",
         startDate: "2026-11-30T03:00:00Z",
         localStart: "2026-11-29T22:00",
         gameStatus: GameStatus.CANCELLED,
+        viewerAthlete: { answer: GameAnswer.IN },
       },
     ],
     ...overrides,
   };
+}
+
+function seasonGamesChanged(
+  change: GamesChange,
+  overrides: Partial<GamesChangedNotification> = {},
+): GamesChangedNotification {
+  return gamesChanged({
+    group: null,
+    season: { id: "season-1", name: "Season 1", league: { id: "league-1", name: "Metro League" } },
+    change,
+    toDate: "2026-12-05",
+    games: [],
+    ...overrides,
+  });
 }
 
 function gameCancelled(
@@ -369,6 +388,120 @@ describe("GamesChangedNotification", () => {
     expect(screen.getByText("Games of a group have changed")).toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
+  });
+});
+
+describe("GamesChangedNotification of a season", () => {
+  const ofNewerServer = "POSTPONED" as GamesChange;
+
+  it.each([
+    [
+      GamesChange.PUBLISHED,
+      "Schedule Out",
+      "The schedule of Metro League · Season 1 is out",
+      "A league schedule is out",
+    ],
+    [
+      GamesChange.TAKEN_BACK,
+      "Schedule Taken Back",
+      "The schedule of Metro League · Season 1 was taken back",
+      "A league schedule was taken back",
+    ],
+    [
+      GamesChange.CANCELLED,
+      "Games Cancelled",
+      "Games of Metro League · Season 1 were cancelled",
+      "League games were cancelled",
+    ],
+    [
+      GamesChange.MOVED,
+      "Games Moved",
+      "Games of Metro League · Season 1 were moved to Sat, Dec 5",
+      "League games were moved to Sat, Dec 5",
+    ],
+    [
+      GamesChange.RESUMED,
+      "On After All",
+      "Games of Metro League · Season 1 on Sat, Dec 5 are on after all",
+      "League games on Sat, Dec 5 are on after all",
+    ],
+    [
+      ofNewerServer,
+      "Games Changed",
+      "Games of Metro League · Season 1 have changed",
+      "League games have changed",
+    ],
+  ])("says what %s means and leads to the season, if there is one", (change, title, named, unnamed) => {
+    vi.stubEnv("TZ", "Pacific/Honolulu");
+    const { unmount } = renderItem(seasonGamesChanged(change));
+
+    expect(screen.getByText(title)).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: "Metro League · Season 1" });
+    expect(link).toHaveAttribute("href", "/league/league-1?season=season-1");
+    expect(link.parentElement?.textContent).toBe(named);
+    expect(link.parentElement?.children).toHaveLength(1);
+    unmount();
+
+    renderItem(seasonGamesChanged(change, { season: null }));
+    vi.unstubAllEnvs();
+
+    expect(screen.getByText(title)).toBeInTheDocument();
+    expect(screen.getByText(unnamed)).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { when: "a game ahead has no answer", viewerAthlete: { answer: null }, asks: true },
+    { when: "they have no place in the game", viewerAthlete: null, asks: false },
+    { when: "every game has an answer", viewerAthlete: { answer: GameAnswer.OUT }, asks: false },
+    {
+      when: "the game has started",
+      viewerAthlete: { answer: null },
+      startsInMs: -60_000,
+      asks: false,
+    },
+    {
+      when: "the game was cancelled since",
+      viewerAthlete: { answer: null },
+      gameStatus: GameStatus.CANCELLED,
+      asks: false,
+    },
+    {
+      when: "the games are on after all",
+      change: GamesChange.RESUMED,
+      viewerAthlete: { answer: null },
+      asks: false,
+    },
+  ])(
+    "asks whether they can come when $when: $asks",
+    ({
+      change = GamesChange.MOVED,
+      viewerAthlete,
+      startsInMs = 3_600_000,
+      gameStatus = GameStatus.SCHEDULED,
+      asks,
+    }) => {
+      const startDate = new Date(Date.now() + startsInMs).toISOString();
+      const answered = { ...sunday, gameStatus, viewerAthlete: { answer: GameAnswer.IN } };
+      renderItem(
+        seasonGamesChanged(change, {
+          games: [answered, { ...sunday, id: "43", startDate, gameStatus, viewerAthlete }],
+        }),
+      );
+
+      expect(screen.getByRole("link", { name: /Metro League/ })).toBeInTheDocument();
+      expect(screen.queryByText(/\. Can you come\?$/) !== null).toBe(asks);
+    },
+  );
+
+  it("shows the organizer's reason as written, apart from the sentence that says whose it is", () => {
+    const reason = "The gym is closed.\n<link>Sorry</link>";
+    renderItem(seasonGamesChanged(GamesChange.CANCELLED, { cancelReason: reason }));
+
+    const shown = screen.getByText(/The gym is closed/);
+    expect(shown.textContent).toBe(reason);
+    expect(shown).not.toHaveTextContent(/were cancelled/);
+    expect(shown.parentElement).toHaveTextContent(/were cancelled\. The organizer wrote:/);
   });
 });
 

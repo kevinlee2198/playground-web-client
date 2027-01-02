@@ -7,6 +7,7 @@ import type { useNotificationEvents as UseNotificationEvents } from "@/features/
 import type { Outcome, Owner } from "@/lib/graphql/change";
 import type { ReadResult } from "@/lib/graphql/read-for";
 import { ErrorPage } from "../../helpers/error-page";
+import { GamesChange } from "@/graphql/enums.generated";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
 type Read = ReadResult<NotificationsQuery["notifications"]>;
@@ -38,7 +39,15 @@ vi.mock("@/components/auth/reads/read-current-user", () => ({ readCurrentUser })
 vi.mock("@/features/notifications/use-notification-events", () => ({ useNotificationEvents }));
 vi.mock("@/i18n/navigation", () => ({
   usePathname: () => "/",
-  Link: ({ children, ...props }: ComponentProps<"a">) => <a {...props}>{children}</a>,
+  Link: ({
+    children,
+    onNavigate,
+    ...props
+  }: ComponentProps<"a"> & { onNavigate?: () => void }) => (
+    <a {...props} onClick={onNavigate}>
+      {children}
+    </a>
+  ),
 }));
 vi.mock("@/features/notifications/reads/read-notifications", () => ({ readNotifications }));
 vi.mock("@/features/notifications/actions", () => ({ markNotificationsRead }));
@@ -261,6 +270,33 @@ describe("when the list is read", () => {
     expect(screen.queryByText("Alice")).not.toBeInTheDocument();
     expect(screen.queryByText("Bob")).not.toBeInTheDocument();
   });
+});
+
+it("closes when a season is opened on the page of its own league", async () => {
+  readNotifications.mockResolvedValue(
+    loaded([
+      {
+        __typename: "GamesChangedNotification",
+        id: "published",
+        isRead: false,
+        createdDate: "2026-12-26T09:00:00.123456Z",
+        group: null,
+        newSeries: null,
+        season: { id: "season-1", name: "Season 1", league: { id: "league-1", name: "Metro" } },
+        change: GamesChange.PUBLISHED,
+        toDate: null,
+        cancelReason: null,
+        games: [],
+      },
+    ]),
+  );
+  await renderPage();
+  await pressBell();
+
+  fireEvent.click(screen.getByRole("link", { name: "Metro · Season 1" }));
+  await settle();
+
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 
 describe("opening the bell is reading", () => {
