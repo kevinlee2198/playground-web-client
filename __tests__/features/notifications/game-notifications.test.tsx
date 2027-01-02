@@ -416,14 +416,14 @@ describe("GamesChangedNotification of a season", () => {
     [
       GamesChange.MOVED,
       "Games Moved",
-      "Your games of Metro League · Season 1 are on Sat, Dec 5 now",
-      "Your league games are on Sat, Dec 5 now",
+      "Games of Metro League · Season 1 were moved to Sat, Dec 5",
+      "League games were moved to Sat, Dec 5",
     ],
     [
       GamesChange.RESUMED,
       "On After All",
-      "Your games of Metro League · Season 1 on Sat, Dec 5 are on after all",
-      "Your league games on Sat, Dec 5 are on after all",
+      "Games of Metro League · Season 1 on Sat, Dec 5 are on after all",
+      "League games on Sat, Dec 5 are on after all",
     ],
     [
       ofNewerServer,
