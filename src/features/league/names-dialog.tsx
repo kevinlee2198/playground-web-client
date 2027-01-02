@@ -12,6 +12,7 @@ import {
 import { FormTextareaField } from "@/components/ui/form-field";
 import { useChange } from "@/hooks/use-change";
 import { useRequestIds } from "@/hooks/use-request-ids";
+import { GROUP_OR_LEAGUE_NAME_MAX_LENGTH } from "@/lib/constants";
 import type { Owner } from "@/lib/graphql/change";
 import { useForm } from "@tanstack/react-form";
 import { useFormatter, useTranslations } from "next-intl";
@@ -66,6 +67,9 @@ function NamesForm({
   function problemWith(text: string) {
     const names = namesIn(text);
     if (names.length === 0) return t("common.errors.required");
+    const max = GROUP_OR_LEAGUE_NAME_MAX_LENGTH;
+    const tooLong = names.find((name) => name.length > max);
+    if (tooLong) return t("leagues.names.tooLong", { name: tooLong, max });
     const double = firstDouble(
       names,
       namesThere.filter((name) => !hasRequestId(name.toLowerCase())),

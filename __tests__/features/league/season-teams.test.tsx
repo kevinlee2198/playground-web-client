@@ -108,6 +108,11 @@ it.each([
   ["no name", " \n ", "Required"],
   ["a name typed twice", "Reds\nGolds\nreds", "reds is there twice."],
   ["a name that a team has", "Golds\nBlues", "Blues is there twice."],
+  [
+    "a name of 61 characters",
+    `${"a".repeat(60)}\n${"b".repeat(61)}`,
+    `${"b".repeat(61)} is longer than 60 characters.`,
+  ],
 ])("says at the field that there is %s, and sends nothing", async (_what, typed, sentence) => {
   show({ teams: [mockSeasonTeam({ name: "Blues" })] });
   await typeTeams(typed);

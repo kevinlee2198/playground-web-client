@@ -174,6 +174,7 @@ export function People({
         description={t("membership.addNameDescription")}
         change={change}
         name=""
+        isPersonsName
         submitLabel={t("membership.addName")}
         save={(owner, name) => addMember(owner, { in: community, name, requestId })}
         onClose={stopAsking}
@@ -184,6 +185,7 @@ export function People({
         title={t("membership.changeName")}
         change={change}
         name={member.name}
+        isPersonsName
         submitLabel={t("common.actions.save")}
         save={(owner, name) => renameMember(owner, member.id, name)}
         onClose={stopAsking}

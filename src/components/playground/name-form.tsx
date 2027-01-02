@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { FormTextField } from "@/components/ui/form-field";
 import type { useChange } from "@/hooks/use-change";
 import type { Translator } from "@/i18n/translator";
+import { GROUP_OR_LEAGUE_NAME_MAX_LENGTH } from "@/lib/constants";
 import type { ChangeError, Outcome, Owner } from "@/lib/graphql/change";
 import { useForm, type AnyFieldApi } from "@tanstack/react-form";
 import { useTranslations } from "next-intl";
@@ -19,10 +20,18 @@ export interface NameFormProps {
     name: string,
   ) => Promise<Outcome<unknown, ChangeError & { __typename: "RefusedError" | "InputError" }>>;
   onClose: () => void;
+  isPersonsName?: boolean;
+}
+
+function anyNameSchema(t: Translator) {
+  return z.string().trim().min(1, t("common.errors.required"));
 }
 
 export function nameSchema(t: Translator) {
-  return z.string().trim().min(1, t("common.errors.required"));
+  return anyNameSchema(t).max(
+    GROUP_OR_LEAGUE_NAME_MAX_LENGTH,
+    t("common.errors.tooLong", { max: GROUP_OR_LEAGUE_NAME_MAX_LENGTH }),
+  );
 }
 
 export function withComplaint(message: string) {
@@ -56,6 +65,7 @@ export function NameForm({
   submitLabel,
   save,
   onClose,
+  isPersonsName = false,
 }: NameFormProps) {
   const t = useTranslations();
   const formRef = useRef<HTMLFormElement>(null);
@@ -87,7 +97,10 @@ export function NameForm({
       }}
       className="space-y-4"
     >
-      <form.Field name="name" validators={{ onSubmit: nameSchema(t) }}>
+      <form.Field
+        name="name"
+        validators={{ onSubmit: isPersonsName ? anyNameSchema(t) : nameSchema(t) }}
+      >
         {(field) => <NameField field={field} readOnly={isSaving} />}
       </form.Field>
 

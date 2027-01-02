@@ -156,6 +156,7 @@ export const CHAT_ROOM_NAME_MAX_LENGTH = 100;
 export const CHAT_PEOPLE_AT_ONCE_MAX = 100;
 export const DISPLAY_NAME_MAX_LENGTH = 50;
 export const TYPED_NAME_MAX_LENGTH = 50;
+export const GROUP_OR_LEAGUE_NAME_MAX_LENGTH = 60;
 export const NOTE_MAX_LENGTH = 1000;
 export const BIOGRAPHY_MAX_LENGTH = 6000;
 export const PLACE_NAME_MAX_LENGTH = 200;
