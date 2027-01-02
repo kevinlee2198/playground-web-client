@@ -28,6 +28,7 @@ interface NotificationListProps {
   hasNextPage: boolean;
   onLoadMore: () => void;
   readAgain: () => void;
+  closeBell: () => void;
 }
 
 export function NotificationList({
@@ -40,6 +41,7 @@ export function NotificationList({
   hasNextPage,
   onLoadMore,
   readAgain,
+  closeBell,
 }: NotificationListProps) {
   const t = useTranslations("notifications");
 
@@ -87,6 +89,7 @@ export function NotificationList({
             notification={notification}
             isNew={newIds.has(notification.id)}
             readAgain={readAgain}
+            closeBell={closeBell}
           />
         </div>
       ))}

@@ -37,11 +37,12 @@ function renderLink(chunks: React.ReactNode): React.ReactNode {
   return <strong className="font-semibold">{chunks}</strong>;
 }
 
-function linkTo(href: string) {
+function linkTo(href: string, onNavigate?: () => void) {
   return function renderLinkTo(chunks: React.ReactNode): React.ReactNode {
     return (
       <Link
         href={href}
+        onNavigate={onNavigate}
         className="rounded-sm font-semibold underline underline-offset-2 touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {chunks}
@@ -89,6 +90,7 @@ function getNotificationContent(
   tCount: Translator<"game.answers.count">,
   format: GameDateFormatter,
   now: Date,
+  closeBell?: () => void,
 ): NotificationContent {
   function gameAndDate(game: (GamePlan & { sportType: SportType }) | null) {
     return {
@@ -151,7 +153,7 @@ function getNotificationContent(
                 day: toDate ? formatDay(format, toDate, "line") : "",
                 asks: asks ? "yes" : "no",
                 hasReason: cancelReason ? "yes" : "no",
-                link: linkTo(`/league/${season?.league.id}?season=${season?.id}`),
+                link: linkTo(`/league/${season?.league.id}?season=${season?.id}`, closeBell),
               })}
               {cancelReason ? (
                 <TypographyMuted as="span" className="mt-1 block whitespace-pre-line">
@@ -371,9 +373,15 @@ interface NotificationItemProps {
   notification: NotificationEntryFragment;
   isNew: boolean;
   readAgain: () => void;
+  closeBell?: () => void;
 }
 
-export function NotificationItem({ notification, isNew, readAgain }: NotificationItemProps) {
+export function NotificationItem({
+  notification,
+  isNew,
+  readAgain,
+  closeBell,
+}: NotificationItemProps) {
   const tNotif = useTranslations("notifications.templates");
   const tSports = useTranslations("sports");
   const tCount = useTranslations("game.answers.count");
@@ -384,7 +392,15 @@ export function NotificationItem({ notification, isNew, readAgain }: Notificatio
   const [requestAction, setRequestAction] = useState<FollowRequestAction | null>(null);
   const [isActionPending, send] = useChange();
 
-  const content = getNotificationContent(notification, tNotif, tSports, tCount, formatter, now);
+  const content = getNotificationContent(
+    notification,
+    tNotif,
+    tSports,
+    tCount,
+    formatter,
+    now,
+    closeBell,
+  );
 
   function handleFollowRequestAction(
     requestId: string,
