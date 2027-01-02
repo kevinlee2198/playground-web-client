@@ -1099,7 +1099,7 @@
     },
     "schedule": {
       "title": "Make the schedule",
-      "notNow": "You can't make a schedule here right now. It takes two teams or more, and no games coming up yet.",
+      "notNow": "You can't make a schedule here right now. It takes a league that plays in teams, two teams or more, and no games coming up yet.",
       "tooManyTeams": "There are {teams, number} teams. {max, number} is the most for one schedule.",
       "backToLeague": "Back to the league",
       "chooseDivision": "For which division?",
