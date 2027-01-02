@@ -70,8 +70,7 @@ function answerWeeklyGamePage(
           group: {
             id: "group-1",
             name: "Tuesday Hoops",
-            timezone: "America/New_York",
-            series: { ...opened(), canUpdate },
+            series: { ...opened(), timeZone: "America/New_York", canUpdate },
           },
         },
       };
@@ -394,7 +393,6 @@ test("a weekly game that couldn't be read is not called missing", async ({
         group: {
           id: "group-1",
           name: "Tuesday Hoops",
-          timezone: "America/New_York",
           series: null,
         },
       },

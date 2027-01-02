@@ -35,7 +35,7 @@ async function renderWeeklyGame(params: PageProps["params"]) {
   if (read.kind === "failed") return <PageNotLoaded />;
   if (read.kind === "notFound" || !read.data.series.canUpdate) notFound();
 
-  const { name: groupName, timezone, series: weeklyGame } = read.data;
+  const { name: groupName, series: weeklyGame } = read.data;
   const t = await getTranslations();
 
   return (
@@ -46,7 +46,11 @@ async function renderWeeklyGame(params: PageProps["params"]) {
         </TypographyH1>
         <TypographyMuted className="wrap-anywhere">{groupName}</TypographyMuted>
       </div>
-      <ChangeWeeklyGame groupId={groupId} weeklyGame={weeklyGame} today={todayAt(timezone)} />
+      <ChangeWeeklyGame
+        groupId={groupId}
+        weeklyGame={weeklyGame}
+        today={todayAt(weeklyGame.timeZone)}
+      />
     </div>
   );
 }
