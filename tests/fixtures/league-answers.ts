@@ -19,7 +19,7 @@ import type { SeasonTableFragment } from "@/features/league/standings-table.gene
 import { answer } from "./graphql-mock";
 import {
   mockLeague,
-  mockSeason,
+  mockScheduleLeague,
   mockSeasonGame,
   mockSeasonGames,
   mockSeasonTable,
@@ -47,13 +47,7 @@ export function answerOwnTeams(next: NextFixture, teams: OwnTeamFragment[]) {
 }
 
 export function answerSchedulePage(next: NextFixture, teams: SeasonTeamFragment[]) {
-  const seasons = { edges: [{ node: mockSeason({ canUpdate: true }) }] };
-  next.onFetch(answer(LeaguePageDocument, () => ({ data: { league: mockLeague({ seasons }) } })));
-  next.onFetch(
-    answer(SchedulePageDocument, () => ({
-      data: { league: { season: { canPublishSchedule: true, divisions: [] } } },
-    })),
-  );
+  next.onFetch(answer(SchedulePageDocument, () => ({ data: { league: mockScheduleLeague() } })));
   answerSeasonTeams(next, () => teams);
 }
 

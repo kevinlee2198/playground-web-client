@@ -35,7 +35,7 @@ function type(label: string | RegExp, value: string) {
 }
 
 function pickPlace() {
-  type("Place", "Boston");
+  type("Where?", "Boston");
   fireEvent.click(screen.getByRole("option", { name: BOSTON_COMMON_LINE }));
 }
 
@@ -97,9 +97,7 @@ describe("the form", () => {
     type("Courts or fields", " North \nnorth\n\nSouth");
     type("Weeks", "3");
     await pickDay(/^No play on/, /January 28th/);
-    press("Add");
     await pickDay(/^No play on/, /January 21st/);
-    press("Add");
     press("Remove Tuesday, Jan 28, 2031");
     show();
 
@@ -116,6 +114,21 @@ describe("the form", () => {
         skipDates: ["2031-01-21"],
       },
     });
+  });
+
+  it("adds a day without play when it is chosen, not when the arrow keys pass it", async () => {
+    open();
+    press("No play on Pick a date");
+    await screen.findByRole("grid");
+    const passed = document.activeElement!;
+    fireEvent.keyDown(passed, { key: "ArrowRight" });
+    await waitFor(() => expect(passed).not.toHaveFocus());
+    expect(screen.queryByRole("list", { name: "No play on" })).toBeNull();
+    fireEvent.click(document.activeElement!);
+
+    const days = within(await screen.findByRole("list", { name: "No play on" }));
+    expect(days.getAllByRole("listitem")).toHaveLength(1);
+    expect(days.getByText("Wednesday, Jan 8, 2031")).toBeVisible();
   });
 
   it("has fields only at a place", async () => {

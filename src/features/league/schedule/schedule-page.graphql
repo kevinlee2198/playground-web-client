@@ -1,10 +1,24 @@
-query SchedulePage($leagueId: ID!, $seasonId: ID!) {
-  league(idOrSlug: $leagueId) {
-    season(id: $seasonId) {
-      canPublishSchedule: can(action: PUBLISH_SCHEDULE)
-      divisions {
-        id
-        canPublishSchedule: can(action: PUBLISH_SCHEDULE)
+query SchedulePage($id: ID!) {
+  league(idOrSlug: $id) {
+    id
+    name
+    timezone
+    currentSeason {
+      id
+    }
+    seasons(first: 100) {
+      edges {
+        node {
+          id
+          name
+          canUpdate: can(action: UPDATE)
+          canPublishSchedule: can(action: PUBLISH_SCHEDULE)
+          divisions {
+            id
+            name
+            canPublishSchedule: can(action: PUBLISH_SCHEDULE)
+          }
+        }
       }
     }
   }

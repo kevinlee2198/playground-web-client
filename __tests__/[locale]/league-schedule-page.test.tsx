@@ -1,14 +1,10 @@
 import { screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { LeaguePageDocument } from "@/features/league/league-page.generated";
 import { SeasonTeamsDocument } from "@/features/league/reads/season-teams.generated";
+import { SchedulePageDocument } from "@/features/league/schedule/schedule-page.generated";
 import {
-  SchedulePageDocument,
-  type SchedulePageQuery,
-} from "@/features/league/schedule/schedule-page.generated";
-import {
-  mockLeague,
-  mockSeason,
+  mockScheduleLeague,
+  mockScheduleSeason,
   mockSeasonTeam,
   mockSeasonTeams,
 } from "../../tests/fixtures/mock-data/league";
@@ -46,11 +42,8 @@ vi.mock("@/features/league/schedule/schedule", () => ({
 
 import SchedulePage from "@/app/[locale]/league/[id]/schedule/page";
 
-type AskedSeason = NonNullable<NonNullable<SchedulePageQuery["league"]>["season"]>;
-
-const NORTH = { id: "n", name: "North", canDelete: false };
-const SOUTH = { id: "s", name: "South", canDelete: false };
-const SPLIT = [NORTH, SOUTH];
+const NORTH = { id: "n", name: "North", canPublishSchedule: false };
+const SOUTH = { id: "s", name: "South", canPublishSchedule: false };
 
 const TEAMS = [
   mockSeasonTeam({ id: "1", name: "Reds", division: { id: "n" } }),
@@ -58,18 +51,9 @@ const TEAMS = [
   mockSeasonTeam({ id: "3", name: "Greens", division: { id: "s" } }),
 ];
 
-function answerWith({
-  league = mockLeague({ seasons: { edges: [{ node: mockSeason({ canUpdate: true }) }] } }),
-  asked = { canPublishSchedule: true, divisions: [] },
-  teams = TEAMS,
-}: {
-  league?: ReturnType<typeof mockLeague>;
-  asked?: AskedSeason;
-  teams?: typeof TEAMS;
-} = {}) {
+function answerWith({ league = mockScheduleLeague(), teams = TEAMS } = {}) {
   const answers = new Map<string, object>([
-    [LeaguePageDocument, { league }],
-    [SchedulePageDocument, { league: { season: asked } }],
+    [SchedulePageDocument, { league }],
     [SeasonTeamsDocument, { league: { season: mockSeasonTeams(teams) } }],
   ]);
   authExchange.mockImplementation(async (document: string) => ({
@@ -80,17 +64,9 @@ function answerWith({
 }
 
 function splitSeason(canPublishNorth: boolean) {
-  const season = mockSeason({ canUpdate: true, divisions: SPLIT });
-  answerWith({
-    league: mockLeague({ seasons: { edges: [{ node: season }] } }),
-    asked: {
-      canPublishSchedule: false,
-      divisions: [
-        { id: "n", canPublishSchedule: canPublishNorth },
-        { id: "s", canPublishSchedule: false },
-      ],
-    },
-  });
+  const divisions = [{ ...NORTH, canPublishSchedule: canPublishNorth }, SOUTH];
+  const season = mockScheduleSeason({ canPublishSchedule: false, divisions });
+  answerWith({ league: mockScheduleLeague([season]) });
 }
 
 async function open(address: { season?: string; division?: string } = {}) {
@@ -105,7 +81,7 @@ beforeEach(() => vi.resetAllMocks());
 
 describe("who gets the page", () => {
   it("is nobody who cannot change the season", async () => {
-    answerWith({ league: mockLeague() });
+    answerWith({ league: mockScheduleLeague([mockScheduleSeason({ canUpdate: false })]) });
     await expect(open()).rejects.toThrow("not found");
   });
 
@@ -116,18 +92,14 @@ describe("who gets the page", () => {
 });
 
 describe("the season", () => {
-  const seasons = {
-    edges: ["73", "72", "71"].map((id) => ({
-      node: mockSeason({ id, name: `Season ${id}`, canUpdate: true }),
-    })),
-  };
+  const seasons = ["73", "72", "71"].map((id) => mockScheduleSeason({ id, name: `Season ${id}` }));
 
   it.each([
     ["the one in the address", "71", { id: "72" }, "71"],
     ["the current one", undefined, { id: "72" }, "72"],
     ["the newest one", undefined, null, "73"],
   ])("is %s", async (_which, season, currentSeason, shown) => {
-    answerWith({ league: mockLeague({ seasons, currentSeason }) });
+    answerWith({ league: mockScheduleLeague(seasons, { currentSeason }) });
     await open({ season });
 
     expect(scheduleProps.mock.lastCall![0].seasonId).toBe(shown);
@@ -138,9 +110,8 @@ describe("the season", () => {
 describe("what can be made", () => {
   it("is a schedule for the whole season, from today at the league's place", async () => {
     answerWith({
-      league: mockLeague({
+      league: mockScheduleLeague([mockScheduleSeason({ divisions: [NORTH, SOUTH] })], {
         timezone: "Pacific/Kiritimati",
-        seasons: { edges: [{ node: mockSeason({ canUpdate: true, divisions: SPLIT }) }] },
       }),
     });
     await open({ division: "gone" });
@@ -176,7 +147,10 @@ describe("what can be made", () => {
     ["a division", () => splitSeason(false), { division: "n" }],
     [
       "a season without divisions",
-      () => answerWith({ asked: { canPublishSchedule: false, divisions: [] } }),
+      () =>
+        answerWith({
+          league: mockScheduleLeague([mockScheduleSeason({ canPublishSchedule: false })]),
+        }),
       {},
     ],
   ])("is nothing for %s that says no", async (_what, prepare, address) => {

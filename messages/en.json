@@ -1107,7 +1107,6 @@
       "startTimes": "Start times",
       "startTime": "Start time {number, number}",
       "addTime": "Add a time",
-      "place": "Place",
       "fields": "Courts or fields",
       "fieldsHint": "One per line. Without any, one game is played at a time.",
       "tooManyFields": "{max, number} is the most.",

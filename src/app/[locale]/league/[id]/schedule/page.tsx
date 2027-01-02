@@ -4,7 +4,6 @@ import { SignInState } from "@/components/playground/sign-in-state";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { TypographyH1, TypographyH2, TypographyMuted, TypographyP } from "@/components/ui/typography";
 import { CardLink } from "@/features/league/card-link";
-import { LeaguePageDocument } from "@/features/league/league-page.generated";
 import { loadSeasonTeams } from "@/features/league/reads/load-season-teams";
 import { Schedule } from "@/features/league/schedule/schedule";
 import { SchedulePageDocument } from "@/features/league/schedule/schedule-page.generated";
@@ -43,7 +42,7 @@ async function renderSchedule(
     params,
     searchParams,
   ]);
-  const read = await readFor("person", LeaguePageDocument, { id }, ({ league }) => league);
+  const read = await readFor("person", SchedulePageDocument, { id }, ({ league }) => league);
   if (read.kind === "signIn") return <SignInState />;
   if (read.kind === "failed") return <PageNotLoaded />;
   if (read.kind === "notFound") notFound();
@@ -54,15 +53,10 @@ async function renderSchedule(
 
   const division = season.divisions.find((one) => one.id === askedDivisionId);
   const ofSeason = { leagueId: league.id, seasonId: season.id };
-  const [asked, allTeams] = await Promise.all([
-    readFor("person", SchedulePageDocument, ofSeason, (data) => data.league?.season),
-    loadSeasonTeams({ ...ofSeason, forMembers: false }),
-  ]);
-  if (asked.kind !== "loaded" || allTeams.kind !== "loaded") return <PageNotLoaded />;
+  const allTeams = await loadSeasonTeams({ ...ofSeason, forMembers: false });
+  if (allTeams.kind !== "loaded") return <PageNotLoaded />;
 
-  const schedulable = division
-    ? asked.data.divisions.find((one) => one.id === division.id)
-    : asked.data;
+  const { canPublishSchedule } = division ?? season;
   const teams = division
     ? allTeams.data.filter((team) => team.division?.id === division.id)
     : allTeams.data;
@@ -70,7 +64,7 @@ async function renderSchedule(
   const seasonInAddress = `season=${season.id}`;
 
   let content: ReactNode;
-  if (schedulable?.canPublishSchedule && teams.length <= MAX_TEAMS) {
+  if (canPublishSchedule && teams.length <= MAX_TEAMS) {
     content = (
       <Schedule
         key={shownPart({ seasonId: season.id, divisionId: division?.id })}
@@ -80,7 +74,7 @@ async function renderSchedule(
         today={todayAt(league.timezone)}
       />
     );
-  } else if (!schedulable?.canPublishSchedule && !division && season.divisions.length > 0) {
+  } else if (!canPublishSchedule &&!division && season.divisions.length > 0) {
     content = (
       <section aria-labelledby="choose-division" className="space-y-4">
         <TypographyH2 id="choose-division" className="border-b-0 pb-0 text-xl">
@@ -101,7 +95,7 @@ async function renderSchedule(
     content = (
       <div className="space-y-4">
         <TypographyP>
-          {schedulable?.canPublishSchedule
+          {canPublishSchedule
             ? t("tooManyTeams", { teams: teams.length, max: MAX_TEAMS })
             : t("notNow")}
         </TypographyP>

@@ -10,6 +10,35 @@ import { usePositionNearby } from "./use-position-nearby";
 
 export const MAX_COURT_LENGTH = 50;
 
+interface PlaceFieldProps {
+  place: PickedPlace | null;
+  hint?: string | null;
+  onChange: (place: PickedPlace | null) => void;
+  readOnly: boolean;
+}
+
+export function PlaceField({ place, hint, onChange, readOnly }: PlaceFieldProps) {
+  const t = useTranslations("game.form");
+  const { near, look } = usePositionNearby();
+
+  return (
+    <Field onFocus={look}>
+      <FieldLabel htmlFor="place">{t("place")}</FieldLabel>
+      <LocationAutocomplete
+        id="place"
+        aria-describedby={hint ? "place-hint" : undefined}
+        allowsTyped
+        near={near}
+        value={place}
+        onSelect={onChange}
+        onClear={() => onChange(null)}
+        readOnly={readOnly}
+      />
+      {hint && <FieldDescription id="place-hint">{hint}</FieldDescription>}
+    </Field>
+  );
+}
+
 interface PlaceFieldsProps {
   place: PickedPlace | null;
   court: string;
@@ -30,7 +59,6 @@ export function PlaceFields({
   readOnly,
 }: PlaceFieldsProps) {
   const t = useTranslations("game.form");
-  const { near, look } = usePositionNearby();
 
   let hint: string | null = null;
   const isOwn = place && !place.venue && !place.mapPlaceId;
@@ -41,23 +69,15 @@ export function PlaceFields({
 
   return (
     <>
-      <Field onFocus={look}>
-        <FieldLabel htmlFor="place">{t("place")}</FieldLabel>
-        <LocationAutocomplete
-          id="place"
-          aria-describedby={hint ? "place-hint" : undefined}
-          allowsTyped
-          near={near}
-          value={place}
-          onSelect={onPlaceChange}
-          onClear={() => {
-            onPlaceChange(null);
-            onCourtChange("");
-          }}
-          readOnly={readOnly}
-        />
-        {hint && <FieldDescription id="place-hint">{hint}</FieldDescription>}
-      </Field>
+      <PlaceField
+        place={place}
+        hint={hint}
+        onChange={(changed) => {
+          onPlaceChange(changed);
+          if (!changed) onCourtChange("");
+        }}
+        readOnly={readOnly}
+      />
 
       {place && (
         <Field>

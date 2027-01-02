@@ -25,15 +25,14 @@ interface ScheduleProps {
 export function Schedule({ leagueId, seasonId, divisionId, teams, today }: ScheduleProps) {
   const t = useTranslations();
   const router = useRouter();
-  const [opened, setOpened] = useState<ScheduleValues>(() => ({
+  const [opened, setOpened] = useState<ScheduleValues>({
     firstDate: today,
     startTimes: ["19:00"],
     place: null,
     courts: "",
     weeks: 10,
-    skipDate: "",
     skipDates: [],
-  }));
+  });
   const [games, setGames] = useState<ScheduleDraftRowFragment[] | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [failure, setFailure] = useState<"signIn" | "failed" | null>(null);

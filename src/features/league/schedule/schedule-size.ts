@@ -1,4 +1,4 @@
-import { namesIn } from "../typed-names";
+import { firstDouble, namesIn } from "../typed-names";
 import type { ScheduleValues } from "./schedule-form";
 
 export function distinctTimes(times: string[]): string[] {
@@ -7,8 +7,7 @@ export function distinctTimes(times: string[]): string[] {
 
 export function distinctCourts(typed: string): string[] {
   const names = namesIn(typed);
-  const keys = names.map((name) => name.toLowerCase());
-  return names.filter((_, index) => keys.indexOf(keys[index]) === index);
+  return names.filter((name, index) => firstDouble([name], names.slice(0, index)) === null);
 }
 
 export function scheduleSize(

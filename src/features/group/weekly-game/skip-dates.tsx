@@ -1,5 +1,6 @@
 "use client";
 
+import { RemoveButton } from "@/components/playground/remove-button";
 import { Button } from "@/components/ui/button";
 import { FormDayField } from "@/components/ui/form-field";
 import { TypographyH2, TypographyMuted, TypographyP } from "@/components/ui/typography";
@@ -9,7 +10,6 @@ import { daysFrom } from "@/lib/days-from";
 import { focusHeading } from "@/lib/focus-heading";
 import { formatCalendarDay } from "@/lib/game-date";
 import { useForm } from "@tanstack/react-form";
-import { X } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 import { z } from "zod";
@@ -57,19 +57,14 @@ export function SkipDates({
             return (
               <li key={date} className="flex min-h-11 items-center justify-between gap-3">
                 <TypographyP>{day}</TypographyP>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t("common.actions.removePerson", { name: day })}
-                  className="-mr-2 min-h-11 min-w-11"
+                <RemoveButton
+                  name={day}
                   onClick={() =>
                     send((owner) => removeSkipDate(owner, { seriesId, date }), {
                       worked: () => focusHeading(TITLE_ID),
                     })
                   }
-                >
-                  <X aria-hidden="true" />
-                </Button>
+                />
               </li>
             );
           })}

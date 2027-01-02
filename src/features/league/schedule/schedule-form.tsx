@@ -1,9 +1,10 @@
-import { LocationAutocomplete } from "@/components/location/location-autocomplete";
 import { LoadError } from "@/components/playground/load-error";
+import { RemoveButton } from "@/components/playground/remove-button";
 import { Button } from "@/components/ui/button";
-import { Field, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
+import { Field, FieldLegend, FieldSet } from "@/components/ui/field";
 import {
   errorOf,
+  FormAddDayField,
   FormDayField,
   FormTextareaField,
   FormTextField,
@@ -15,13 +16,12 @@ import {
   InputRefused,
   showFirstComplaint,
 } from "@/features/game-page/form/game-form-fields";
-import { MAX_COURT_LENGTH } from "@/features/game-page/form/place-fields";
-import { usePositionNearby } from "@/features/game-page/form/use-position-nearby";
+import { MAX_COURT_LENGTH, PlaceField } from "@/features/game-page/form/place-fields";
 import { daysFrom } from "@/lib/days-from";
 import { formatStartAtPlace } from "@/lib/game-date";
 import type { PickedPlace } from "@/lib/place";
 import { useForm, useSelector, type AnyFieldApi } from "@tanstack/react-form";
-import { Plus, X } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useRef } from "react";
 import { z } from "zod";
@@ -30,7 +30,6 @@ import { distinctCourts, scheduleSize } from "./schedule-size";
 const MAX_START_TIMES = 8;
 const MAX_COURTS = 12;
 const MAX_WEEKS = 20;
-const SKIP_DATE = "skipDate";
 
 export interface ScheduleValues {
   firstDate: string;
@@ -38,7 +37,6 @@ export interface ScheduleValues {
   place: PickedPlace | null;
   courts: string;
   weeks: number | undefined;
-  skipDate: string;
   skipDates: string[];
 }
 
@@ -67,7 +65,6 @@ export function ScheduleForm({
 }: ScheduleFormProps) {
   const t = useTranslations();
   const format = useFormatter();
-  const { near, look } = usePositionNearby();
   const formRef = useRef<HTMLFormElement>(null);
   const addTimeRef = useRef<HTMLButtonElement>(null);
   const form = useForm({
@@ -77,7 +74,7 @@ export function ScheduleForm({
     onSubmitInvalid: () => showFirstComplaint(formRef.current),
   });
   const values = useSelector(form.store, (state) => state.values);
-  const { firstDate, place, skipDate, skipDates } = values;
+  const { firstDate, place } = values;
 
   const weeksRange = t("common.errors.numberRange", { min: 1, max: MAX_WEEKS });
   const weeksSchema = z.int(weeksRange).min(1, weeksRange).max(MAX_WEEKS, weeksRange);
@@ -94,16 +91,15 @@ export function ScheduleForm({
     const weeks = weeksSchema.safeParse(values.weeks).data;
     if (size.slots === 0 || weeks === undefined) return null;
 
-    const isOdd = teamCount % 2 === 1;
     const others = teamCount - 1;
-    const meets =
-      weeks >= (isOdd ? teamCount : others)
-        ? t("leagues.schedule.meets.everybody")
-        : t(isOdd ? "leagues.schedule.meets.odd" : "leagues.schedule.meets.even", {
-            weeks,
-            fewer: weeks - 1,
-            others,
-          });
+    const isOdd = teamCount % 2 === 1;
+    const weeksToMeetAll = isOdd ? teamCount : others;
+    let meets = t("leagues.schedule.meets.everybody");
+    if (weeks < weeksToMeetAll) {
+      meets = isOdd
+        ? t("leagues.schedule.meets.odd", { fewer: weeks - 1, weeks, others })
+        : t("leagues.schedule.meets.even", { weeks, others });
+    }
     return `${t("leagues.schedule.size", size)} ${meets}`;
   }
 
@@ -181,18 +177,11 @@ export function ScheduleForm({
         }}
       >
         {(field) => (
-          <Field onFocus={look}>
-            <FieldLabel htmlFor="place">{t("leagues.schedule.place")}</FieldLabel>
-            <LocationAutocomplete
-              id="place"
-              allowsTyped
-              near={near}
-              value={field.state.value}
-              onSelect={field.handleChange}
-              onClear={() => field.handleChange(null)}
-              readOnly={isLoading}
-            />
-          </Field>
+          <PlaceField
+            place={field.state.value}
+            onChange={field.handleChange}
+            readOnly={isLoading}
+          />
         )}
       </form.Field>
 
@@ -224,54 +213,38 @@ export function ScheduleForm({
         )}
       </form.Field>
 
-      <div className="space-y-2">
-        <div className="flex items-end gap-2">
-          <form.Field name={SKIP_DATE}>
-            {(field) => (
-              <FormDayField
-                field={field}
-                label={t("leagues.schedule.noPlayOn")}
-                readOnly={isLoading}
-                range={daysFrom(firstDate)}
-              />
-            )}
-          </form.Field>
-          <Button
-            variant="outline"
-            disabled={isLoading || !skipDate}
-            focusableWhenDisabled
-            onClick={() => {
-              form.setFieldValue("skipDates", [...new Set([...skipDates, skipDate])].toSorted());
-              form.setFieldValue(SKIP_DATE, "");
-            }}
-          >
-            {t("common.actions.add")}
-          </Button>
-        </div>
-        {skipDates.length > 0 ? (
-          <ul aria-label={t("leagues.schedule.noPlayOn")} className="space-y-1">
-            {skipDates.map((date) => {
-              const day = formatStartAtPlace(format, `${date}T00:00`, "day");
-              return (
-                <li key={date} className="flex min-h-11 items-center justify-between gap-3">
-                  <TypographyP>{day}</TypographyP>
-                  <RemoveButton
-                    name={day}
-                    disabled={isLoading}
-                    onClick={() => {
-                      form.setFieldValue(
-                        "skipDates",
-                        skipDates.filter((other) => other !== date),
-                      );
-                      document.getElementById(SKIP_DATE)?.focus();
-                    }}
-                  />
-                </li>
-              );
-            })}
-          </ul>
-        ) : null}
-      </div>
+      <form.Field name="skipDates">
+        {(field) => (
+          <div className="space-y-2">
+            <FormAddDayField
+              field={field}
+              label={t("leagues.schedule.noPlayOn")}
+              readOnly={isLoading}
+              range={daysFrom(firstDate)}
+            />
+            {field.state.value.length > 0 ? (
+              <ul aria-label={t("leagues.schedule.noPlayOn")} className="space-y-1">
+                {field.state.value.map((date) => {
+                  const day = formatStartAtPlace(format, `${date}T00:00`, "day");
+                  return (
+                    <li key={date} className="flex min-h-11 items-center justify-between gap-3">
+                      <TypographyP>{day}</TypographyP>
+                      <RemoveButton
+                        name={day}
+                        disabled={isLoading}
+                        onClick={() => {
+                          field.handleChange((dates) => dates.filter((other) => other !== date));
+                          document.getElementById(field.name)?.focus();
+                        }}
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+          </div>
+        )}
+      </form.Field>
 
       <div className="space-y-4">
         <Consequence>{whatItMeans()}</Consequence>
@@ -328,28 +301,5 @@ function StartTimeField({ field, label, readOnly, onRemove }: StartTimeFieldProp
       </div>
       {error.sentence}
     </Field>
-  );
-}
-
-interface RemoveButtonProps {
-  name: string;
-  disabled: boolean;
-  onClick: () => void;
-}
-
-function RemoveButton({ name, disabled, onClick }: RemoveButtonProps) {
-  const t = useTranslations("common.actions");
-
-  return (
-    <Button
-      variant="ghost"
-      size="icon"
-      aria-label={t("removePerson", { name })}
-      className="-mr-2 min-h-11 min-w-11"
-      disabled={disabled}
-      onClick={onClick}
-    >
-      <X aria-hidden="true" />
-    </Button>
   );
 }

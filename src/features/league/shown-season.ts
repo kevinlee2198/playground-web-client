@@ -1,11 +1,12 @@
-import type { LeaguePageQuery } from "./league-page.generated";
+interface LeagueWithSeasons<TSeason> {
+  currentSeason: { id: string } | null;
+  seasons: { edges: { node: TSeason }[] };
+}
 
-type League = NonNullable<LeaguePageQuery["league"]>;
-
-export function shownSeason(
-  { currentSeason, seasons: { edges } }: Pick<League, "currentSeason" | "seasons">,
+export function shownSeason<TSeason extends { id: string }>(
+  { currentSeason, seasons: { edges } }: LeagueWithSeasons<TSeason>,
   askedId: string | string[] | undefined,
-) {
+): TSeason | undefined {
   const shownId = askedId || (currentSeason?.id ?? edges[0]?.node.id);
   return edges.find(({ node }) => node.id === shownId)?.node;
 }

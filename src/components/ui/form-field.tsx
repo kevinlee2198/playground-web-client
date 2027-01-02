@@ -503,3 +503,18 @@ export function FormDayField(props: DateFieldProps & { range: DayRange }) {
     />
   );
 }
+
+export function FormAddDayField(props: DateFieldProps & { range: DayRange }) {
+  const t = useTranslations("common.labels");
+  const { field } = props;
+  const days: string[] = field.state.value;
+
+  return (
+    <CalendarField
+      {...props}
+      day=""
+      shownValue={() => t("pickDate")}
+      onDayPick={(day) => field.handleChange([...new Set([...days, day])].toSorted())}
+    />
+  );
+}
