@@ -9,6 +9,10 @@ export function pickedVenue(venue: OwnPlaceInput & { id: string }): PickedPlace 
   return { ...venue, venue };
 }
 
+export function isOwnPlace({ venue, mapPlaceId }: PickedPlace): boolean {
+  return !venue && !mapPlaceId;
+}
+
 export function formatAddress({ street, city, state, postalCode, country }: AddressInput): string {
   return [street, city, state, postalCode, country].filter(Boolean).join(", ");
 }

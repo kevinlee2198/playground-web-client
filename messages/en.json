@@ -32,7 +32,8 @@
       "leaving": "Leaving…",
       "uploading": "Uploading…",
       "searching": "Searching…",
-      "sending": "Sending…"
+      "sending": "Sending…",
+      "publishing": "Publishing…"
     },
     "labels": {
       "owner": "Owner",
@@ -1125,7 +1126,10 @@
         "title": "Proposed schedule",
         "description": "Nothing is saved yet. The home team comes first.",
         "back": "Back to the form",
-        "free": "Free: {team}"
+        "free": "Free: {team}",
+        "publish": "Publish the schedule",
+        "tellsEverybody": "Everybody else on a team gets one message.",
+        "hasStarted": "The first evening has already started. Go back to the form and choose a later day or time."
       }
     },
     "newSeason": "New season",
@@ -1845,7 +1849,7 @@
         "strangersQuestion": "Can I play with strangers?",
         "strangersAnswer": "Yes. Anyone can join a pickup game that everyone can see, unless you let people join only by invitation. You can also show it only to the people in it.",
         "intramuralQuestion": "Do you support intramural leagues?",
-        "intramuralAnswer": "Not yet, but it\u2019s coming. We\u2019re working on league support so you can run your own season with standings, schedules, and bragging rights.",
+        "intramuralAnswer": "Yes. Start a league, add your teams, and make the schedule for the whole season in one go. The table fills itself in from confirmed results. Bragging rights included.",
         "dataQuestion": "What happens to my stats?",
         "dataAnswer": "They\u2019re yours forever. Every game, every stat, every highlight \u2014 all saved to your profile. Build your legacy one pickup game at a time."
       }

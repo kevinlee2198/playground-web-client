@@ -115,6 +115,18 @@ mutation RemoveDivision($divisionId: ID!) {
   }
 }
 
+mutation PublishSchedule($input: PublishScheduleInput!) {
+  publishSchedule(input: $input) {
+    __typename
+    ... on RefusedError {
+      reference
+    }
+    ... on InputError {
+      reference
+    }
+  }
+}
+
 mutation UpdateTeam($input: UpdateLeagueTeamInput!) {
   updateLeagueTeam(input: $input) {
     __typename

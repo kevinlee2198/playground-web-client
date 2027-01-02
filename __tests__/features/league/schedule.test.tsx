@@ -1,23 +1,44 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { publishSchedule as PublishSchedule } from "@/features/league/actions";
 import type { readScheduleDraft as ReadScheduleDraft } from "@/features/league/reads/read-schedule-draft";
-import { mockDraftGame } from "../../../tests/fixtures/mock-data/league";
-import { BOSTON_COMMON_LINE } from "../../helpers/location-search";
+import { mockDraftGame, mockSeasonTeam } from "../../../tests/fixtures/mock-data/league";
+import {
+  bostonCommon,
+  BOSTON_COMMON_LINE,
+  found,
+  searchAnswers,
+} from "../../helpers/location-search";
 import { pickDay } from "../../helpers/pick-day";
 import { renderWithMessages } from "../../helpers/render-with-messages";
 
-const { readScheduleDraft, refresh } = vi.hoisted(() => ({
+const { publishSchedule, readScheduleDraft, refresh, replace, say } = vi.hoisted(() => ({
+  publishSchedule: vi.fn<typeof PublishSchedule>(),
   readScheduleDraft: vi.fn<typeof ReadScheduleDraft>(),
   refresh: vi.fn(),
+  replace: vi.fn(),
+  say: vi.fn(),
 }));
 
 vi.mock("@/features/league/reads/read-schedule-draft", () => ({ readScheduleDraft }));
-vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ refresh }) }));
+vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ refresh, replace }) }));
+vi.mock("@/features/league/actions", () => ({ publishSchedule }));
+vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" }));
+vi.mock("@/components/ui/toast", () => ({ toast: { add: say } }));
 vi.mock("@/components/location/use-location-search", () => import("../../helpers/location-search"));
 
+import { FocusOnArrival } from "@/components/playground/arrival";
 import { Schedule } from "@/features/league/schedule/schedule";
 
 const TODAY = "2031-01-07";
+
+function draft(games = [mockDraftGame("Reds", "Blues")], teams = ["Reds", "Blues"]) {
+  return {
+    kind: "loaded" as const,
+    data: { games, teams: teams.map((name) => mockSeasonTeam({ id: `team-${name}`, name })) },
+  };
+}
 
 function open(teamCount = 2, divisionId?: string) {
   const names = ["Reds", "Blues", "Greens"];
@@ -36,7 +57,7 @@ function type(label: string | RegExp, value: string) {
 
 function pickPlace() {
   type("Where?", "Boston");
-  fireEvent.click(screen.getByRole("option", { name: BOSTON_COMMON_LINE }));
+  fireEvent.mouseDown(screen.getByRole("option", { name: BOSTON_COMMON_LINE }));
 }
 
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
@@ -53,7 +74,7 @@ function addTimes(...times: string[]) {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${TODAY}T12:00:00Z`) });
-  readScheduleDraft.mockResolvedValue({ kind: "loaded", data: [mockDraftGame("Reds", "Blues")] });
+  readScheduleDraft.mockResolvedValue(draft());
   return () => vi.useRealTimers();
 });
 
@@ -143,6 +164,20 @@ describe("the form", () => {
     expect(screen.getByLabelText("Start time 2")).toHaveClass("not-focus-within:text-transparent");
   });
 
+  it.each([
+    ["an own place", {}, true],
+    ["a place from the map", { mapPlaceId: "map-1" }, false],
+  ])("warns about a public address or not, for %s", (_what, changes, isSaid) => {
+    searchAnswers({ answer: found([{ ...bostonCommon, ...changes }]) });
+    open();
+    pickPlace();
+
+    expect(
+      screen.queryByText("Everyone who can see this game can see this address until the game is over.") !== null,
+    ).toBe(isSaid);
+    searchAnswers();
+  });
+
   it("has fields only at a place", async () => {
     open();
     expect(fields()).toBeNull();
@@ -218,15 +253,18 @@ describe("the form", () => {
 });
 
 describe("the answer", () => {
-  it("is shown by evening, with the team that is free", async () => {
-    readScheduleDraft.mockResolvedValue({
-      kind: "loaded",
-      data: [
-        mockDraftGame("Reds", "Blues", { localStart: "2031-01-07T19:00", court: "North" }),
-        mockDraftGame("Greens", "Reds", { localStart: "2031-01-14T20:30" }),
-      ],
-    });
-    open(3);
+  it("is shown by evening, with the team that is free, and without one that has left", async () => {
+    readScheduleDraft.mockResolvedValue(
+      draft(
+        [
+          mockDraftGame("Reds", "Blues", { localStart: "2031-01-07T19:00", court: "North" }),
+          mockDraftGame("Greens", "Reds", { localStart: "2031-01-14T20:30" }),
+        ],
+        ["Reds", "Blues", "Greens"],
+      ),
+    );
+    open(4);
+    addTimes("20:30");
     show();
 
     const first = await screen.findByRole("region", { name: "Tuesday, Jan 7, 2031" });
@@ -290,7 +328,7 @@ describe("the answer", () => {
   it.each([
     [
       "none because the teams changed",
-      { kind: "loaded" as const, data: [] },
+      draft([]),
       "That doesn't fit: the teams have changed. This page now shows the latest.",
     ],
     [
@@ -306,5 +344,154 @@ describe("the answer", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(sentence);
     expect(refresh).toHaveBeenCalledOnce();
     expect(screen.getByRole("button", { name: "Show me the schedule" })).toBeEnabled();
+  });
+});
+
+describe("Publish", () => {
+  const worked = { kind: "worked", data: { __typename: "PublishScheduleResponse" } } as const;
+  const publish = () => press("Publish the schedule");
+
+  async function openDraft(divisionId?: string) {
+    open(2, divisionId);
+    pickPlace();
+    type("Courts or fields", "North");
+    show();
+    await screen.findByRole("heading", { name: "Proposed schedule" });
+  }
+
+  const page = (content: ReactNode) => (
+    <main id="main-content">
+      <FocusOnArrival />
+      <h1>Make the schedule</h1>
+      {content}
+    </main>
+  );
+
+  async function openDraftOnPage() {
+    const teams = ["Reds", "Blues"].map((name) => ({ id: `team-${name}`, name }));
+    const rendered = renderWithMessages(
+      page(<Schedule leagueId="7" seasonId="71" teams={teams} today={TODAY} />),
+    );
+    show();
+    await screen.findByRole("heading", { name: "Proposed schedule" });
+    return rendered;
+  }
+
+  function refuseWith(__typename: "RefusedError" | "InputError") {
+    publishSchedule.mockResolvedValueOnce({
+      kind: "refused",
+      error: { __typename, reference: "reference-1" },
+    });
+  }
+
+  it("sends the games as shown, at the form's place, and moves on to the division's games", async () => {
+    publishSchedule.mockResolvedValue(worked);
+    readScheduleDraft.mockResolvedValue(
+      draft([
+        mockDraftGame("Reds", "Blues", { court: "North" }),
+        mockDraftGame("Blues", "Reds", { localStart: "2031-01-14T20:30", court: "North" }),
+      ]),
+    );
+    await openDraft("n");
+    expect(screen.getByText("Everybody else on a team gets one message.")).toBeVisible();
+    publish();
+
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledExactlyOnceWith("/league/7?season=71&division=n"),
+    );
+    const [away, home] = ["team-Blues", "team-Reds"];
+    expect(publishSchedule).toHaveBeenCalledExactlyOnceWith("alice", {
+      seasonId: "71",
+      divisionId: "n",
+      place: { own: bostonCommon },
+      games: [
+        { homeTeamId: home, awayTeamId: away, localStart: "2031-01-07T19:00", court: "North" },
+        { homeTeamId: away, awayTeamId: home, localStart: "2031-01-14T20:30", court: "North" },
+      ],
+    });
+  });
+
+  it("sends no division, place or court where there is none", async () => {
+    publishSchedule.mockResolvedValue(worked);
+    open();
+    show();
+    await screen.findByRole("heading", { name: "Proposed schedule" });
+    publish();
+
+    await waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith("/league/7?season=71"));
+    const [, input] = publishSchedule.mock.lastCall!;
+    expect(input.divisionId).toBeUndefined();
+    expect(input.place).toBeUndefined();
+    expect(input.games[0].court).toBeNull();
+  });
+
+  it("says that it is under way, and nothing else can be pressed meanwhile", async () => {
+    const { promise, resolve } = Promise.withResolvers<typeof worked>();
+    publishSchedule.mockReturnValue(promise);
+    await openDraft();
+    publish();
+    fireEvent.click(await screen.findByRole("button", { name: "Publishing…" }));
+    press("Back to the form");
+    await act(async () => {});
+
+    expect(publishSchedule).toHaveBeenCalledOnce();
+    expect(screen.getByRole("heading", { name: "Proposed schedule" })).toBeVisible();
+    await act(async () => resolve(worked));
+  });
+
+  it("gives way to the form, filled in as before, when it is refused", async () => {
+    refuseWith("RefusedError");
+    await openDraft();
+    publish();
+
+    await waitFor(() =>
+      expect(screen.getByRole("form", { name: "Make the schedule" })).toHaveFocus(),
+    );
+    expect(fields()).toHaveValue("North");
+    expect(say).toHaveBeenCalledExactlyOnceWith({
+      title: "That's no longer possible. This page now shows the latest.",
+      type: "error",
+    });
+  });
+
+  it("leaves the focus on the page's title when the refreshed page has no form", async () => {
+    refuseWith("RefusedError");
+    const { rerender } = await openDraftOnPage();
+    publish();
+    await waitFor(() =>
+      expect(screen.getByRole("form", { name: "Make the schedule" })).toHaveFocus(),
+    );
+    rerender(page(null));
+
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
+  });
+
+  it("says what to do about a start in the past, and keeps the schedule and the form", async () => {
+    refuseWith("InputError");
+    await openDraft();
+    publish();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The first evening has already started. Go back to the form and choose a later day or time.",
+    );
+    expect(say).not.toHaveBeenCalled();
+    press("Back to the form");
+    expect(fields()).toHaveValue("North");
+  });
+
+  it("can be pressed again when it failed", async () => {
+    publishSchedule.mockResolvedValueOnce({ kind: "failed" }).mockResolvedValueOnce(worked);
+    await openDraft();
+    publish();
+    await waitFor(() =>
+      expect(say).toHaveBeenCalledWith({
+        title: "Something went wrong. Try again.",
+        type: "error",
+      }),
+    );
+    expect(replace).not.toHaveBeenCalled();
+    publish();
+
+    await waitFor(() => expect(replace).toHaveBeenCalledOnce());
   });
 });
