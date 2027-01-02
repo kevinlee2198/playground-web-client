@@ -11,7 +11,6 @@ export async function loadScheduleDraft(variables: ScheduleDraftQueryVariables) 
   );
   if (games.kind !== "loaded") return games;
 
-  // With one evening only, a team that is free is in none of the games.
   const { leagueId, seasonId, input } = variables;
   const teams = await loadSeasonTeams({ leagueId, seasonId, forMembers: false });
   if (teams.kind !== "loaded") return teams;
