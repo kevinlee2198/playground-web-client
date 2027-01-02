@@ -1,5 +1,6 @@
 "use client";
 
+import { useFocusTitleWhenGone } from "@/hooks/use-focus-title-when-gone";
 import { useRouter } from "@/i18n/navigation";
 import { focusHeading } from "@/lib/focus-heading";
 import { useTranslations } from "next-intl";
@@ -24,6 +25,7 @@ interface ScheduleProps {
 export function Schedule({ leagueId, seasonId, divisionId, teams, today }: ScheduleProps) {
   const t = useTranslations();
   const router = useRouter();
+  const partRef = useFocusTitleWhenGone();
   const [opened, setOpened] = useState<ScheduleValues>({
     firstDate: today,
     startTimes: ["19:00"],
@@ -80,37 +82,37 @@ export function Schedule({ leagueId, seasonId, divisionId, teams, today }: Sched
     router.refresh();
   }
 
-  if (draft) {
-    return (
-      <ScheduleDraft
-        headingId={DRAFT_ID}
-        leagueId={leagueId}
-        seasonId={seasonId}
-        divisionId={divisionId}
-        place={opened.place}
-        {...draft}
-        onBack={() => {
-          flushSync(() => setDraft(null));
-          focusHeading(FORM_ID);
-        }}
-      />
-    );
-  }
-
   return (
-    <ScheduleForm
-      id={FORM_ID}
-      opened={opened}
-      today={today}
-      teamCount={teams.length}
-      isLoading={isLoading}
-      failure={failure}
-      problem={problem}
-      onEdit={() => {
-        setFailure(null);
-        setProblem(null);
-      }}
-      onShow={show}
-    />
+    <div ref={partRef}>
+      {draft ? (
+        <ScheduleDraft
+          headingId={DRAFT_ID}
+          leagueId={leagueId}
+          seasonId={seasonId}
+          divisionId={divisionId}
+          place={opened.place}
+          {...draft}
+          onBack={() => {
+            flushSync(() => setDraft(null));
+            focusHeading(FORM_ID);
+          }}
+        />
+      ) : (
+        <ScheduleForm
+          id={FORM_ID}
+          opened={opened}
+          today={today}
+          teamCount={teams.length}
+          isLoading={isLoading}
+          failure={failure}
+          problem={problem}
+          onEdit={() => {
+            setFailure(null);
+            setProblem(null);
+          }}
+          onShow={show}
+        />
+      )}
+    </div>
   );
 }

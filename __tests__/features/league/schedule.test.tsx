@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { publishSchedule as PublishSchedule } from "@/features/league/actions";
 import type { readScheduleDraft as ReadScheduleDraft } from "@/features/league/reads/read-schedule-draft";
@@ -22,6 +23,7 @@ vi.mock("@/components/auth/page-person", () => ({ usePageSubject: () => "alice" 
 vi.mock("@/components/ui/toast", () => ({ toast: { add: say } }));
 vi.mock("@/components/location/use-location-search", () => import("../../helpers/location-search"));
 
+import { FocusOnArrival } from "@/components/playground/arrival";
 import { Schedule } from "@/features/league/schedule/schedule";
 
 const TODAY = "2031-01-07";
@@ -338,6 +340,24 @@ describe("Publish", () => {
     await screen.findByRole("heading", { name: "Proposed schedule" });
   }
 
+  const page = (content: ReactNode) => (
+    <main id="main-content">
+      <FocusOnArrival />
+      <h1>Make the schedule</h1>
+      {content}
+    </main>
+  );
+
+  async function openDraftOnPage() {
+    const teams = ["Reds", "Blues"].map((name) => ({ id: `team-${name}`, name }));
+    const rendered = renderWithMessages(
+      page(<Schedule leagueId="7" seasonId="71" teams={teams} today={TODAY} />),
+    );
+    show();
+    await screen.findByRole("heading", { name: "Proposed schedule" });
+    return rendered;
+  }
+
   function refuseWith(__typename: "RefusedError" | "InputError") {
     publishSchedule.mockResolvedValueOnce({
       kind: "refused",
@@ -413,6 +433,18 @@ describe("Publish", () => {
       title: "That's no longer possible. This page now shows the latest.",
       type: "error",
     });
+  });
+
+  it("leaves the focus on the page's title when the refreshed page has no form", async () => {
+    refuseWith("RefusedError");
+    const { rerender } = await openDraftOnPage();
+    publish();
+    await waitFor(() =>
+      expect(screen.getByRole("form", { name: "Make the schedule" })).toHaveFocus(),
+    );
+    rerender(page(null));
+
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
   });
 
   it("says what to do about a start in the past, and keeps the schedule and the form", async () => {
