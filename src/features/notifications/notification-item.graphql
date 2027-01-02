@@ -45,7 +45,11 @@ fragment NotificationEntry on Notification {
   }
   ... on GamesChangedNotification {
     group {
+      id
       name
+    }
+    newSeries {
+      id
     }
     games {
       ...ChangedGame

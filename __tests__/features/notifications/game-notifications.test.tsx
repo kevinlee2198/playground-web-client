@@ -118,7 +118,8 @@ function gamesChanged(
     id: "notif-7",
     isRead: false,
     createdDate: new Date().toISOString(),
-    group: { name: "Tuesday Hoops" },
+    group: { id: "group-1", name: "Tuesday Hoops" },
+    newSeries: null,
     games: [
       { ...sunday, gameStatus: GameStatus.SCHEDULED },
       {
@@ -347,6 +348,19 @@ describe("GamesChangedNotification", () => {
     expect(screen.getByText("Tuesday Hoops").parentElement).toHaveTextContent(
       "A game of Tuesday Hoops has changed",
     );
+  });
+
+  it("says that the weekly game has other days, and leads to the group and to each game", () => {
+    renderItem(gamesChanged({ newSeries: { id: "series-2" } }));
+
+    expect(screen.getByText("Tuesday Hoops").parentElement).toHaveTextContent(
+      "The weekly game of Tuesday Hoops has other days now",
+    );
+    expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+      "/group/group-1",
+      "/game/42",
+      "/game/43",
+    ]);
   });
 
   it("still says so without a group and without a game to open", () => {
