@@ -13,11 +13,13 @@ import {
 } from "@/features/league/reads/season-games.generated";
 import type { SeasonGameFragment } from "@/features/league/season-games.generated";
 import type { SeasonTeamFragment } from "@/features/league/season-teams.generated";
+import { SchedulePageDocument } from "@/features/league/schedule/schedule-page.generated";
 import { TeamPageDocument, TeamRecordsDocument } from "@/features/league/team-page.generated";
 import type { SeasonTableFragment } from "@/features/league/standings-table.generated";
 import { answer } from "./graphql-mock";
 import {
   mockLeague,
+  mockScheduleLeague,
   mockSeasonGame,
   mockSeasonGames,
   mockSeasonTable,
@@ -42,6 +44,11 @@ export function answerOwnTeams(next: NextFixture, teams: OwnTeamFragment[]) {
       optional: true,
     }),
   );
+}
+
+export function answerSchedulePage(next: NextFixture, teams: SeasonTeamFragment[]) {
+  next.onFetch(answer(SchedulePageDocument, () => ({ data: { league: mockScheduleLeague() } })));
+  answerSeasonTeams(next, () => teams);
 }
 
 export function answerTeam(next: NextFixture, overrides?: Parameters<typeof mockTeam>[0]) {

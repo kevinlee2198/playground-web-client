@@ -27,7 +27,7 @@ const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const CLOCK_OPTIONS: DateTimeFormatOptions = { hour: "numeric", minute: "2-digit" };
 
 export function isDateOnly(
-  game: Pick<GameDateSource, "startDay">,
+  game: Partial<Pick<GameDateSource, "startDay">>,
 ): game is { startDay: string } {
   return game.startDay != null;
 }
@@ -168,6 +168,14 @@ export function formatDayOfGame(
   { localStart }: Pick<GamePlan, "localStart">,
 ): string {
   return formatAsWritten(format, localStart, { month: "long", day: "numeric" });
+}
+
+export function formatStartAtPlace(
+  format: GameDateFormatter,
+  localStart: string,
+  style: "day" | "clock",
+): string {
+  return formatAsWritten(format, localStart, style === "day" ? DAY_OPTIONS.day : CLOCK_OPTIONS);
 }
 
 export function monthNames(format: GameDateFormatter): string[] {

@@ -5,6 +5,8 @@ import type { SeasonGamesQuery } from "@/features/league/reads/season-games.gene
 import type { SeasonTeamsQuery } from "@/features/league/reads/season-teams.generated";
 import type { SeasonGameFragment } from "@/features/league/season-games.generated";
 import type { SeasonTeamFragment } from "@/features/league/season-teams.generated";
+import type { ScheduleDraftRowFragment } from "@/features/league/schedule/schedule-draft.generated";
+import type { SchedulePageQuery } from "@/features/league/schedule/schedule-page.generated";
 import type {
   SeasonTableFragment,
   StandingsRowFragment,
@@ -47,6 +49,34 @@ export function mockSeason(overrides: Partial<Season> = {}): Season {
     canAddTeams: false,
     canAddDivisions: false,
     divisions: [],
+    ...overrides,
+  };
+}
+
+type ScheduleLeague = NonNullable<SchedulePageQuery["league"]>;
+type ScheduleSeason = ScheduleLeague["seasons"]["edges"][number]["node"];
+
+export function mockScheduleSeason(overrides: Partial<ScheduleSeason> = {}): ScheduleSeason {
+  return {
+    id: "71",
+    name: "Autumn 2026",
+    canUpdate: true,
+    canPublishSchedule: true,
+    divisions: [],
+    ...overrides,
+  };
+}
+
+export function mockScheduleLeague(
+  seasons: ScheduleSeason[] = [mockScheduleSeason()],
+  overrides: Partial<ScheduleLeague> = {},
+): ScheduleLeague {
+  return {
+    id: "7",
+    name: "Autumn League",
+    timezone: "America/New_York",
+    currentSeason: { id: "71" },
+    seasons: { edges: seasons.map((node) => ({ node })) },
     ...overrides,
   };
 }
@@ -155,6 +185,20 @@ export function mockSeasonGames(
   return {
     edges: games.map((node) => ({ node })),
     pageInfo: { hasNextPage: endCursor !== null, endCursor },
+  };
+}
+
+export function mockDraftGame(
+  home: string,
+  away: string,
+  overrides: Partial<ScheduleDraftRowFragment> = {},
+): ScheduleDraftRowFragment {
+  return {
+    homeTeam: { id: `team-${home}`, name: home },
+    awayTeam: { id: `team-${away}`, name: away },
+    localStart: "2031-01-07T19:00",
+    court: null,
+    ...overrides,
   };
 }
 

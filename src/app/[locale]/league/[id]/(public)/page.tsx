@@ -7,6 +7,7 @@ import { loadSeasonTeams } from "@/features/league/reads/load-season-teams";
 import { DivisionSelect } from "@/features/league/division-select";
 import { ownDivisionsFirst } from "@/features/league/own-divisions-first";
 import { shownPart } from "@/features/league/shown-part";
+import { shownSeason } from "@/features/league/shown-season";
 import { ChoiceLoading } from "@/components/playground/choice-loading";
 import { SeasonPartSkeleton } from "@/features/league/season-part-skeleton";
 import { SeasonSelect } from "@/features/league/season-select";
@@ -118,8 +119,7 @@ async function renderLeague(
 
   const league = read.data;
   const seasons = league.seasons.edges.map(({ node }) => node);
-  const shownSeasonId = askedSeasonId || (league.currentSeason?.id ?? seasons[0]?.id);
-  const season = seasons.find((one) => one.id === shownSeasonId);
+  const season = shownSeason(league, askedSeasonId);
   if (askedSeasonId && !season) notFound();
   const seesPeople = league.viewerMember !== null || league.canAddMember;
   const ownTeams: OwnTeamsRead =

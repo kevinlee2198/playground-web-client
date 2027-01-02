@@ -23,6 +23,7 @@ const PAGES: Record<string, Needs | { neither: string }> = {
   "[locale]/join/[token]/page.tsx": "anyone",
   "[locale]/league/[id]/(public)/page.tsx": "anyone",
   "[locale]/league/[id]/(public)/team/[teamId]/page.tsx": "anyone",
+  "[locale]/league/[id]/schedule/page.tsx": "person",
   "[locale]/league/new/page.tsx": "person",
   "[locale]/reports/page.tsx": "anyone",
   "[locale]/reports/[id]/page.tsx": "anyone",
@@ -135,7 +136,7 @@ describe("the pages of the app", () => {
 describe("the loading files of the app", () => {
   const abovePersonPages = globSync("**/loading.tsx", { cwd: APP_DIR }).filter(isAbovePersonPage);
 
-  it("stand above a page for a person in both ways to a new game, the games, the groups, a new league and the settings", () => {
+  it("stand above a page for a person in both ways to a new game, the games, the groups, a schedule, a new league and the settings", () => {
     expect(abovePersonPages.sort()).toEqual([
       "[locale]/game/(plan)/loading.tsx",
       "[locale]/game/played/loading.tsx",
@@ -143,6 +144,7 @@ describe("the loading files of the app", () => {
       "[locale]/group/[id]/loading.tsx",
       "[locale]/group/[id]/weekly-game/loading.tsx",
       "[locale]/group/new/loading.tsx",
+      "[locale]/league/[id]/schedule/loading.tsx",
       "[locale]/league/new/loading.tsx",
       "[locale]/settings/loading.tsx",
     ]);

@@ -1,0 +1,9 @@
+query ScheduleDraft($leagueId: ID!, $seasonId: ID!, $input: ScheduleDraftInput!) {
+  league(idOrSlug: $leagueId) {
+    season(id: $seasonId) {
+      scheduleDraft(input: $input) {
+        ...ScheduleDraftRow
+      }
+    }
+  }
+}

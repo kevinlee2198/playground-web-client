@@ -3,6 +3,7 @@ import { buttonVariants } from "@/components/ui/button-variants";
 import { GameCardGrid } from "@/features/game/game-card-grid";
 import { GroupStatus } from "@/graphql/enums.generated";
 import { Link } from "@/i18n/navigation";
+import { todayAt } from "@/lib/today-at";
 import { getTranslations } from "next-intl/server";
 import { ComingGames } from "./coming-games";
 import { groupGameLists } from "./group-game-lists";
@@ -11,7 +12,6 @@ import { NoGames } from "./no-games";
 import { loadGroupDates } from "./reads/load-group-dates";
 import { loadGroupGames } from "./reads/load-group-games";
 import { loadWeeklyGames } from "./reads/load-weekly-games";
-import { todayAt } from "./today-at";
 
 export interface GroupPartProps {
   group: NonNullable<GroupPageQuery["group"]>;

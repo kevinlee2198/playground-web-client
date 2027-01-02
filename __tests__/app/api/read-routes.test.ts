@@ -14,7 +14,11 @@ import { mockMyGroups } from "../../../tests/fixtures/mock-data/group-page";
 import { mockGroupGamesOfDay, mockGroupPeople } from "../../../tests/fixtures/mock-data/groups";
 import { mockMembers } from "../../../tests/fixtures/mock-data/members";
 import { mockDecision } from "../../../tests/fixtures/mock-data/reports";
-import { mockMyLeagues, mockSeasonGames } from "../../../tests/fixtures/mock-data/league";
+import {
+  mockDraftGame,
+  mockMyLeagues,
+  mockSeasonGames,
+} from "../../../tests/fixtures/mock-data/league";
 
 let keycloak: KeycloakStub;
 let signedIn: CookieJar;
@@ -87,6 +91,7 @@ it.each([
   ["notifications", () => import("@/app/api/read/notifications/route")],
   ["report-decisions", () => import("@/app/api/read/report-decisions/route")],
   ["reported-file", () => import("@/app/api/read/reported-file/route")],
+  ["schedule-draft", () => import("@/app/api/read/schedule-draft/route")],
 ])(
   "%s asks for a sign-in and sends nothing when there is no session",
   async (path, load) => {
@@ -131,6 +136,7 @@ const members = {
 const myLeagues = mockMyLeagues();
 const myGroups = mockMyGroups();
 const noGames = buildConnection([]);
+const scheduleDraft = [mockDraftGame("Reds", "Blues")];
 const reportDecisions = buildConnection([mockDecision()]);
 const mutualFollows = {
   edges: [{ node: { id: "11", username: "ada", displayName: "Ada", profilePicture: null } }],
@@ -216,6 +222,14 @@ it.each([
     list: notAnswered,
     asksFor:
       "($gameId:ID!$after:String){game(id:$gameId){answers{notAnswered(first:20 after:$after){",
+  },
+  {
+    path: "schedule-draft",
+    load: () => import("@/app/api/read/schedule-draft/route"),
+    variables: { leagueId: "7", seasonId: "71", input: { weeks: 10 } },
+    data: { league: { season: { scheduleDraft } } },
+    list: scheduleDraft,
+    asksFor: "{league(idOrSlug:$leagueId){season(id:$seasonId){scheduleDraft(input:$input){",
   },
   {
     path: "chat-messages",
