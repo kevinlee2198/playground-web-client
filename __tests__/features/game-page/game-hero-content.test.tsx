@@ -25,7 +25,7 @@ describe("GameHeroContent status", () => {
   it("names a known status and describes it to a screen reader", () => {
     renderStatus(GameStatus.COMPLETE);
 
-    expect(screen.getByLabelText("Game finished, final score")).toHaveTextContent("Final");
+    expect(screen.getByLabelText("Game finished")).toHaveTextContent("Final");
   });
 
   it.each([

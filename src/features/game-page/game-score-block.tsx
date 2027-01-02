@@ -6,7 +6,7 @@ import { toast } from "@/components/ui/toast";
 import { GameScore } from "@/features/game/score/game-score";
 import { Matchup } from "@/features/game/score/matchup";
 import { ResultSentence } from "@/features/game/score/result-sentence";
-import { isForfeit, notSavedSentence, scoreOutcome } from "@/features/game/score/result-words";
+import { notSavedSentence, scoreOutcome } from "@/features/game/score/result-words";
 import { sideName } from "@/features/game/score/side-name";
 import { sidesScore } from "@/features/game/score/side-scores";
 import { gameStatusElement } from "@/features/game-page/game-status";
@@ -96,8 +96,7 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
 
   const [sideA, sideB] = sides;
   const hasTwoSides = sides.length === 2;
-  const showsTotals = !isForfeit(game);
-  const score = hasTwoSides && showsTotals ? sidesScore(sideA.score, sideB.score) : null;
+  const score = hasTwoSides ? sidesScore(sideA.score, sideB.score) : null;
 
   function renderScore(): ReactNode {
     return (
@@ -116,7 +115,7 @@ export function GameScoreBlock({ game, statusPill }: GameScoreBlockProps) {
         ) : (
           <>
             {statusPill}
-            <Matchup game={game} showTotals={showsTotals} className="max-w-full text-2xl" />
+            <Matchup game={game} showTotals className="max-w-full text-2xl" />
             {sides.length === 1 ? sidesHint : null}
           </>
         )}

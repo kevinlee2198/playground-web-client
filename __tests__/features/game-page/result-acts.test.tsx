@@ -245,7 +245,7 @@ describe("what the teams read about a score that waits", () => {
   const friday = "2027-01-08T19:05:00Z";
 
   it.each<[string, Waiting | null, string | RegExp | null]>([
-    ["only a captain can confirm", waiting(), "Sent by Team Alpha. Team Beta have to confirm it."],
+    ["it never counts by itself, as in an archived league", waiting(), "Sent by Team Alpha."],
     [
       "it counts after a time",
       waiting({ sentBy: { id: "11" }, countsAt: friday }),

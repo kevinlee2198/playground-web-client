@@ -66,7 +66,7 @@ const waitingScore = {
     kind: "REGULAR",
     sides: [mockTeam({ id: "greens", name: "Greens" }), mockTeam({ id: "golds", name: "Golds" })],
   }),
-  result: null,
+  viewerScoreStep: "SEND" as const,
 };
 
 test.describe("Home / Feed Page", () => {

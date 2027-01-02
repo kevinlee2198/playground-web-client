@@ -219,7 +219,7 @@
       "wins": "{participationType, select, INDIVIDUAL {{name} wins.} other {{name} win.}}",
       "bothLose": "Both teams lose.",
       "wonNotCounted": "{name} won. Nobody counted.",
-      "waiting": "Sent by {sender}. {other} have to confirm it.",
+      "waiting": "Sent by {sender}.",
       "waitingUntil": "Sent by {sender}. Final {time} unless {other} say it is not right.",
       "disputed": "The teams disagree.",
       "nothingSent": "{sender} sent {score}. You have not sent anything yet.",
@@ -274,7 +274,7 @@
     "statusAriaLabel": {
       "SCHEDULED": "Game not yet started",
       "IN_PROGRESS": "Game in progress",
-      "COMPLETE": "Game finished, final score",
+      "COMPLETE": "Game finished",
       "CANCELLED": "Game cancelled"
     },
     "editors": {
@@ -1719,9 +1719,10 @@
     "waitingScores": "Scores that wait for you",
     "showAll": "Show all",
     "score": {
-      "enter": "Enter the score",
-      "send": "Send the score",
-      "confirm": "Confirm the score"
+      "SEND": "Send the score",
+      "CONFIRM": "Confirm the score",
+      "DECIDE": "Decide the score",
+      "ENTER": "Enter the score"
     }
   },
   "feed": {

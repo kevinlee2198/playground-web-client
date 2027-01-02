@@ -47,6 +47,7 @@ export function noticeOfReported({ game, ...overrides }: Overrides<Reported> = {
         participationType: "TEAM",
         sides: scoredSides,
         result: { waiting: { countsAt: null } },
+        viewerScoreStep: "CONFIRM",
       },
       game,
     ),

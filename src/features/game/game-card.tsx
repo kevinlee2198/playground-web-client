@@ -12,7 +12,7 @@ import { GameTime } from "@/features/game/game-time";
 import { GameScore } from "@/features/game/score/game-score";
 import { Matchup } from "@/features/game/score/matchup";
 import { ResultSentence } from "@/features/game/score/result-sentence";
-import { isForfeit, scoreOutcome, statusWords } from "@/features/game/score/result-words";
+import { scoreOutcome, statusWords } from "@/features/game/score/result-words";
 import { sideName } from "@/features/game/score/side-name";
 import { sidesScore } from "@/features/game/score/side-scores";
 import { SportIcon } from "@/features/game/sport-icon";
@@ -90,9 +90,8 @@ export function GameCard({
 
   const { sides, participationType } = game;
   const hasSides = sides.length > 0;
-  const showsTotals = !isUpcoming && !isForfeit(game);
   const score =
-    !showsTotals || sides.length !== 2 ? null : sidesScore(sides[0].score, sides[1].score);
+    isUpcoming || sides.length !== 2 ? null : sidesScore(sides[0].score, sides[1].score);
   const chipText = hasSides ? sportFormatLabel : null;
 
   const { word, spoken } = statusWords(game, t);
@@ -203,7 +202,7 @@ export function GameCard({
                   outcome={scoreOutcome(game)}
                 />
               ) : (
-                <Matchup game={game} showTotals={showsTotals} />
+                <Matchup game={game} showTotals={!isUpcoming} />
               )}
               <ResultSentence
                 game={game}

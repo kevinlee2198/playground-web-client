@@ -85,7 +85,7 @@ test("one captain sends a score, and the other confirms it", async ({
   await page.getByRole("spinbutton", { name: "Blues" }).fill("18");
   await page.getByRole("button", { name: "Send Score" }).click();
 
-  await expect(main.getByText("Sent by Reds. Blues have to confirm it.")).toBeVisible();
+  await expect(main.getByText("Sent by Reds.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Change Score" })).toBeFocused();
   await expect(page.getByRole("button", { name: "Take Back" })).toBeVisible();
   await expect(main.getByText("Winner")).toHaveCount(0);

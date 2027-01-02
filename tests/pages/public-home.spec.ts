@@ -101,7 +101,7 @@ test.describe("Unauthenticated Home Page", () => {
     await final.click();
     await expect(final).toHaveAttribute("aria-pressed", "true");
     await expect(
-      unauthenticatedPage.getByRole("img", { name: "Game finished, final score" }),
+      unauthenticatedPage.getByRole("img", { name: "Game finished", exact: true }),
     ).toBeVisible();
   });
 

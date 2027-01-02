@@ -14,7 +14,7 @@ const noScore = teamSides(null, null);
 const final = mockResult();
 const notConfirmed = mockResult({ state: GameResultState.NOT_CONFIRMED });
 const forfeit = mockResult({ state: GameResultState.FORFEIT, isStated: true });
-const spokenFinal = "Game finished, final score";
+const spokenFinal = "Game finished";
 
 it.each([
   ["planned", GameStatus.SCHEDULED, null, noScore, "Upcoming", "Game not yet started"],

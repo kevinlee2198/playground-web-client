@@ -42,23 +42,31 @@ const countsByItself = { waiting: { countsAt: "2026-11-27T00:05:00Z" } };
 
 it.each<[string, NotificationEntryFragment, string]>([
   [
-    "a score that waits for me",
+    "a score that I am asked to confirm",
     noticeOfReported(),
     "Reds 21, Blues 18. Right?",
   ],
   [
-    "a score that waits for me and counts by itself on a day",
+    "a score that I am asked to confirm and that counts by itself on a day",
     noticeOfReported({ game: { result: countsByItself } }),
     "Reds 21, Blues 18. Right? Final Thursday 7:05 PM unless somebody objects.",
   ],
   [
-    "a score that does not wait for me any more",
-    noticeOfReported({ game: { result: { waiting: null } } }),
+    "a score that waits for the other team, because mine answered with another one",
+    noticeOfReported({ game: { result: countsByItself, viewerScoreStep: null } }),
     "Ann sent the score of a Soccer game on Nov 22 · 10:00 PM",
   ],
   [
-    "a score by somebody unnamed that does not wait for me any more",
-    noticeOfReported({ reporter: unnamed, game: { result: { waiting: null } } }),
+    "a score that the teams disagree about and an admin decides",
+    noticeOfReported({ game: { viewerScoreStep: "DECIDE" } }),
+    "Ann sent the score of a Soccer game on Nov 22 · 10:00 PM",
+  ],
+  [
+    "a score by somebody unnamed that nobody waits for any more",
+    noticeOfReported({
+      reporter: unnamed,
+      game: { result: { waiting: null }, viewerScoreStep: null },
+    }),
     "Athlete sent the score of a Soccer game on Nov 22 · 10:00 PM",
   ],
   ["a score in a game that is gone", noticeOfReported({ game: null }), "Ann sent the score of a game"],
